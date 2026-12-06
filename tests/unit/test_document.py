@@ -6,7 +6,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ruslit.config import Boundary, Rules
+from ruslit.config import BlockAddress, Boundary, Rules
 from ruslit.extraction.readers import extract
 from ruslit.models.document import Bibliography, Block, Book, Extracted, Location, Page, digest
 from ruslit.preprocessing.normalize import normalize, normalize_text
@@ -149,3 +149,42 @@ def test_manual_split_and_merge(tmp_path: Path) -> None:
     ]
     assert [loc.order for loc in result.units[-1].source_locations] == [1, 2]
     assert result.audit[-1].action == "manual_merge"
+
+
+def test_page_continuation_across_footnote_keeps_dash_in_paragraph() -> None:
+    blocks = [
+        (1, 1, "Он увидел де-"),
+        (1, 2, "Примечание."),
+        (2, 1, "рево у дороги\n— высокое и старое."),
+    ]
+    pages = [
+        Page(
+            number=i,
+            needs_ocr=False,
+            blocks=[
+                Block(
+                    location=Location(source_id=SOURCE, page=n, order=order, method="pdf"),
+                    text=text,
+                )
+                for n, order, text in blocks
+                if n == i
+            ],
+        )
+        for i in (1, 2)
+    ]
+    rules = Rules(
+        boundaries=[
+            Boundary(page=1, order=2, kind="note"),
+            Boundary(
+                page=2, order=1, continue_from=BlockAddress(page=1, order=1), keep_together=True
+            ),
+        ],
+        dehyphenations={"де-рево": "дерево"},
+    )
+    result = normalize(Extracted(source_id=SOURCE, source_filename="fake.pdf", pages=pages), rules)
+    assert [(u.paragraph_type, u.source_text_ru) for u in result.units] == [
+        ("paragraph", "Он увидел дерево у дороги — высокое и старое."),
+        ("note", "Примечание."),
+    ]
+    assert [(loc.page, loc.order) for loc in result.units[0].source_locations] == [(1, 1), (2, 1)]
+    assert result.audit[-1].action == "manual_continuation"

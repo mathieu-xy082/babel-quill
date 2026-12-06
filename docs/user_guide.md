@@ -30,6 +30,10 @@ boundaries:
   - {page: 6, order: 8, split_before: [3]}
   - {page: 6, order: 9, merge_previous: true}
   - {page: 6, order: 10, kind: note}
+  - page: 7
+    order: 1
+    continue_from: {page: 6, order: 12}
+    keep_together: true
 note_links:
   - reference: {page: 6, order: 9}
     note: {page: 6, order: 10}
@@ -45,6 +49,8 @@ characters: []
 places: []
 style: 'Conserver le registre littéraire et le rythme des dialogues.'
 ```
+
+Utiliser `continue_from` pour indiquer qu’un bloc poursuit un paragraphe d’une page précédente, même si une note s’intercale. La fusion conserve la note et les deux localisations. `keep_together` permet de conserver un tiret incident à l’intérieur du même bloc. Pour une césure de fin de page, fournir la forme corrigée dans `dehyphenations` si le trait d’union est artificiel.
 
 ## Traduire et réviser
 

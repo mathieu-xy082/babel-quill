@@ -28,7 +28,7 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-SEG-004 | Fractionner sans perdre de caractère et reconstituer une seule unité bilingue | `test_split_never_discards_text`, `test_long_paragraph_roundtrip` | Partiel, les passes de révision exigent un paragraphe entier |
 | FR-SEG-005 | Comparer chaque unité segmentée au texte normalisé | `test_segmentation_integrity_and_stable_ids` | Couvert |
 | FR-SEG-006 | Restituer la liste ordonnée de textes et valider les indices | `test_segmentation_integrity_and_stable_ids` | Couvert |
-| FR-SEG-007 | Corriger les frontières et types par adresse de bloc sans écrire la source | `test_manual_split_and_merge`, `test_normalization_audit_and_literary_structure` | Couvert à l’échelle bloc/ligne |
+| FR-SEG-007 | Corriger les frontières et types par adresse de bloc sans écrire la source | `test_manual_split_and_merge`, `test_page_continuation_across_footnote_keeps_dash_in_paragraph` | Couvert à l’échelle bloc/ligne |
 | FR-DAT-001 | Lire et écrire des instantanés JSON versionnés avec Pydantic | `test_segmentation_integrity_and_stable_ids`, `test_invalid_schema` | Couvert |
 | FR-DAT-002 | Retrouver texte, provenance, métadonnées et révisions après lecture | `test_resumption_and_passes`, `test_segmentation_integrity_and_stable_ids` | Couvert, français et état courant dérivés |
 | FR-DAT-003 | Distinguer les six états entre historique et approbation | `test_resumption_and_passes`, `test_import_then_strict_epubcheck` | Couvert |

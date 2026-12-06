@@ -14,6 +14,11 @@ class GlossaryEntry(Model):
     category: Text = ""
 
 
+class BlockAddress(Model):
+    page: int = Field(ge=1)
+    order: int = Field(ge=1)
+
+
 class Boundary(Model):
     page: int = Field(ge=1)
     order: int = Field(ge=1)
@@ -21,21 +26,35 @@ class Boundary(Model):
     split_lines: bool = False
     split_before: list[PositiveInt] = Field(default_factory=list)
     merge_previous: bool = False
+    continue_from: BlockAddress | None = None
+    keep_together: bool = False
 
     @model_validator(mode="after")
     def check_options(self) -> "Boundary":
-        if sum((self.split_lines, bool(self.split_before), self.merge_previous)) > 1:
+        if (
+            sum(
+                (
+                    self.split_lines,
+                    bool(self.split_before),
+                    self.merge_previous,
+                    self.continue_from is not None,
+                )
+            )
+            > 1
+        ):
             raise ValueError("Choisir une seule opération de correction de frontière")
+        if self.keep_together and (self.split_lines or self.split_before):
+            raise ValueError("Un bloc conservé entier ne peut pas être explicitement découpé")
+        if self.continue_from and (self.continue_from.page, self.continue_from.order) >= (
+            self.page,
+            self.order,
+        ):
+            raise ValueError("La continuation doit désigner un bloc précédent")
         if self.split_before != sorted(set(self.split_before)) or 1 in self.split_before:
             raise ValueError(
                 "Les lignes de coupe doivent être croissantes et commencer à 2 ou plus"
             )
         return self
-
-
-class BlockAddress(Model):
-    page: int = Field(ge=1)
-    order: int = Field(ge=1)
 
 
 class NoteLink(Model):

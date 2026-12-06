@@ -1,7 +1,8 @@
 import re
 from collections import Counter
+from collections.abc import Callable
 
-from ruslit.config import Rules
+from ruslit.config import BlockAddress, Rules
 from ruslit.extraction.readers import typical_line_height
 from ruslit.models.document import (
     Audit,
@@ -106,6 +107,8 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                 return rules.dehyphenations.get(word, match[1] + match[2] + match[3])
 
             parts = re.split(r"\n[ \t]*\n+|\n(?=[—–]\s)", text)
+            if correction and correction.keep_together:
+                parts = [text]
             if correction and correction.split_lines:
                 parts = text.splitlines()
             if correction and correction.split_before:
@@ -140,10 +143,14 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                 current = Unit(
                     paragraph_type=kind, source_locations=[location], source_text_ru=value
                 )
-                if correction and correction.merge_previous and index == 0:
+                if correction and correction.continue_from is not None and index == 0:
+                    i = continuation_index(units, correction.continue_from)
+                    units[i], action = join_units(units[i], current, "manual_continuation", hyphen)
+                    audit.append(action)
+                elif correction and correction.merge_previous and index == 0:
                     if not units or units[-1].paragraph_type in ("chapter", "section", "separator"):
                         raise ValueError("Fusion impossible avec l’unité précédente")
-                    units[-1], action = join_units(units[-1], current, "manual_merge")
+                    units[-1], action = join_units(units[-1], current, "manual_merge", hyphen)
                     audit.append(action)
                 elif (
                     first_retained
@@ -153,7 +160,7 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                     and previous_page
                     and can_join(units[-1], current, previous_page, page)
                 ):
-                    units[-1], action = join_units(units[-1], current, "page_join")
+                    units[-1], action = join_units(units[-1], current, "page_join", hyphen)
                     audit.append(action)
                 else:
                     units.append(current)
@@ -172,8 +179,39 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
     )
 
 
-def join_units(before: Unit, after: Unit, action: str) -> tuple[Unit, Audit]:
-    joined = before.source_text_ru + " " + after.source_text_ru
+def continuation_index(units: list[Unit], origin: BlockAddress) -> int:
+    matches = [
+        index
+        for index, unit in enumerate(units)
+        if any(
+            (loc.page, loc.order) == (origin.page, origin.order) for loc in unit.source_locations
+        )
+    ]
+    if (
+        len(matches) != 1
+        or units[matches[0]].paragraph_type not in ("paragraph", "dialogue")
+        or any(unit.paragraph_type != "note" for unit in units[matches[0] + 1 :])
+    ):
+        raise ValueError(
+            f"Continuation sans fragment narratif unique : {origin.page}/{origin.order}"
+        )
+    return matches[0]
+
+
+def join_units(
+    before: Unit,
+    after: Unit,
+    action: str,
+    hyphen: Callable[[re.Match[str]], str],
+) -> tuple[Unit, Audit]:
+    original = before.source_text_ru + "\n" + after.source_text_ru
+    left, right = before.source_text_ru, after.source_text_ru
+    if left.endswith("\u00ad"):
+        joined = left.removesuffix("\u00ad") + right
+    elif (match := HYPHEN.search(original)) and match.start(2) == len(left) - 1:
+        joined = original[: match.start()] + hyphen(match) + original[match.end() :]
+    else:
+        joined = left + " " + right
     locations = before.source_locations + after.source_locations
     return (
         Unit(
@@ -182,7 +220,7 @@ def join_units(before: Unit, after: Unit, action: str) -> tuple[Unit, Audit]:
         Audit(
             action=action,
             source_locations=locations,
-            before=before.source_text_ru + "\n" + after.source_text_ru,
+            before=original,
             after=joined,
         ),
     )
