@@ -14,7 +14,8 @@ jobs:
           python-version: "3.12"
       - name: Install Python dependencies
         run: |
-          python -m pip install pdm==2.29.4
+          # pdm.lock covers the project, while PDM's locked extra pins the installer itself.
+          python -m pip install 'pdm[locked]==2.29.4'
           pdm lock --check
           pdm sync -G dev
       - name: Install OCR and EPUBCheck
