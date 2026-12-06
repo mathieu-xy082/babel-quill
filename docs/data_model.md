@@ -1,6 +1,6 @@
 # Modèle de données
 
-Les instantanés sont des objets JSON en UTF-8, avec texte en NFC et `schema_version: 1`. Les schémas sont générables à partir des modèles Pydantic dans `src/ruslit/models/document.py` et `src/ruslit/translation/jobs.py`.
+Les instantanés sont des objets JSON en UTF-8, avec texte en NFC et `schema_version: 1`. Les schémas sont générables à partir des modèles Pydantic dans `src/ruslit/models/document.py`, `src/ruslit/translation/jobs.py` et `src/ruslit/translation/budget.py`.
 
 | Fichier | Contenu |
 | --- | --- |
@@ -9,6 +9,8 @@ Les instantanés sont des objets JSON en UTF-8, avec texte en NFC et `schema_ver
 | `book.json` | Métadonnées, chapitres, sections, paragraphes, révisions et état des vérifications |
 | `tasks.json` | Identifiant du livre, lots, passe, contexte, unités et empreinte de l’état précédent |
 | `book-archive-<empreinte>.json` | Instantané antérieur conservé lorsqu’une resegmentation écarte des révisions |
+| `openai-budget.json` | Identifiant de l’ouvrage, plafond et tarifs en USD, tentatives réservées ou terminées, volumes calculés et consommations rapportées |
+| `openai-result-<empreinte>.json` | Réponse de traduction du lot et référence à la tentative correspondante, pour reprendre après une interruption |
 | `validation.json` | Couverture, problèmes de validation automatique et nombre d’unités en attente |
 
 Chaque paragraphe contient les identifiants de ses parents, son identifiant, `sequence_index` à partir de zéro, le type, `source_locations`, `source_text_ru`, `source_hash`, l’historique `translation_revision`, `glossary_references`, `validation_status`, `validation_issues` les éventuelles annotations et les renvois vers les notes déclarées. Le français affiché dérive de la dernière révision contenant un texte. `translation_status` dérive de la dernière révision ou vaut `pending`. Les métadonnées du fournisseur se trouvent dans chaque révision. Une révision manuelle est seule habilitée à produire l’état `approved`.

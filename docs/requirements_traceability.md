@@ -47,9 +47,9 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-TRN-008 | Charger le glossaire YAML avec variante et catégorie et le transmettre au lot | `test_resumption_and_passes` | Couvert |
 | FR-TRN-009 | Vérifier registre, voix, nuances et métaphores par comparaison avec le texte russe | `translation_guidelines.md`, recette éditoriale | Manuel |
 | FR-TRN-010 | Exclure un paragraphe approuvé même lors d’une relance forcée | `test_resumption_and_passes` | Couvert |
-| FR-TRN-011 | Retrouver le fournisseur, le modèle, la configuration, le numéro du prompt et l’empreinte du lot | `test_resumption_and_passes`, `test_openai_transport` | Couvert en local et par transport simulé |
-| FR-TRN-012 | Limiter les tentatives et préserver la progression lors d’un échec ou d’une interruption | `test_resumption_and_passes`, `test_openai_transport` | Couvert en local et par transport simulé |
-| FR-TRN-013 | Estimer le volume sans réseau et plafonner les réservations de requêtes, de tokens et de coût | `test_openai_reserves_retries_against_limit` | Couvert par invocation et estimation |
+| FR-TRN-011 | Retrouver le modèle, les tarifs, l’empreinte de requête, la réserve, le statut et les tokens rapportés | `test_resumption_and_passes`, `test_openai_transport` | Couvert en local et par transport simulé |
+| FR-TRN-012 | Limiter les tentatives et conserver les réserves dont la consommation reste inconnue | `test_openai_transport`, `test_book_budget_blocks_retries_and_survives_restart` | Couvert par transport simulé |
+| FR-TRN-013 | Estimer sans clé ni réseau, réserver avant l’envoi et refuser le dépassement du plafond de l’ouvrage après relance | `test_api_budget_preflight_has_no_side_effects`, `test_book_budget_blocks_retries_and_survives_restart`, `test_cli_reuses_book_cap_across_invocations` | Couvert par journal local, tarifs et volume estimatifs |
 | FR-TRN-014 | Isoler le texte en données utilisateur et ne déclarer aucun outil dans l’adaptateur | `test_resumption_and_passes`, `test_openai_transport` | Couvert |
 | FR-ALN-001 | Associer exactement une traduction courante au russe | `test_import_then_strict_epubcheck`, `test_import_is_atomic` | Couvert |
 | FR-ALN-002 | Voir chaque segment français suivre immédiatement son segment russe | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
@@ -78,4 +78,4 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-EPB-014 | Comparer les octets de deux exports successifs identiques | `test_preview_is_reproducible_and_selectable` | Couvert |
 | FR-PIP-001 | Exécuter import, nettoyage, segmentation, traduction et export séparément | `test_import_then_strict_epubcheck` | Couvert |
 | FR-PIP-002 | Générer un EPUB avec la commande `run` | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
-| FR-PIP-003 | Reprendre après l’échec d’un lot sans renvoyer les paragraphes achevés | `test_resumption_and_passes` | Couvert pour les paragraphes enregistrés |
+| FR-PIP-003 | Reprendre après un arrêt sans renvoyer les paragraphes achevés ni les réponses déjà enregistrées | `test_resumption_and_passes`, `test_openai_resumes_checkpoint_without_resending` | Couvert en local, réseau simulé |

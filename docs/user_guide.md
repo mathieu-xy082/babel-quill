@@ -67,15 +67,23 @@ Le fichier `tasks.json` liste les lots et sépare le contexte des unités à tra
 
 Ajouter `--ai-assisted` à l’import si un modèle a produit ou révisé le texte. Les autres passes sont `literary`, `verify` et `harmonize`. `--chapter` est répétable et limite les tâches aux chapitres choisis. `--force` relance une passe déjà enregistrée. Conserver toute révision manuelle approuvée avec `approve IDENTIFIANT correction.txt`.
 
-Pour préparer un appel OpenAI, estimer d’abord le volume sur un chapitre. Utiliser un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/python/resources/chat/subresources/completions/methods/create). La commande ne demande jamais de clé en mode estimation.
+### Première passe avec un budget OpenAI
+
+Travailler dans l’espace local de l’ouvrage. Choisir un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), et renseigner ses tarifs standard en USD par million de tokens. Commencer par une estimation ciblée. Les variables de l’exemple représentent le modèle, le plafond **total** de l’ouvrage et les deux tarifs.
 
 ```bash
-pdm run ruslit translate --stage faithful --chapter CHAPITRE --dry-run
-pdm run ruslit translate --stage faithful --chapter CHAPITRE \
-  --model "$RUSLIT_OPENAI_MODEL" --allow-network --max-requests 4 --total-tokens 25000
+pdm run ruslit translate --stage faithful --chapter CHAPITRE --dry-run \
+  --model "$RUSLIT_OPENAI_MODEL" --budget "$PLAFOND_USD" \
+  --input-per-million "$TARIF_ENTREE_USD" --output-per-million "$TARIF_SORTIE_USD"
 ```
 
-Exporter `OPENAI_API_KEY` dans le shell avant la deuxième commande. Les données des lots et leur contexte seront envoyés à l’API. Les bornes de requêtes et de tokens s’appliquent à chaque invocation, tentatives comprises. Ajouter `--input-per-million` et `--output-per-million` avec les tarifs en USD, puis `--budget` pour appliquer un plafond estimatif en USD. Le calcul utilise un majorant pratique fondé sur la taille UTF-8 du message et réserve toute la sortie configurée. Il ne représente ni le comptage exact du fournisseur ni une garantie de facturation.
+Le mode `--dry-run` affiche le volume en attente, l’estimation au tarif saisi et le solde de l’ouvrage. Il fonctionne sans clé et ne modifie ni le budget ni la traduction. Pour engager un petit essai, configurer `OPENAI_API_KEY` dans le shell, remplacer `--dry-run` par `--allow-network --max-requests 1` et conserver les autres options. Cette commande envoie le texte et son contexte à l’API.
+
+Une fois le budget enregistré, relancer `ruslit translate --stage faithful --chapter CHAPITRE --allow-network` dans le même espace. Le modèle, les tarifs et le solde enregistrés sont réutilisés. `--budget` peut remplacer le plafond total sans effacer l’historique. Pour changer de modèle, indiquer explicitement ses deux tarifs. `--max-requests` et `--total-tokens` limitent toujours chaque invocation, tentatives comprises.
+
+Le journal `openai-budget.json` réserve le coût de chaque tentative avant l’envoi. Le coût est ensuite recalculé à partir de la consommation rapportée, même si une réponse inutilisable doit être retentée. Sans données de consommation, la réserve est conservée. Si une nouvelle tentative dépasse le solde, la commande s’arrête avec un diagnostic. Les lots déjà reçus et enregistrés sont réutilisés à paramètres identiques, y compris les sous-segments d’un paragraphe long.
+
+Ce plafond s’applique aux appels faits depuis cet espace de travail. Utiliser un seul espace par ouvrage. L’estimation d’entrée repose sur la taille UTF-8 du message, avec la sortie maximale configurée. Le journal reste distinct de la facture du fournisseur. Vérifier les tarifs du modèle avant un essai réel.
 
 ## Générer l’EPUB
 
@@ -85,7 +93,7 @@ pdm run ruslit export
 pdm run ruslit export --preview --chapter CHAPITRE
 ```
 
-La commande `run SOURCE METADATA` enchaîne les étapes et réemploie les traductions déjà enregistrées. Avec `--model MODELE --allow-network`, elle exécute aussi la première passe avec des limites par invocation. Le mode strict exige que tous les lots nécessaires soient achevés. `run … --preview --synthetic` fait fonctionner la chaîne hors ligne avec des résultats de test explicitement signalés. L’export accepte une couverture PNG ou JPEG locale via `--cover`. La page de titre reste typographique par défaut.
+La commande `run SOURCE METADATA` enchaîne les étapes et réemploie les traductions déjà enregistrées. Avec `--allow-network`, elle peut aussi exécuter la première passe avec le même budget par ouvrage et les mêmes limites par invocation. Le mode strict exige que tous les lots nécessaires soient achevés. `run … --preview --synthetic` fait fonctionner la chaîne hors ligne avec des résultats de test explicitement signalés. L’export accepte une couverture PNG ou JPEG locale via `--cover`. La page de titre reste typographique par défaut.
 
 
 Pour comparer avec une lecture en segments courts, ajouter `--segments ALIGNEMENT.json` à la commande `export`. L’EPUB obtenu porte le suffixe `-segments`. Le fichier local d’alignement contient les paires dans leur ordre de lecture, pour chaque paragraphe à découper.

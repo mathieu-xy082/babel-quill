@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -8,8 +9,17 @@ from ruslit.config import GlossaryEntry, Rules
 from ruslit.models.document import PASSES, Bibliography, Book, ProviderMetadata
 from ruslit.pipeline.workflow import BOOK, approve, import_results, translate
 from ruslit.storage.local import Workspace
+from ruslit.translation.budget import (
+    BUDGET_FILE,
+    BookBudget,
+    BudgetJournal,
+    LimitReached,
+    Rates,
+    Volume,
+    load_budget,
+)
 from ruslit.translation.jobs import Batch, Result, Results, plan, split_text
-from ruslit.translation.providers.openai import LimitReached, Limits, OpenAIProvider, ProviderError
+from ruslit.translation.providers.openai import Limits, OpenAIProvider, ProviderError
 
 
 def answer(batch: Batch) -> tuple[Results, ProviderMetadata]:
@@ -99,16 +109,35 @@ def test_split_never_discards_text(text: str, size: int) -> None:
     assert all(0 < len(piece) <= size for piece in pieces)
 
 
-def test_openai_reserves_retries_against_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+def example_budget(work: Workspace, book: Book, cap: str = "1") -> BudgetJournal:
+    return BudgetJournal(
+        work,
+        BookBudget(
+            book_id=book.metadata.book_id,
+            cap_usd=Decimal(cap),
+            model="test-model",
+            rates=Rates(input_per_million=Decimal(2), output_per_million=Decimal(4)),
+        ),
+    )
+
+
+def test_openai_reserves_retries_against_limit(
+    monkeypatch: pytest.MonkeyPatch,
+    work: Workspace,
+    prepared: Book,
+) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    limits = Limits(requests=1, input_per_million=2, output_per_million=4)
+    journal = example_budget(work, prepared)
+    limits = Limits(requests=1)
     with pytest.raises(ValueError, match="autorisation"):
-        OpenAIProvider("test", limits, allow_network=False)
-    provider = OpenAIProvider("test", limits, allow_network=True)
-    provider.reserve(100)
-    with pytest.raises(LimitReached):
-        provider.reserve(100)
-    assert limits.cost(100, 2500) == 0.0102
+        OpenAIProvider(limits, journal, allow_network=False)
+    provider = OpenAIProvider(limits, journal, allow_network=True)
+    volume = Volume(input_tokens=100, output_tokens=2500)
+    provider.reserve("1" * 64, volume)
+    with pytest.raises(LimitReached, match="invocation"):
+        provider.reserve("2" * 64, volume)
+    assert journal.state.accounted_usd == Decimal("0.0102")
+    assert len(work.read(BUDGET_FILE, BookBudget).attempts) == 1
 
 
 def test_long_paragraph_roundtrip(
@@ -146,7 +175,11 @@ def test_long_paragraph_roundtrip(
         import_results(work, finished, job, results, label="test", assisted=False)
 
 
-def test_openai_transport(monkeypatch: pytest.MonkeyPatch, prepared: Book) -> None:
+def test_openai_transport(
+    monkeypatch: pytest.MonkeyPatch,
+    prepared: Book,
+    work: Workspace,
+) -> None:
     import io
     import json
     from urllib.error import HTTPError
@@ -183,12 +216,235 @@ def test_openai_transport(monkeypatch: pytest.MonkeyPatch, prepared: Book) -> No
     monkeypatch.setenv("OPENAI_API_KEY", "local-test")
     monkeypatch.setattr(openai, "build_opener", lambda _: Opener())
     monkeypatch.setattr(openai.time, "sleep", sleeps.append)
-    provider = OpenAIProvider("test-model", Limits(requests=3), allow_network=True)
+    journal = example_budget(work, prepared)
+    provider = OpenAIProvider(Limits(requests=3), journal, allow_network=True)
     results, details = provider.translate(batch)
     assert provider.requests == 3 and sleeps == [1, 2]
     payload, timeout = requests[0]
     assert "tools" not in payload and timeout > 0
+    assert payload["service_tier"] == "default" and payload["store"] is False
     assert payload["messages"][1]["role"] == "user"
     assert details.request_id == "request-123" and details.input_hash == batch.fingerprint()
     assert details.input_tokens == 23 and details.model == "actual-model"
     assert results == answer(batch)[0]
+
+    state = work.read(BUDGET_FILE, BookBudget)
+    assert [a.outcome for a in state.attempts] == ["failed", "failed", "completed"]
+    assert state.attempts[0].usage is None
+    assert (
+        state.attempts[1].usage
+        == state.attempts[2].usage
+        == Volume(
+            input_tokens=23,
+            output_tokens=17,
+        )
+    )
+    assert state.accounted_usd == state.rates.cost(
+        Volume(input_tokens=batch.volume() + 46, output_tokens=2500 + 34),
+    )
+
+
+def test_book_budget_blocks_retries_and_survives_restart(
+    monkeypatch: pytest.MonkeyPatch,
+    work: Workspace,
+    prepared: Book,
+) -> None:
+    from ruslit.translation.providers import openai
+
+    batch = plan(prepared, Rules(), "faithful").batches[0]
+    requests = []
+
+    class Opener:
+        def open(self, request, timeout):
+            # The full charge is committed to disk before the transport is entered.
+            snapshot = work.read(BUDGET_FILE, BookBudget)
+            assert snapshot.attempts[-1].outcome == "reserved"
+            assert snapshot.remaining_usd == 0
+            requests.append(request)
+            raise TimeoutError
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(openai, "build_opener", lambda _: Opener())
+    monkeypatch.setattr(openai.time, "sleep", lambda _: None)
+    limits = Limits(requests=4, output_tokens=100)
+    pricing = Rates(input_per_million=Decimal(1), output_per_million=Decimal(1))
+    cap = pricing.cost(Volume(input_tokens=batch.volume(), output_tokens=limits.output_tokens))
+    original = BookBudget(
+        book_id=prepared.metadata.book_id, model="test", cap_usd=cap, rates=pricing
+    )
+    for state in [original, None]:
+        loaded = state or load_budget(work, prepared.metadata.book_id)
+        assert loaded
+        provider = OpenAIProvider(limits, BudgetJournal(work, loaded), allow_network=True)
+        with pytest.raises(LimitReached, match="Budget de l’ouvrage atteint"):
+            provider.translate(batch)
+    assert len(requests) == 1
+    saved = work.read(BUDGET_FILE, BookBudget)
+    assert saved.remaining_usd == 0
+    assert len(saved.attempts) == 1 and saved.attempts[0].outcome == "failed"
+    assert saved.attempts[0].usage is None
+    with pytest.raises(ValueError, match="autre ouvrage"):
+        load_budget(work, "different-book")
+
+
+def test_openai_resumes_checkpoint_without_resending(
+    monkeypatch: pytest.MonkeyPatch,
+    prepared: Book,
+    work: Workspace,
+) -> None:
+    import io
+    import json
+
+    from ruslit.translation.providers import openai
+
+    job = plan(prepared, Rules(), "faithful")
+    assert len(job.batches) == 2
+    batch = job.batches[0]
+    opened = []
+
+    class Response(io.BytesIO):
+        headers = {"x-request-id": "checkpoint-test"}
+
+    class Opener:
+        def open(self, request, timeout):
+            opened.append(request)
+            return Response(
+                json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {"content": answer(batch)[0].model_dump_json()},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "model": "actual-model",
+                        "usage": {"prompt_tokens": 40, "completion_tokens": 22},
+                    }
+                ).encode()
+            )
+
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(openai, "build_opener", lambda _: Opener())
+    journal = example_budget(work, prepared)
+    limits = Limits(requests=1)
+    monkeypatch.setattr(journal, "finish", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        translate(work, prepared, job, OpenAIProvider(limits, journal, allow_network=True))
+    assert work.read(BOOK, Book) == prepared
+    saved = work.read(BUDGET_FILE, BookBudget)
+    assert saved.attempts[0].outcome == "reserved"
+    resumed = BudgetJournal(work, saved)
+    translate(
+        work,
+        prepared,
+        job.model_copy(update={"batches": [batch]}),
+        OpenAIProvider(limits, resumed, allow_network=True),
+    )
+    assert len(opened) == 1
+    assert work.read(BUDGET_FILE, BookBudget).accounted_usd == Decimal("0.000168")
+    assert next(work.read(BOOK, Book).paragraphs()).translation_status == "translated"
+
+
+def test_api_budget_preflight_has_no_side_effects(
+    monkeypatch: pytest.MonkeyPatch,
+    prepared: Book,
+    work: Workspace,
+) -> None:
+    from typer.testing import CliRunner
+
+    from ruslit.cli import app
+    from ruslit.translation.providers import openai
+
+    def unexpected_transport(*args, **kwargs):
+        pytest.fail("Le prévol ne doit ouvrir aucune connexion")
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr(openai, "build_opener", unexpected_transport)
+    runner = CliRunner()
+    command = ["--workspace", str(work.root), "translate", "--model", "test"]
+    without_budget = runner.invoke(app, [*command, "--allow-network"])
+    assert isinstance(without_budget.exception, ValueError)
+    assert "--budget" in str(without_budget.exception)
+    args = [
+        *command,
+        "--budget",
+        "0.5",
+        "--input-per-million",
+        "2",
+        "--output-per-million",
+        "4",
+        "--allow-network",
+    ]
+    estimate = runner.invoke(app, [*args, "--dry-run"])
+    assert estimate.exit_code == 0 and "0.500000 USD" in estimate.output
+    assert isinstance(runner.invoke(app, args).exception, ValueError)
+    assert not work.path(BUDGET_FILE).exists()
+    assert work.read(BOOK, Book) == prepared
+
+
+def test_cli_reuses_book_cap_across_invocations(
+    monkeypatch: pytest.MonkeyPatch,
+    prepared: Book,
+    work: Workspace,
+) -> None:
+    import io
+    import json
+
+    from typer.testing import CliRunner
+
+    from ruslit.cli import app
+    from ruslit.translation.providers import openai
+
+    first = plan(prepared, Rules(), "faithful").batches[0]
+    opened = []
+
+    class Response(io.BytesIO):
+        headers = {}
+
+    class Opener:
+        def open(self, request, timeout):
+            opened.append(request)
+            return Response(
+                json.dumps(
+                    {
+                        "choices": [
+                            {
+                                "message": {"content": answer(first)[0].model_dump_json()},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "model": "actual-model",
+                    }
+                ).encode()
+            )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(openai, "build_opener", lambda _: Opener())
+    runner = CliRunner()
+    command = ["--workspace", str(work.root), "translate", "--allow-network"]
+    arguments = [
+        "--model",
+        "test",
+        "--budget",
+        "0.0025",
+        "--input-per-million",
+        "0",
+        "--output-per-million",
+        "1",
+    ]
+    first_run = runner.invoke(app, [*command, *arguments])
+    assert isinstance(first_run.exception, LimitReached)
+    assert "Budget de l’ouvrage" in str(first_run.exception)
+    assert next(work.read(BOOK, Book).paragraphs()).translation_status == "translated"
+    resumed = runner.invoke(app, command)
+    assert isinstance(resumed.exception, LimitReached)
+    assert "Budget de l’ouvrage" in str(resumed.exception)
+    assert len(opened) == 1
+    assert work.read(BUDGET_FILE, BookBudget).remaining_usd == 0
+    lowered = runner.invoke(app, [*command, "--budget", "0.001"])
+    assert isinstance(lowered.exception, LimitReached)
+    assert len(opened) == 1
+    assert work.read(BUDGET_FILE, BookBudget).cap_usd == Decimal("0.001")

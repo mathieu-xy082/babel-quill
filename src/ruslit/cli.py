@@ -1,8 +1,10 @@
+import os
 from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
 import yaml
+from pydantic import TypeAdapter
 
 from ruslit.config import Rules, yaml_data
 from ruslit.export.cases import CaseAnnotations
@@ -11,9 +13,18 @@ from ruslit.export.segments import ReadingAlignment
 from ruslit.models.document import Bibliography, Book, Pass
 from ruslit.pipeline import workflow
 from ruslit.storage.local import Workspace
+from ruslit.translation.budget import (
+    BUDGET_FILE,
+    USD,
+    BookBudget,
+    BudgetJournal,
+    Rates,
+    Volume,
+    load_budget,
+)
 from ruslit.translation.jobs import Job, Results, plan
 from ruslit.translation.providers.local import SyntheticProvider
-from ruslit.translation.providers.openai import Limits, OpenAIProvider
+from ruslit.translation.providers.openai import Limits, OpenAIProvider, request_fingerprint
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 
@@ -142,6 +153,19 @@ def approve(ctx: typer.Context, paragraph_id: str, french_text: Path) -> None:
     workflow.approve(work, paragraph_id, french_text)
 
 
+def rates_for(
+    previous: BookBudget | None,
+    model: str,
+    inbound: str | None,
+    outbound: str | None,
+) -> Rates | None:
+    if inbound is not None or outbound is not None:
+        if inbound is None or outbound is None:
+            raise ValueError("Indiquer les deux tarifs en USD par million de tokens")
+        return Rates.model_validate({"input_per_million": inbound, "output_per_million": outbound})
+    return previous.rates if previous and previous.model == model else None
+
+
 @app.command()
 def translate(
     ctx: typer.Context,
@@ -152,9 +176,9 @@ def translate(
     output_tokens: int = 2500,
     total_tokens: int = 25000,
     max_requests: int = 4,
-    budget: float | None = None,
-    input_per_million: float | None = None,
-    output_per_million: float | None = None,
+    budget: str | None = None,
+    input_per_million: str | None = None,
+    output_per_million: str | None = None,
     model: str | None = None,
     allow_network: Annotated[bool, typer.Option("--allow-network")] = False,
     dry_run: bool = False,
@@ -166,9 +190,6 @@ def translate(
         context_tokens=context_tokens,
         output_tokens=output_tokens,
         total_tokens=total_tokens,
-        budget=budget,
-        input_per_million=input_per_million,
-        output_per_million=output_per_million,
     )
     work, book, job = translation_job(
         ctx,
@@ -178,15 +199,75 @@ def translate(
         force,
         chapter,
     )
-    inbound = sum(batch.volume() for batch in job.batches)
-    outbound = len(job.batches) * output_tokens
-    typer.echo(f"{len(job.batches)} requête(s) · estimation majorée {inbound} + {outbound} tokens")
-    if (cost := limits.cost(inbound, outbound)) is not None:
-        typer.echo(f"Estimation au tarif saisi : {cost:.6f} USD, hors nouvelles tentatives")
+    book_id = book.metadata.book_id
+    previous = load_budget(work, book_id)
+    default_model = previous.model if previous else os.getenv("RUSLIT_OPENAI_MODEL")
+    selected_model = model or default_model or ""
+    rates = rates_for(previous, selected_model, input_per_million, output_per_million)
+    cap = (
+        TypeAdapter(USD).validate_python(budget)
+        if budget is not None
+        else (previous.cap_usd if previous else None)
+    )
+    journal = None
+    if cap is not None and rates is not None:
+        journal = BudgetJournal(
+            work,
+            BookBudget(
+                book_id=book_id,
+                cap_usd=cap,
+                model=selected_model,
+                rates=rates,
+                attempts=previous.attempts if previous else [],
+            ),
+        )
+    pending = [
+        batch
+        for batch in job.batches
+        if not journal
+        or not journal.read_checkpoint(
+            request_fingerprint(batch, selected_model, output_tokens),
+        )
+    ]
+    volume = Volume(
+        input_tokens=sum(batch.volume() for batch in pending),
+        output_tokens=len(pending) * output_tokens,
+    )
+    typer.echo(
+        f"{len(pending)} requête(s) · estimation majorée "
+        f"{volume.input_tokens} + {volume.output_tokens} tokens"
+    )
+    if cached := len(job.batches) - len(pending):
+        typer.echo(f"{cached} lot(s) reçus et disponibles pour la reprise locale")
+    if rates is not None:
+        typer.echo(
+            f"Estimation au tarif saisi : {rates.cost(volume):.6f} USD, hors nouvelles tentatives"
+        )
+    if cap is not None:
+        spent = previous.accounted_usd if previous else 0
+        typer.echo(
+            f"Budget de l’ouvrage : {spent:.6f} USD comptabilisés sur {cap:.6f} USD "
+            f"· solde {cap - spent:.6f} USD"
+        )
     if dry_run or not job.batches:
         return
-    provider = OpenAIProvider(model or "", limits, allow_network=allow_network)
-    workflow.translate(work, book, job, provider)
+    if not allow_network:
+        raise ValueError("L’API nécessite une autorisation explicite (--allow-network)")
+    if cap is None:
+        raise ValueError("Indiquer --budget en USD pour la première exécution de cet ouvrage")
+    if journal is None:
+        raise ValueError("Indiquer les deux tarifs de ce modèle en USD par million de tokens")
+    provider = OpenAIProvider(limits, journal, allow_network=allow_network)
+    if journal.state != previous:
+        journal.persist()
+    try:
+        workflow.translate(work, book, job, provider)
+    finally:
+        if work.path(BUDGET_FILE).exists():
+            typer.echo(
+                f"Solde du budget : {journal.state.remaining_usd:.6f} USD "
+                f"· {len(journal.state.attempts)} tentative(s) enregistrée(s)"
+            )
 
 
 @app.command()
@@ -253,10 +334,13 @@ def run(
     allow_network: Annotated[bool, typer.Option("--allow-network")] = False,
     max_requests: int = 4,
     total_tokens: int = 25000,
+    budget: str | None = None,
+    input_per_million: str | None = None,
+    output_per_million: str | None = None,
 ) -> None:
     """Enchaîner import, normalisation, segmentation, validation et export."""
-    if (model or allow_network) and not (model and allow_network) or (synthetic and allow_network):
-        raise ValueError("L’API nécessite --model et --allow-network sans mode synthétique")
+    if (model and not allow_network) or (synthetic and allow_network):
+        raise ValueError("L’API nécessite --allow-network sans mode synthétique")
     if synthetic and not preview:
         raise ValueError("--synthetic nécessite --preview")
     work, rules = state(ctx)
@@ -280,6 +364,9 @@ def run(
             chapter=chapter,
             max_requests=max_requests,
             total_tokens=total_tokens,
+            budget=budget,
+            input_per_million=input_per_million,
+            output_per_million=output_per_million,
         )
     export_book(ctx, preview=preview, chapter=chapter, check_preview=check_preview)
 
