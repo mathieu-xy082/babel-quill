@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="fr" xml:lang="fr">
+<head><title>{{ metadata.title_fr }}</title><link rel="stylesheet" type="text/css" href="bilingual.css"/></head>
+<body>
+  {% if preview %}<p class="notice">Édition partielle · aperçu</p>{% endif %}
+  {% if synthetic %}<p class="notice">Contenu de test synthétique</p>{% endif %}
+  {% if cover %}<img class="cover" src="{{ cover }}" alt="{{ metadata.title_fr }}"/>{% endif %}
+  <h1 lang="ru" xml:lang="ru">{{ metadata.title_ru }}</h1>
+  <p class="fr">{{ metadata.title_fr }}</p>
+  <p>{{ metadata.author }}</p>
+  {% if metadata.source_edition %}<p>{{ metadata.source_edition }}</p>{% endif %}
+  {% if metadata.publication_year %}<p>Publication originale · {{ metadata.publication_year }}</p>{% endif %}
+  {% if metadata.translation_credit %}<p>{{ metadata.translation_credit }}</p>{% endif %}
+  {% if ai %}<p>Traduction assistée par intelligence artificielle.</p>{% endif %}
+</body>
+</html>

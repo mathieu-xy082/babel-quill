@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ru" xml:lang="ru">
+<head>
+  <title>{{ title }}</title>
+  <link rel="stylesheet" type="text/css" href="bilingual.css"/>
+</head>
+<body>
+{% if preview %}<p class="notice" lang="fr" xml:lang="fr">Édition partielle · aperçu</p>{% endif %}
+{% if synthetic %}<p class="notice" lang="fr" xml:lang="fr">Contenu de test synthétique</p>{% endif %}
+{% for p in paragraphs %}
+{% set tag = 'h1' if p.paragraph_type == 'chapter' else ('h2' if p.paragraph_type == 'section' else 'p') %}
+<div class="pair" id="{{ p.paragraph_id }}"{% if p.paragraph_type == "note" %} epub:type="footnote"{% endif %}>
+  <{{ tag }} class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ p.source_text_ru }}</{{ tag }}>
+  {% if p.translation_fr %}
+  <{{ tag }} class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ p.translation_fr }}</{{ tag }}>
+  {% else %}
+  <p class="fr" lang="fr" xml:lang="fr">[Traduction en attente]</p>
+  {% endif %}
+  {% for ref in p.note_references if ref in anchors %}
+  <p lang="fr" xml:lang="fr"><a epub:type="noteref" href="{{ anchors[ref] }}">Note</a></p>
+  {% endfor %}
+  {% for href in backlinks.get(p.paragraph_id, []) %}
+  <p lang="fr" xml:lang="fr"><a href="{{ href }}">Retour au passage</a></p>
+  {% endfor %}
+  {% if enrich %}
+  {% for a in p.annotations %}
+  <p class="annotation" lang="{{ 'ru' if a.kind == 'stress' else 'fr' }}" xml:lang="{{ 'ru' if a.kind == 'stress' else 'fr' }}">{{ a.text }}</p>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endfor %}
+</body>
+</html>

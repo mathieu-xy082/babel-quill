@@ -1,0 +1,10 @@
+.pair { margin: 0 0 1.15em; }
+.pair > * { margin: 0; white-space: pre-line; }
+.pair > .fr { margin-top: 0.3em; }
+.ru { font-style: normal; }
+.fr { font-style: italic; }
+.pair > p { font-size: 1em; }
+.notice { font-weight: bold; }
+.separator { text-align: center; }
+.annotation { font-size: 0.9em; }
+.cover { max-width: 100%; height: auto; }
