@@ -1,0 +1,19 @@
+# Protected literary content
+books/**/source/
+books/**/extracted/
+books/**/aligned/
+books/**/translated/
+books/**/enriched/
+books/**/output/
+
+# Local literary assets
+library/
+*.pdf
+*.epub
+*.fb2
+*.mobi
+*.azw3
+
+# API credentials
+.env
+.env.*
