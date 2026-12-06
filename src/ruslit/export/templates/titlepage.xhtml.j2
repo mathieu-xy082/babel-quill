@@ -12,5 +12,16 @@
   {% if metadata.publication_year %}<p>Publication originale · {{ metadata.publication_year }}</p>{% endif %}
   {% if metadata.translation_credit %}<p>{{ metadata.translation_credit }}</p>{% endif %}
   {% if ai %}<p>Traduction assistée par intelligence artificielle.</p>{% endif %}
+  {% if case_labels %}
+  <section id="case-legend" aria-labelledby="case-legend-title">
+    <h2 id="case-legend-title">Couleurs des cas russes</h2>
+    <ul>
+      <li>Nominatif</li>
+      {% for case, label in case_labels.items() %}
+      <li><span class="case-{{ case }}">{{ label }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 </body>
 </html>

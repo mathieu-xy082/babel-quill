@@ -5,6 +5,7 @@ import typer
 import yaml
 
 from ruslit.config import Rules, yaml_data
+from ruslit.export.cases import CaseAnnotations
 from ruslit.export.epub import export
 from ruslit.export.segments import ReadingAlignment
 from ruslit.models.document import Bibliography, Book, Pass
@@ -212,9 +213,13 @@ def export_book(
     segments: Annotated[
         Path | None, typer.Option(help="Alignement JSON des segments de lecture.")
     ] = None,
+    case_colors: Annotated[
+        Path | None, typer.Option(help="Annotations JSON des cas du russe.")
+    ] = None,
 ) -> None:
     """Exporter un EPUB bilingue. Le mode complet exige EPUBCheck."""
     alignment = ReadingAlignment.model_validate_json(segments.read_bytes()) if segments else None
+    cases = CaseAnnotations.model_validate_json(case_colors.read_bytes()) if case_colors else None
     work, _ = state(ctx)
     book, report = workflow.validate(work, preview=preview)
     typer.echo(
@@ -228,6 +233,7 @@ def export_book(
             cover=cover,
             modified=modified,
             alignment=alignment,
+            cases=cases,
             check_preview=check_preview,
         )
     )

@@ -59,9 +59,9 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-ALN-006 | Exporter les seuls chapitres demandés et marquer le fichier comme partiel | `test_preview_is_reproducible_and_selectable` | Couvert |
 | FR-ENR-001 | Afficher un glossaire généré à partir de mots difficiles | Recette future | Reporté, annotations manuelles possibles |
 | FR-ENR-002 | Préserver la version accentuée dans un champ distinct | `test_optional_annotations` | Modèle et affichage couverts, accentuation automatique reportée |
-| FR-ENR-003 | Accepter une annotation grammaticale facultative et l’afficher sur demande | `test_optional_annotations` | Modèle et affichage couverts, génération B1 reportée |
-| FR-ENR-004 | Exporter le russe canonique à l’identique avec l’enrichissement activé | `test_optional_annotations` | Couvert |
-| FR-ENR-005 | Absence des annotations à l’export par défaut | `test_optional_annotations` | Couvert |
+| FR-ENR-003 | Accepter une annotation facultative ou un code couleur grammatical dont la légende paraît une seule fois | `test_optional_annotations`, `test_cases_keep_russian_and_legend_separate` | Couvert, détection automatique reportée |
+| FR-ENR-004 | Exporter le russe canonique à l’identique, y compris les mots entourés de couleurs | `test_optional_annotations`, `test_cases_keep_russian_and_legend_separate` | Couvert |
+| FR-ENR-005 | Masquer les annotations à l’export par défaut et activer le code couleur sur demande | `test_optional_annotations`, `test_cases_keep_russian_and_legend_separate` | Couvert |
 | FR-EPB-001 | Produire un EPUB 3 accepté par EPUBCheck | `test_import_then_strict_epubcheck` | Couvert |
 | FR-EPB-002 | Alterner russe et français par paragraphe ou par segment court aligné, conserver les paragraphes et vérifier que les deux textes sont complets | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
 | FR-EPB-003 | Vérifier italique français et contraste hérité du lecteur | `test_preview_is_reproducible_and_selectable`, recette liseuse | Style couvert, contrôle visuel manuel |

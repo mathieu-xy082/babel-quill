@@ -10,7 +10,9 @@ from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
+from markupsafe import Markup
 
+from ruslit.export.cases import CASE_LABELS, CaseAnnotations, annotate
 from ruslit.export.segments import ReadingAlignment
 from ruslit.models.document import Book, Chapter
 from ruslit.storage.local import Workspace, atomic_bytes
@@ -70,6 +72,7 @@ def package(
     modified: str,
     cover: tuple[str, str] | None,
     segmented: bool,
+    case_colored: bool,
 ) -> bytes:
     root = ET.Element(
         "package",
@@ -82,7 +85,10 @@ def package(
     )
     metadata = ET.SubElement(root, "metadata", {"xmlns:dc": DC})
     ET.SubElement(metadata, "dc:identifier", {"id": "identifier"}).text = (
-        "urn:ruslit:" + book.metadata.book_id + (":segments" if segmented else "")
+        "urn:ruslit:"
+        + book.metadata.book_id
+        + (":segments" if segmented else "")
+        + (":cases" if case_colored else "")
     )
     ET.SubElement(metadata, "dc:title", {"id": "fr-title", XML_LANG: "fr"}).text = title
     ET.SubElement(
@@ -148,6 +154,7 @@ def write_archive(
     cover: Path | None,
     modified: str,
     alignment: ReadingAlignment | None,
+    cases: CaseAnnotations | None,
 ) -> None:
     if datetime.strptime(modified, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y-%m-%dT%H:%M:%SZ") != modified:
         raise ValueError("Date EPUB attendue sous la forme AAAA-MM-JJThh:mm:ssZ")
@@ -161,9 +168,20 @@ def write_archive(
         r.provider_metadata.ai_assisted and r.text for p in chosen for r in p.translation_revision
     )
     synthetic = any(p.current and p.current.provider_metadata.synthetic for p in chosen)
+    segments = alignment.paragraphs if alignment else {}
+    colored: dict[str, list[Markup]] = {}
+    if cases:
+        for paragraph in chosen:
+            identifier = paragraph.paragraph_id
+            if identifier in cases.paragraphs:
+                pairs = segments.get(identifier)
+                pieces = [pair.ru for pair in pairs] if pairs else [paragraph.source_text_ru]
+                colored[identifier] = annotate(pieces, cases.paragraphs[identifier])
     title = book.metadata.title_fr
     if alignment:
         title += " — Segments courts"
+    if colored:
+        title += " — Cas russes"
     if preview:
         title += " (édition partielle)"
     image = include_cover(cover)
@@ -172,6 +190,7 @@ def write_archive(
         preview=preview,
         ai=ai,
         synthetic=synthetic,
+        case_labels=CASE_LABELS if colored else {},
         cover=image[0] if image else None,
     )
     with ZipFile(path, "w") as archive:
@@ -199,11 +218,15 @@ def write_archive(
                 modified,
                 (image[0], image[1]) if image else None,
                 alignment is not None,
+                bool(colored),
             ),
         )
         add("EPUB/nav.xhtml", navigation(chapters))
         add("EPUB/titlepage.xhtml", front)
-        add("EPUB/bilingual.css", ENV.loader.get_source(ENV, "bilingual.css")[0])  # type: ignore[union-attr]
+        css = ENV.loader.get_source(ENV, "bilingual.css")[0]  # type: ignore[union-attr]
+        if colored:
+            css += ENV.loader.get_source(ENV, "cases.css")[0]  # type: ignore[union-attr]
+        add("EPUB/bilingual.css", css)
         if image:
             add("EPUB/" + image[0], image[2])
         for i, chapter in enumerate(chapters, 1):
@@ -217,7 +240,8 @@ def write_archive(
                     enrich=enrich,
                     anchors=anchors,
                     backlinks=backlinks,
-                    segments=alignment.paragraphs if alignment else {},
+                    segments=segments,
+                    colored=colored,
                 ),
             )
 
@@ -234,6 +258,7 @@ def export(
     modified: str = "2000-01-01T00:00:00Z",
     check_preview: bool = False,
     alignment: ReadingAlignment | None = None,
+    cases: CaseAnnotations | None = None,
 ) -> Path:
     if chapter_ids and not preview:
         raise ValueError("Une sélection de chapitres nécessite le mode aperçu")
@@ -248,11 +273,24 @@ def export(
         raise ValueError("Sélection de chapitres inconnue")
     if alignment:
         alignment.verify(book)
+    if cases:
+        cases.verify(book)
+        if not any(
+            p.paragraph_id in cases.paragraphs
+            for c in chapters
+            for s in c.sections
+            for p in s.paragraphs
+        ):
+            raise ValueError("Aucune annotation de cas dans les chapitres sélectionnés")
     check = not preview or check_preview
     checker = shutil.which("epubcheck") if check else None
     if check and not checker:
         raise ValueError("EPUBCheck est requis pour cet export")
-    suffix = ("-segments" if alignment else "") + ("-preview" if preview else "")
+    suffix = (
+        ("-segments" if alignment else "")
+        + ("-cases" if cases else "")
+        + ("-preview" if preview else "")
+    )
     target = work.path(book.metadata.book_id + suffix + ".epub")
     with TemporaryDirectory(dir=work.root) as scratch:
         candidate = Path(scratch) / target.name
@@ -265,6 +303,7 @@ def export(
             cover=cover,
             modified=modified,
             alignment=alignment,
+            cases=cases,
         )
         if checker:
             try:

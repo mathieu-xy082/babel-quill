@@ -103,3 +103,17 @@ Pour comparer avec une lecture en segments courts, ajouter `--segments ALIGNEMEN
 ```
 
 L’export vérifie que les segments reconstituent le texte et la traduction en vigueur. Les paragraphes sans paires déclarées s’affichent normalement.
+
+
+L’option `--case-colors CAS.json` produit une version pédagogique portant le suffixe `-cases`. Les annotations désignent un mot par son indice à partir de zéro dans le paragraphe russe et par son texte exact. Les signes de ponctuation et les nombres ne comptent pas comme des mots. Les cas disponibles sont `gen`, `acc`, `dat`, `ins` et `prep`. Le nominatif conserve la couleur de lecture. Exemple pour « Море было тихим. ».
+
+```json
+{
+  "schema_version": 1,
+  "paragraphs": {
+    "p-exemple-1": [{"index": 2, "word": "тихим", "case": "ins"}]
+  }
+}
+```
+
+La commande sans cette option produit la version de lecture. Dans Readest, le CSS de contenu `.ru .case-word { color: inherit !important; font-weight: inherit !important; }` neutralise la couleur et le semi-gras si on l’applique au livre seul. La légende reste sur la page de titre. La présence d’un bouton dans la barre du lecteur dépend de l’application.

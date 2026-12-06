@@ -4,7 +4,9 @@ from zipfile import ZipFile
 
 import pytest
 
+from ruslit.export.cases import CaseAnnotations, CaseWord
 from ruslit.export.epub import XHTML, export
+from ruslit.export.segments import ReadingAlignment, ReadingPair
 from ruslit.models.document import Annotation, Book, Normalized, ProviderMetadata, Revision, digest
 from ruslit.pipeline.workflow import NORMALIZED
 from ruslit.storage.local import Workspace
@@ -83,3 +85,68 @@ def test_epubcheck_rejection(
         export(work, prepared, report, preview=True, check_preview=True)
     assert "error epub" in work.path("epubcheck-preview.log").read_text()
     assert not work.path("example-preview.epub").exists()
+
+
+def test_cases_keep_russian_and_legend_separate(prepared: Book, work: Workspace) -> None:
+    paragraph = next(p for p in prepared.paragraphs() if p.source_text_ru == "Море было тихим.")
+    revision = Revision(
+        stage="faithful",
+        status="translated",
+        text="La mer était calme.",
+        provider_metadata=ProviderMetadata(
+            provider="human",
+            model="test",
+            prompt_version="1",
+            input_hash=digest("test"),
+        ),
+    )
+    identifier = paragraph.paragraph_id
+    book = replace_paragraphs(
+        prepared,
+        {
+            identifier: paragraph.model_copy(update={"translation_revision": [revision]}),
+        },
+    )
+    alignment = ReadingAlignment(
+        paragraphs={
+            identifier: [
+                ReadingPair(ru="Море было", fr="La mer était"),
+                ReadingPair(ru="тихим.", fr="calme."),
+            ],
+        }
+    )
+    marked = CaseAnnotations(
+        paragraphs={
+            identifier: [CaseWord(index=2, word="тихим", case="ins")],
+        }
+    )
+    _, report = check(book, work.read(NORMALIZED, Normalized), preview=True)
+    for cases in (None, marked):
+        path = export(work, book, report, preview=True, alignment=alignment, cases=cases)
+        with ZipFile(path) as archive:
+            number_of_legends = sum(
+                b'id="case-legend"' in archive.read(name)
+                for name in archive.namelist()
+                if name.endswith(".xhtml")
+            )
+            root = ET.fromstring(archive.read("EPUB/" + paragraph.chapter_id + ".xhtml"))
+        section = root.find(f".//{{{XHTML}}}div[@id='{identifier}']")
+        assert section is not None
+        assert ["".join(node.itertext()) for node in section] == [
+            "Море было",
+            "La mer était",
+            "тихим.",
+            "calme.",
+        ]
+        assert number_of_legends == int(cases is not None)
+        highlights = section.findall(f".//{{{XHTML}}}span")
+        assert [node.text for node in highlights] == (["тихим"] if cases else [])
+        if cases:
+            assert highlights[0].attrib["class"] == "case-word case-ins"
+    stale = CaseAnnotations(
+        paragraphs={
+            identifier: [CaseWord(index=2, word="спокойным", case="ins")],
+        }
+    )
+    with pytest.raises(ValueError, match="mot annoté différent"):
+        export(work, book, report, preview=True, alignment=alignment, cases=stale)
