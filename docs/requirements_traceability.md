@@ -8,7 +8,7 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-EXT-002 | Distinguer une page native, une page image et une page blanche | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_tesseract_russian` | Couvert par heuristique |
 | FR-EXT-003 | Lire « Русский текст » par OCR russe, conserver la confiance et signaler un score inférieur à 65 | `test_tesseract_russian`, `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
 | FR-EXT-004 | Conserver SHA-256, page, ordre, boîte et méthode | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_normalization_audit_and_literary_structure` | Couvert |
-| FR-EXT-005 | Restituer la colonne gauche avant la droite lorsqu’elles se chevauchent verticalement | `test_native_and_scan_detection_preserve_columns_and_hash` | Partiel, disposition complexe à vérifier |
+| FR-EXT-005 | Restituer la colonne gauche avant la droite et accepter un ordre manuel des blocs sans omission | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_manual_block_order_preserves_provenance` | Partiel, disposition complexe à vérifier |
 | FR-EXT-006 | Extraire PDF et TXT via la même interface | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_import_then_strict_epubcheck` | PDF/TXT couverts, EPUB/FB2 reportés |
 | FR-EXT-007 | Retrouver le SHA-256 des octets et la source byte pour byte | `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
 | FR-EXT-008 | Rejeter avec une erreur explicite les fichiers absents, corrompus, chiffrés ou de format inconnu | `test_invalid_sources` | Couvert |

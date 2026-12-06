@@ -72,9 +72,12 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
     audit: list[Audit] = []
     units: list[Unit] = []
     previous_page: Page | None = None
+    foreign_pages = rules.block_order.keys() - {page.number for page in document.pages}
+    if foreign_pages:
+        raise ValueError(f"Ordre de blocs fourni pour des pages absentes : {sorted(foreign_pages)}")
     for page in document.pages:
         first_retained = True
-        for block in page.blocks:
+        for block in ordered_blocks(page, rules.block_order.get(page.number), audit):
             location = block.location
             correction = corrections.pop((location.page, location.order), None)
             text = normalize_text(block.text)
@@ -177,6 +180,26 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
         audit=audit,
         issues=issues,
     )
+
+
+def ordered_blocks(page: Page, order: list[int] | None, audit: list[Audit]) -> list[Block]:
+    if order is None:
+        return page.blocks
+    blocks = {block.location.order: block for block in page.blocks}
+    if sorted(order) != sorted(blocks):
+        raise ValueError(f"L’ordre des blocs de la page {page.number} doit tous les citer une fois")
+    if order == list(blocks):
+        return page.blocks
+    ordered = [blocks[index] for index in order]
+    audit.append(
+        Audit(
+            action="manual_order",
+            source_locations=[block.location for block in ordered],
+            before=" ".join(map(str, blocks)),
+            after=" ".join(map(str, order)),
+        )
+    )
+    return ordered
 
 
 def continuation_index(units: list[Unit], origin: BlockAddress) -> int:

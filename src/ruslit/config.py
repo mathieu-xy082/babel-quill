@@ -68,6 +68,7 @@ class Rules(Model):
     chapter_pattern: str = r"(?i)^(глава\s+.+|пролог|эпилог)$"
     section_pattern: str = r"(?i)^часть\s+.+$"
     separator_pattern: str = r"^(?:\*\s*){3,}$"
+    block_order: dict[PositiveInt, list[PositiveInt]] = Field(default_factory=dict)
     boundaries: list[Boundary] = Field(default_factory=list)
     note_links: list[NoteLink] = Field(default_factory=list)
     dehyphenations: dict[Text, Text] = Field(default_factory=dict)

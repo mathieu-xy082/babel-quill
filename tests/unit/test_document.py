@@ -188,3 +188,16 @@ def test_page_continuation_across_footnote_keeps_dash_in_paragraph() -> None:
     ]
     assert [(loc.page, loc.order) for loc in result.units[0].source_locations] == [(1, 1), (2, 1)]
     assert result.audit[-1].action == "manual_continuation"
+
+
+def test_manual_block_order_preserves_provenance(tmp_path: Path) -> None:
+    source = tmp_path / "blocks.txt"
+    source.write_text("Первый.\n\nТретий.\n\nВторой.", encoding="utf-8")
+    extracted = extract(source, Rules())
+    normalized = normalize(extracted, Rules(block_order={1: [1, 3, 2]}))
+    assert [unit.source_text_ru for unit in normalized.units] == ["Первый.", "Второй.", "Третий."]
+    assert [unit.source_locations[0].order for unit in normalized.units] == [1, 3, 2]
+    action = next(entry for entry in normalized.audit if entry.action == "manual_order")
+    assert (action.before, action.after) == ("1 2 3", "1 3 2")
+    with pytest.raises(ValueError, match="tous les citer une fois"):
+        normalize(extracted, Rules(block_order={1: [1, 2, 2]}))
