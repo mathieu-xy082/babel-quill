@@ -1,0 +1,81 @@
+# Matrice de traçabilité
+
+Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une capacité présente dont une partie de l’exigence reste ouverte. « Manuel » demande une recette éditoriale ou matérielle. Les essais avec un faux fournisseur valident les mécanismes de la chaîne. Ils ne mesurent pas la qualité du français produit par un modèle.
+
+| Exigence | Critère d’acceptation | Vérification | État |
+| --- | --- | --- | --- |
+| FR-EXT-001 | Extraire les blocs attendus d’un PDF natif | `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
+| FR-EXT-002 | Distinguer une page native, une page image et une page blanche | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_tesseract_russian` | Couvert par heuristique |
+| FR-EXT-003 | Lire « Русский текст » par OCR russe, conserver la confiance et signaler un score inférieur à 65 | `test_tesseract_russian`, `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
+| FR-EXT-004 | Conserver SHA-256, page, ordre, boîte et méthode | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_normalization_audit_and_literary_structure` | Couvert |
+| FR-EXT-005 | Restituer la colonne gauche avant la droite lorsqu’elles se chevauchent verticalement | `test_native_and_scan_detection_preserve_columns_and_hash` | Partiel, disposition complexe à vérifier |
+| FR-EXT-006 | Extraire PDF et TXT via la même interface | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_import_then_strict_epubcheck` | PDF/TXT couverts, EPUB/FB2 reportés |
+| FR-EXT-007 | Retrouver le SHA-256 des octets et la source byte pour byte | `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
+| FR-EXT-008 | Rejeter avec une erreur explicite les fichiers absents, corrompus, chiffrés ou de format inconnu | `test_invalid_sources` | Couvert |
+| FR-NRM-001 | Encoder en UTF-8 et normaliser les lettres combinées en NFC | `test_nfc_idempotent`, `test_normalization_audit_and_literary_structure` | Couvert |
+| FR-NRM-002 | Retrouver `Й`, `Ё`, `ё` et les tirets dans les unités ou l’EPUB | `test_normalization_audit_and_literary_structure`, `test_import_then_strict_epubcheck` | Couvert |
+| FR-NRM-003 | Supprimer un élément de marge identique constaté sur au moins trois pages, ou une numérotation régulière en marge | `test_normalization_audit_and_literary_structure` | Heuristique |
+| FR-NRM-004 | Reconstruire un retour de ligne lié à la largeur et une continuation en bas de page sans fusionner les dialogues du cas testé | `test_normalization_audit_and_literary_structure` | Partiel, mises en page complexes à revoir |
+| FR-NRM-005 | Appliquer une césure explicitement corrigée et conserver le trait dans les autres cas avec un signalement | `test_normalization_audit_and_literary_structure` | Partiel, résolution lexicale à venir |
+| FR-NRM-006 | Conserver les changements de locuteur et les tirets de dialogue | `test_normalization_audit_and_literary_structure` | Couvert sur les formes reconnues |
+| FR-NRM-007 | Classer titres et séparateurs selon des règles propres au livre et accepter les corrections | `test_segmentation_integrity_and_stable_ids`, `test_normalization_audit_and_literary_structure` | Partiel, hiérarchie complexe à revoir |
+| FR-NRM-008 | Vérifier `f(f(x)) == f(x)` sur les textes Unicode testés | `test_nfc_idempotent` | Couvert |
+| FR-NRM-009 | Retrouver la localisation et le texte de toute suppression ou fusion du cas testé | `test_normalization_audit_and_literary_structure` | Couvert |
+| FR-NRM-010 | Préserver le découpage d’un poème déclaré et signaler les images détectées | `test_normalization_audit_and_literary_structure`, recette PDF | Partiel, sens des blocs, emphase et liens non inférés |
+| FR-SEG-001 | Former au moins deux chapitres dont un avec deux sections et les unités attendues | `test_segmentation_integrity_and_stable_ids` | Couvert |
+| FR-SEG-002 | Reproduire les identifiants et conserver les clés des textes intacts après insertion | `test_segmentation_integrity_and_stable_ids` | Couvert pour les textes uniques, reprise conservatrice des répétitions |
+| FR-SEG-003 | Relier la traduction à l’identifiant du paragraphe | `test_import_then_strict_epubcheck`, `test_import_is_atomic` | Couvert |
+| FR-SEG-004 | Fractionner sans perdre de caractère et reconstituer une seule unité bilingue | `test_split_never_discards_text`, `test_long_paragraph_roundtrip` | Partiel, les passes de révision exigent un paragraphe entier |
+| FR-SEG-005 | Comparer chaque unité segmentée au texte normalisé | `test_segmentation_integrity_and_stable_ids` | Couvert |
+| FR-SEG-006 | Restituer la liste ordonnée de textes et valider les indices | `test_segmentation_integrity_and_stable_ids` | Couvert |
+| FR-SEG-007 | Corriger les frontières et types par adresse de bloc sans écrire la source | `test_manual_split_and_merge`, `test_normalization_audit_and_literary_structure` | Couvert à l’échelle bloc/ligne |
+| FR-DAT-001 | Lire et écrire des instantanés JSON versionnés avec Pydantic | `test_segmentation_integrity_and_stable_ids`, `test_invalid_schema` | Couvert |
+| FR-DAT-002 | Retrouver texte, provenance, métadonnées et révisions après lecture | `test_resumption_and_passes`, `test_segmentation_integrity_and_stable_ids` | Couvert, français et état courant dérivés |
+| FR-DAT-003 | Distinguer les six états entre historique et approbation | `test_resumption_and_passes`, `test_import_then_strict_epubcheck` | Couvert |
+| FR-DAT-004 | Retrouver les quatre versions successives et protéger l’approbation humaine | `test_resumption_and_passes` | Couvert |
+| FR-DAT-005 | Obtenir un objet égal après un aller-retour JSON | `test_segmentation_integrity_and_stable_ids`, `test_resumption_and_passes` | Couvert |
+| FR-DAT-006 | Rejeter identifiant dupliqué, champs obligatoires absents et schéma invalide | `test_invalid_schema`, `test_segmentation_integrity_and_stable_ids` | Couvert |
+| FR-DAT-007 | Rejeter une version inconnue et documenter la migration | `test_invalid_schema`, `data_model.md` | Couvert |
+| FR-DAT-008 | Stocker auteur, deux titres, langue et champs d’édition facultatifs | `test_import_then_strict_epubcheck`, `test_invalid_schema` | Couvert |
+| FR-TRN-001 | Faire tourner la chaîne hors ligne et refuser le fournisseur API sans activation | `test_preview_is_reproducible_and_selectable`, `test_openai_reserves_retries_against_limit`, `test_import_then_strict_epubcheck` | Couvert en local, appel réel à valider |
+| FR-TRN-002 | Obtenir exactement une traduction par unité et la comparer au russe | `test_import_then_strict_epubcheck`, relecture humaine | Structure automatisée, fidélité manuelle |
+| FR-TRN-003 | Fournir métadonnées, voisinage et glossaire dans un contexte distinct | `test_resumption_and_passes` | Couvert |
+| FR-TRN-004 | Regrouper les unités dans la limite de taille et les associer par identifiant | `test_import_then_strict_epubcheck`, `test_long_paragraph_roundtrip` | Couvert |
+| FR-TRN-005 | Respecter le majorant configuré ou refuser explicitement | `test_long_paragraph_roundtrip`, `test_openai_reserves_retries_against_limit` | Couvert par estimation UTF-8 |
+| FR-TRN-006 | Rejeter toute réponse manquante, dupliquée, inconnue ou vide | `test_import_is_atomic` | Couvert |
+| FR-TRN-007 | Exécuter les quatre passes et conserver les quatre révisions | `test_resumption_and_passes` | Couvert par unité, harmonisation guidée par données éditoriales |
+| FR-TRN-008 | Charger le glossaire YAML avec variante et catégorie et le transmettre au lot | `test_resumption_and_passes` | Couvert |
+| FR-TRN-009 | Vérifier registre, voix, nuances et métaphores par comparaison avec le texte russe | `translation_guidelines.md`, recette éditoriale | Manuel |
+| FR-TRN-010 | Exclure un paragraphe approuvé même lors d’une relance forcée | `test_resumption_and_passes` | Couvert |
+| FR-TRN-011 | Retrouver le fournisseur, le modèle, la configuration, le numéro du prompt et l’empreinte du lot | `test_resumption_and_passes`, `test_openai_transport` | Couvert en local et par transport simulé |
+| FR-TRN-012 | Limiter les tentatives et préserver la progression lors d’un échec ou d’une interruption | `test_resumption_and_passes`, `test_openai_transport` | Couvert en local et par transport simulé |
+| FR-TRN-013 | Estimer le volume sans réseau et plafonner les réservations de requêtes, de tokens et de coût | `test_openai_reserves_retries_against_limit` | Couvert par invocation et estimation |
+| FR-TRN-014 | Isoler le texte en données utilisateur et ne déclarer aucun outil dans l’adaptateur | `test_resumption_and_passes`, `test_openai_transport` | Couvert |
+| FR-ALN-001 | Associer exactement une traduction courante au russe | `test_import_then_strict_epubcheck`, `test_import_is_atomic` | Couvert |
+| FR-ALN-002 | Voir chaque élément français suivre immédiatement son élément russe | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-ALN-003 | Bloquer un export après omission d’une traduction valide | `test_block_invalid_alignment` | Couvert |
+| FR-ALN-004 | Rejeter les identifiants dupliqués et signaler une même traduction pour des sources différentes | `test_segmentation_integrity_and_stable_ids`, `test_import_is_atomic`, `test_block_invalid_alignment` | Couvert, collision textuelle signalée comme avertissement |
+| FR-ALN-005 | Empêcher l’export complet en cas de problème bloquant | `test_preview_is_reproducible_and_selectable`, `test_block_invalid_alignment` | Couvert |
+| FR-ALN-006 | Exporter les seuls chapitres demandés et marquer le fichier comme partiel | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-ENR-001 | Afficher un glossaire généré à partir de mots difficiles | Recette future | Reporté, annotations manuelles possibles |
+| FR-ENR-002 | Préserver la version accentuée dans un champ distinct | `test_optional_annotations` | Modèle et affichage couverts, accentuation automatique reportée |
+| FR-ENR-003 | Accepter une annotation grammaticale facultative et l’afficher sur demande | `test_optional_annotations` | Modèle et affichage couverts, génération B1 reportée |
+| FR-ENR-004 | Exporter le russe canonique à l’identique avec l’enrichissement activé | `test_optional_annotations` | Couvert |
+| FR-ENR-005 | Absence des annotations à l’export par défaut | `test_optional_annotations` | Couvert |
+| FR-EPB-001 | Produire un EPUB 3 accepté par EPUBCheck | `test_import_then_strict_epubcheck` | Couvert |
+| FR-EPB-002 | Alterner russe et français dans le XHTML avec marge entre couples | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-EPB-003 | Vérifier italique français et contraste hérité du lecteur | `test_preview_is_reproducible_and_selectable`, recette liseuse | Style couvert, contrôle visuel manuel |
+| FR-EPB-004 | N’utiliser ni colonne ni taille fixe pour le texte courant, tester le redimensionnement | `test_preview_is_reproducible_and_selectable`, recette liseuse | Couvert côté CSS, appareil à vérifier |
+| FR-EPB-005 | Déclarer `lang` et `xml:lang` pour chaque texte affiché | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-EPB-006 | Résoudre un lien de navigation vers chaque chapitre choisi | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
+| FR-EPB-007 | Afficher les titres de chapitres russe puis français après traduction | `test_import_then_strict_epubcheck` | Couvert |
+| FR-EPB-008 | Lire les deux langues, l’identifiant et la mention IA quand applicable | `test_import_then_strict_epubcheck` | Couvert |
+| FR-EPB-009 | Inclure une couverture PNG/JPEG locale dans le manifeste | `test_import_then_strict_epubcheck` | Couvert pour une image fournie |
+| FR-EPB-010 | Rétablir les renvois et liens de retour pour une note déclarée | `test_import_then_strict_epubcheck` | Couvert pour les notes déclarées, détection automatique reportée |
+| FR-EPB-011 | Parser en XML les paragraphes contenant `&`, `<` et du cyrillique | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
+| FR-EPB-012 | Refuser la publication d’un export complet si EPUBCheck échoue, journaliser le résultat | `test_import_then_strict_epubcheck`, `test_epubcheck_rejection` | Couvert |
+| FR-EPB-013 | Tester le sommaire, les deux langues et les polices sur Kobo, PocketBook et Calibre, documenter Kindle | `quality_assurance.md` | Manuel, appareils à vérifier |
+| FR-EPB-014 | Comparer les octets de deux exports successifs identiques | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-PIP-001 | Exécuter import, nettoyage, segmentation, traduction et export séparément | `test_import_then_strict_epubcheck` | Couvert |
+| FR-PIP-002 | Générer un EPUB avec la commande `run` | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
+| FR-PIP-003 | Reprendre après l’échec d’un lot sans renvoyer les paragraphes achevés | `test_resumption_and_passes` | Couvert pour les paragraphes enregistrés |
