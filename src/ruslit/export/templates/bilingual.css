@@ -1,6 +1,9 @@
 .pair { margin: 0 0 1.15em; }
 .pair > * { margin: 0; white-space: pre-line; }
 .pair > .fr { margin-top: 0.3em; }
+.pair-segmented > .ru { page-break-after: avoid; break-after: avoid; }
+.pair-segmented > .fr { margin-top: 0.1em; }
+.pair-segmented > .fr + .ru { margin-top: 0.4em; }
 .ru { font-style: normal; }
 .fr { font-style: italic; }
 .pair > p { font-size: 1em; }

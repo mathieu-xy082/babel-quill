@@ -9,12 +9,20 @@
 {% if synthetic %}<p class="notice" lang="fr" xml:lang="fr">Contenu de test synthétique</p>{% endif %}
 {% for p in paragraphs %}
 {% set tag = 'h1' if p.paragraph_type == 'chapter' else ('h2' if p.paragraph_type == 'section' else 'p') %}
-<div class="pair" id="{{ p.paragraph_id }}"{% if p.paragraph_type == "note" %} epub:type="footnote"{% endif %}>
+{% set aligned = segments.get(p.paragraph_id) %}
+<div class="pair{% if aligned %} pair-segmented{% endif %}" id="{{ p.paragraph_id }}"{% if p.paragraph_type == "note" %} epub:type="footnote"{% endif %}>
+  {% if aligned %}
+  {% for pair in aligned %}
+  <p class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ pair.ru }}</p>
+  <p class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ pair.fr }}</p>
+  {% endfor %}
+  {% else %}
   <{{ tag }} class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ p.source_text_ru }}</{{ tag }}>
   {% if p.translation_fr %}
   <{{ tag }} class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ p.translation_fr }}</{{ tag }}>
   {% else %}
   <p class="fr" lang="fr" xml:lang="fr">[Traduction en attente]</p>
+  {% endif %}
   {% endif %}
   {% for ref in p.note_references if ref in anchors %}
   <p lang="fr" xml:lang="fr"><a epub:type="noteref" href="{{ anchors[ref] }}">Note</a></p>

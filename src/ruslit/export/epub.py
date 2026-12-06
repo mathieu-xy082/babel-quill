@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
+from ruslit.export.segments import ReadingAlignment
 from ruslit.models.document import Book, Chapter
 from ruslit.storage.local import Workspace, atomic_bytes
 from ruslit.validation.check import Report
@@ -68,6 +69,7 @@ def package(
     ai: bool,
     modified: str,
     cover: tuple[str, str] | None,
+    segmented: bool,
 ) -> bytes:
     root = ET.Element(
         "package",
@@ -80,7 +82,7 @@ def package(
     )
     metadata = ET.SubElement(root, "metadata", {"xmlns:dc": DC})
     ET.SubElement(metadata, "dc:identifier", {"id": "identifier"}).text = (
-        "urn:ruslit:" + book.metadata.book_id
+        "urn:ruslit:" + book.metadata.book_id + (":segments" if segmented else "")
     )
     ET.SubElement(metadata, "dc:title", {"id": "fr-title", XML_LANG: "fr"}).text = title
     ET.SubElement(
@@ -145,6 +147,7 @@ def write_archive(
     enrich: bool,
     cover: Path | None,
     modified: str,
+    alignment: ReadingAlignment | None,
 ) -> None:
     if datetime.strptime(modified, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y-%m-%dT%H:%M:%SZ") != modified:
         raise ValueError("Date EPUB attendue sous la forme AAAA-MM-JJThh:mm:ssZ")
@@ -158,7 +161,11 @@ def write_archive(
         r.provider_metadata.ai_assisted and r.text for p in chosen for r in p.translation_revision
     )
     synthetic = any(p.current and p.current.provider_metadata.synthetic for p in chosen)
-    title = book.metadata.title_fr + (" (édition partielle)" if preview else "")
+    title = book.metadata.title_fr
+    if alignment:
+        title += " — Segments courts"
+    if preview:
+        title += " (édition partielle)"
     image = include_cover(cover)
     front = ENV.get_template("titlepage.xhtml.j2").render(
         metadata=book.metadata,
@@ -191,6 +198,7 @@ def write_archive(
                 ai,
                 modified,
                 (image[0], image[1]) if image else None,
+                alignment is not None,
             ),
         )
         add("EPUB/nav.xhtml", navigation(chapters))
@@ -209,6 +217,7 @@ def write_archive(
                     enrich=enrich,
                     anchors=anchors,
                     backlinks=backlinks,
+                    segments=alignment.paragraphs if alignment else {},
                 ),
             )
 
@@ -224,6 +233,7 @@ def export(
     cover: Path | None = None,
     modified: str = "2000-01-01T00:00:00Z",
     check_preview: bool = False,
+    alignment: ReadingAlignment | None = None,
 ) -> Path:
     if chapter_ids and not preview:
         raise ValueError("Une sélection de chapitres nécessite le mode aperçu")
@@ -236,11 +246,13 @@ def export(
     chapters = [c for c in book.chapters if not chapter_ids or c.chapter_id in chapter_ids]
     if not chapters or (chapter_ids and chapter_ids != {c.chapter_id for c in chapters}):
         raise ValueError("Sélection de chapitres inconnue")
+    if alignment:
+        alignment.verify(book)
     check = not preview or check_preview
     checker = shutil.which("epubcheck") if check else None
     if check and not checker:
         raise ValueError("EPUBCheck est requis pour cet export")
-    suffix = "-preview" if preview else ""
+    suffix = ("-segments" if alignment else "") + ("-preview" if preview else "")
     target = work.path(book.metadata.book_id + suffix + ".epub")
     with TemporaryDirectory(dir=work.root) as scratch:
         candidate = Path(scratch) / target.name
@@ -252,6 +264,7 @@ def export(
             enrich=enrich,
             cover=cover,
             modified=modified,
+            alignment=alignment,
         )
         if checker:
             try:

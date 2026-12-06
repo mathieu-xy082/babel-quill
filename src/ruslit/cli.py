@@ -6,6 +6,7 @@ import yaml
 
 from ruslit.config import Rules, yaml_data
 from ruslit.export.epub import export
+from ruslit.export.segments import ReadingAlignment
 from ruslit.models.document import Bibliography, Book, Pass
 from ruslit.pipeline import workflow
 from ruslit.storage.local import Workspace
@@ -208,8 +209,12 @@ def export_book(
     enrich: bool = False,
     check_preview: bool = False,
     modified: str = "2000-01-01T00:00:00Z",
+    segments: Annotated[
+        Path | None, typer.Option(help="Alignement JSON des segments de lecture.")
+    ] = None,
 ) -> None:
     """Exporter un EPUB bilingue. Le mode complet exige EPUBCheck."""
+    alignment = ReadingAlignment.model_validate_json(segments.read_bytes()) if segments else None
     work, _ = state(ctx)
     book, report = workflow.validate(work, preview=preview)
     typer.echo(
@@ -222,6 +227,7 @@ def export_book(
             enrich=enrich,
             cover=cover,
             modified=modified,
+            alignment=alignment,
             check_preview=check_preview,
         )
     )

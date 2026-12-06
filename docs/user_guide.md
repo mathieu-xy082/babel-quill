@@ -86,3 +86,20 @@ pdm run ruslit export --preview --chapter CHAPITRE
 ```
 
 La commande `run SOURCE METADATA` enchaîne les étapes et réemploie les traductions déjà enregistrées. Avec `--model MODELE --allow-network`, elle exécute aussi la première passe avec des limites par invocation. Le mode strict exige que tous les lots nécessaires soient achevés. `run … --preview --synthetic` fait fonctionner la chaîne hors ligne avec des résultats de test explicitement signalés. L’export accepte une couverture PNG ou JPEG locale via `--cover`. La page de titre reste typographique par défaut.
+
+
+Pour comparer avec une lecture en segments courts, ajouter `--segments ALIGNEMENT.json` à la commande `export`. L’EPUB obtenu porte le suffixe `-segments`. Le fichier local d’alignement contient les paires dans leur ordre de lecture, pour chaque paragraphe à découper.
+
+```json
+{
+  "schema_version": 1,
+  "paragraphs": {
+    "p-exemple-1": [
+      {"ru": "Море тихое.", "fr": "La mer est calme."},
+      {"ru": "Ветер стих.", "fr": "Le vent est tombé."}
+    ]
+  }
+}
+```
+
+L’export vérifie que les segments reconstituent le texte et la traduction en vigueur. Les paragraphes sans paires déclarées s’affichent normalement.

@@ -399,6 +399,8 @@ Pour chaque paragraphe :
 2. Afficher immédiatement sa traduction française.
 3. Insérer un espacement visuel avant le couple de paragraphes suivant.
 
+La variante expérimentale par segments courts affiche chaque groupe de sens russe, puis son équivalent français. Elle préserve les frontières de paragraphe et l’intégralité des deux textes. La longueur des lignes affichées dépend de la liseuse.
+
 Ne pas utiliser de mise en page en deux colonnes.
 
 **FR-EPB-003 — Distinction visuelle**

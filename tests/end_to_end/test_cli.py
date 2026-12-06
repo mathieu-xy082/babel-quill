@@ -133,3 +133,35 @@ note_links:
         note = archive.read(f"EPUB/{book.chapters[1].chapter_id}.xhtml").decode()
         assert 'epub:type="noteref"' in href
         assert 'epub:type="footnote"' in note and "Retour au passage" in note
+
+    paragraph = book.chapters[0].sections[0].paragraphs[1]
+    alignment = work / "reading.json"
+    pairs = [{"ru": "— Ёж", "fr": "— Le hérisson"}, {"ru": "& море.", "fr": "& la mer."}]
+
+    def save_alignment() -> None:
+        alignment.write_text(
+            json.dumps({"paragraphs": {paragraph.paragraph_id: pairs}}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+    save_alignment()
+    cli(work, "export", "--segments", str(alignment))
+    path = work / "example-segments.epub"
+    version = path.read_bytes()
+    assert (work / "epubcheck-segments.log").is_file()
+    with ZipFile(path) as archive:
+        root = ET.fromstring(archive.read(f"EPUB/{paragraph.chapter_id}.xhtml"))
+        group = root.find(f".//x:div[@id='{paragraph.paragraph_id}']", NS)
+        assert group is not None
+        assert [(node.attrib["lang"], node.text) for node in list(group)[:4]] == [
+            ("ru", "— Ёж"),
+            ("fr", "— Le hérisson"),
+            ("ru", "& море."),
+            ("fr", "& la mer."),
+        ]
+        assert group.find(".//x:a", NS) is not None
+    pairs[1]["fr"] = "& la forêt."
+    save_alignment()
+    error = cli(work, "export", "--segments", str(alignment), ok=False)
+    assert "ne reconstituent pas le paragraphe" in error.stderr
+    assert path.read_bytes() == version

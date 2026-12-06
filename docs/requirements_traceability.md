@@ -52,7 +52,7 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-TRN-013 | Estimer le volume sans réseau et plafonner les réservations de requêtes, de tokens et de coût | `test_openai_reserves_retries_against_limit` | Couvert par invocation et estimation |
 | FR-TRN-014 | Isoler le texte en données utilisateur et ne déclarer aucun outil dans l’adaptateur | `test_resumption_and_passes`, `test_openai_transport` | Couvert |
 | FR-ALN-001 | Associer exactement une traduction courante au russe | `test_import_then_strict_epubcheck`, `test_import_is_atomic` | Couvert |
-| FR-ALN-002 | Voir chaque élément français suivre immédiatement son élément russe | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-ALN-002 | Voir chaque segment français suivre immédiatement son segment russe | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
 | FR-ALN-003 | Bloquer un export après omission d’une traduction valide | `test_block_invalid_alignment` | Couvert |
 | FR-ALN-004 | Rejeter les identifiants dupliqués et signaler une même traduction pour des sources différentes | `test_segmentation_integrity_and_stable_ids`, `test_import_is_atomic`, `test_block_invalid_alignment` | Couvert, collision textuelle signalée comme avertissement |
 | FR-ALN-005 | Empêcher l’export complet en cas de problème bloquant | `test_preview_is_reproducible_and_selectable`, `test_block_invalid_alignment` | Couvert |
@@ -63,7 +63,7 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-ENR-004 | Exporter le russe canonique à l’identique avec l’enrichissement activé | `test_optional_annotations` | Couvert |
 | FR-ENR-005 | Absence des annotations à l’export par défaut | `test_optional_annotations` | Couvert |
 | FR-EPB-001 | Produire un EPUB 3 accepté par EPUBCheck | `test_import_then_strict_epubcheck` | Couvert |
-| FR-EPB-002 | Alterner russe et français dans le XHTML avec marge entre couples | `test_preview_is_reproducible_and_selectable` | Couvert |
+| FR-EPB-002 | Alterner russe et français par paragraphe ou par segment court aligné, conserver les paragraphes et vérifier que les deux textes sont complets | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
 | FR-EPB-003 | Vérifier italique français et contraste hérité du lecteur | `test_preview_is_reproducible_and_selectable`, recette liseuse | Style couvert, contrôle visuel manuel |
 | FR-EPB-004 | N’utiliser ni colonne ni taille fixe pour le texte courant, tester le redimensionnement | `test_preview_is_reproducible_and_selectable`, recette liseuse | Couvert côté CSS, appareil à vérifier |
 | FR-EPB-005 | Déclarer `lang` et `xml:lang` pour chaque texte affiché | `test_preview_is_reproducible_and_selectable` | Couvert |
