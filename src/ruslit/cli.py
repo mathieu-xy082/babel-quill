@@ -23,6 +23,7 @@ from ruslit.translation.budget import (
     load_budget,
 )
 from ruslit.translation.jobs import Job, Results, plan
+from ruslit.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
 from ruslit.translation.providers.local import SyntheticProvider
 from ruslit.translation.providers.openai import Limits, OpenAIProvider, request_fingerprint
 
@@ -271,6 +272,22 @@ def translate(
 
 
 @app.command()
+def translate_local(
+    ctx: typer.Context,
+    config: Path,
+    chapter: Annotated[list[str] | None, typer.Option()] = None,
+    limit: int = 12_000,
+    force: bool = False,
+) -> None:
+    """Exécuter la première passe avec llama-server sur cette machine."""
+    settings = LlamaSettings.model_validate(yaml_data(config))
+    work, book, job = translation_job(ctx, "faithful", limit, 1, force, chapter)
+    if job.batches:
+        workflow.translate(work, book, job, LlamaCppProvider(work, settings))
+    typer.echo(f"{len(job.batches)} lot(s) de traduction locale traité(s)")
+
+
+@app.command()
 def validate(ctx: typer.Context) -> None:
     """Contrôler l’intégralité et l’alignement de l’édition complète."""
     work, _ = state(ctx)
@@ -337,12 +354,15 @@ def run(
     budget: str | None = None,
     input_per_million: str | None = None,
     output_per_million: str | None = None,
+    local_config: Path | None = None,
 ) -> None:
     """Enchaîner import, normalisation, segmentation, validation et export."""
     if (model and not allow_network) or (synthetic and allow_network):
         raise ValueError("L’API nécessite --allow-network sans mode synthétique")
     if synthetic and not preview:
         raise ValueError("--synthetic nécessite --preview")
+    if local_config and (synthetic or allow_network):
+        raise ValueError("--local-config sélectionne à lui seul le fournisseur de traduction")
     work, rules = state(ctx)
     meta = bibliography(metadata)
     if (
@@ -356,6 +376,8 @@ def run(
     if synthetic:
         job = plan(book, rules, "faithful", chapters=set(chapter or []), include_synthetic=True)
         workflow.translate(work, book, job, SyntheticProvider())
+    if local_config:
+        translate_local(ctx, local_config, chapter=chapter)
     if allow_network:
         translate(
             ctx,

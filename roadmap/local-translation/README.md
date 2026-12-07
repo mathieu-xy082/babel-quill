@@ -60,12 +60,14 @@ Le [banc d’essai](../../benchmarks/local_translation.py) accepte un corpus JSO
 
 ### 4. Intégrer le fournisseur local
 
-- [ ] Brancher le moteur retenu sur l’[interface de traduction existante](../../src/ruslit/translation/jobs.py). Confier au code Python les identifiants des unités et convertir les réponses en `Results` et `ProviderMetadata`.
-- [ ] Ajouter une sélection explicite du fournisseur local dans la CLI, réutiliser les réglages de l’essai et fournir le glossaire de l’ouvrage comme contexte de traduction.
-- [ ] Détecter les réponses vides ou tronquées et signaler les erreurs du moteur. Préserver les paragraphes terminés à la reprise, y compris après un manque de mémoire GPU. Vérifier la reprise avec un repli CPU si cette configuration est retenue.
-- [ ] Tester sur des textes fictifs et un serveur simulé. Couvrir les correspondances par identifiant, la reprise et la protection des révisions approuvées.
+- [x] Brancher llama.cpp sur l’[interface de traduction existante](../../src/ruslit/translation/jobs.py). Reconstituer `Results` et `ProviderMetadata` côté Python.
+- [x] Ajouter `translate-local` et `run --local-config`, avec la [configuration de référence](llama-provider.yaml) et le glossaire de l’ouvrage.
+- [x] Détecter les sorties vides et tronquées. Éprouver la reprise après une interruption simulée et vérifier le redémarrage en mode CPU sur un texte fictif.
+- [x] Tester les correspondances par identifiant, la réutilisation des réponses et la protection des révisions approuvées avec un serveur simulé.
 
 **Jalon atteint** quand la CLI traduit et reprend un lot localement, sans clé API, et que les tests passent.
+
+Le 7 décembre 2026, `translate-local` a traité le prologue d’un texte fictif avec CUDA. Après redémarrage du serveur en mode CPU, `run --local-config` a traité le chapitre restant et généré l’EPUB. Chaque unité a conservé une seule révision. La reprise sur panne est testée avec un fournisseur simulé.
 
 ### 5. Valider la chaîne et documenter la recette
 

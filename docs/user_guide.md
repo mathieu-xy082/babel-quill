@@ -126,6 +126,22 @@ Le fichier `tasks.json` liste les lots et sépare le contexte des unités à tra
 
 Ajouter `--ai-assisted` à l’import si un modèle a produit ou révisé le texte. Les autres passes sont `literary`, `verify` et `harmonize`. `--chapter` est répétable et limite les tâches aux chapitres choisis. `--force` relance une passe déjà enregistrée. Conserver toute révision manuelle approuvée avec `approve IDENTIFIANT correction.txt`.
 
+### Première passe avec Hy‑MT3
+
+Avec le serveur local en marche, utiliser la [configuration de référence](../roadmap/local-translation/llama-provider.yaml). Ses chemins relatifs partent du répertoire courant. Le port, l’alias du modèle et la taille de contexte doivent correspondre à la configuration du serveur.
+
+```bash
+pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
+  translate-local roadmap/local-translation/llama-provider.yaml --chapter CHAPITRE
+
+pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
+  run mon-livre.txt metadata.yaml --local-config roadmap/local-translation/llama-provider.yaml
+```
+
+`translate-local` reprend les unités en attente. Omettre `--chapter` pour traiter tout l’ouvrage. Le fournisseur envoie chaque unité au serveur sur `127.0.0.1`, avec les termes du glossaire qui figurent dans son texte. Les révisions gardent la version du moteur, l’empreinte des poids et les tokens déclarés par le serveur. Relire le résultat en regard du russe avant validation éditoriale.
+
+Si une génération atteint la limite ou renvoie un texte vide, la commande s’arrête à l’unité concernée. Ajuster `output_tokens` ou diminuer `--limit` pour fractionner une unité longue. `--limit` règle la taille estimée des tâches en octets, tandis que `context_tokens` et `output_tokens` s’expriment en tokens du modèle. Après une erreur GPU, relancer le serveur avec moins de couches sur le GPU ou avec `--device none --n-gpu-layers 0`, puis répéter la commande. Les unités terminées sont déjà dans le livre et les réponses validées restent disponibles dans le point de reprise local.
+
 ### Première passe avec un budget OpenAI
 
 Travailler dans l’espace local de l’ouvrage. Choisir un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), et renseigner ses tarifs standard en USD par million de tokens. Commencer par une estimation ciblée. Les variables de l’exemple représentent le modèle, le plafond **total** de l’ouvrage et les deux tarifs.

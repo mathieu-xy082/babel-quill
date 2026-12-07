@@ -7,27 +7,11 @@ from http.client import HTTPConnection
 from pathlib import Path
 from typing import Any
 
+from ruslit.translation.providers.llama_cpp import completion_payload
+
 
 def translate(port: int, model: str, max_tokens: int, case: dict[str, Any]) -> dict[str, Any]:
-    russian = case["russian"]
-    glossary = case.get("glossary", {})
-    prompt = "Translate the following Russian text into French. Return only the translation."
-    if glossary:
-        terms = "\n".join(f"{term} translates to {french}" for term, french in glossary.items())
-        prompt = f"Reference the following translations:\n{terms}\n\n{prompt}"
-    prompt += f"\n\n{russian}"
-    request = {
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": max_tokens,
-        "temperature": 0.7,
-        "top_p": 0.6,
-        "top_k": 20,
-        "repeat_penalty": 1.05,
-        "seed": 42,
-        "cache_prompt": False,
-    }
-
+    request = completion_payload(model, max_tokens, case["russian"], case.get("glossary", {}))
     start = time.perf_counter()
     connection = HTTPConnection("127.0.0.1", port, timeout=120)
     try:
