@@ -48,7 +48,7 @@ pdm run python benchmarks/local_translation.py benchmarks/fixtures/ru-fr.json \
 
 - [x] Sélectionner trente passages déjà traduits des chapitres VI à VIII de *L’Heure du Taureau*. Inclure dialogues, narration, deux strophes, un appel de note et une unité de 220 mots.
 - [x] Comparer les sorties à la source russe et à la traduction existante. Rejouer douze passages pour tester le format de glossaire conseillé par Tencent et une limite de sortie plus haute.
-- [x] Retenir Hy‑MT3 pour la première passe avec relecture éditoriale. Garder Index‑Translate‑2B et OPUS‑MT comme candidats à comparer si les besoins de qualité ou de repli CPU évoluent. Conserver les extraits et résultats dans `.ruslit-work/`.
+- [x] Retenir Hy‑MT3 pour la première passe avec relecture éditoriale. Conserver les extraits et résultats dans `.ruslit-work/`.
 
 **Jalon atteint** quand un bilan permet de retenir une configuration de départ ou d’identifier la limite qui empêche son adoption.
 
@@ -83,4 +83,22 @@ L’EPUB alterne les deux langues pour les 34 unités. EPUBCheck 5.3.0 a termin�
 
 Les contrôles Python ont donné 36 tests réussis et un test OCR ignoré faute de Tesseract. Les exigences `FR-LOC-001` à `FR-LOC-012` et leurs vérifications figurent dans la [matrice de traçabilité](../../docs/requirements_traceability.md).
 
-La décision d’étendre le banc d’essai à 200–300 passages ou de spécialiser un modèle sera prise à partir du bilan littéraire et des mesures matérielles.
+### 6. Versionner le corpus bilingue et préparer l’évaluation
+
+L’édition locale du prologue au chapitre VIII, exportée dans `.ruslit-work/efremov/lot-010/`, contient **1 808 paires russe–français** et **67 216 mots russes**, sur les pages 11 à 261 du PDF source. Les paires ont été vérifiées par identifiant et par contenu contre `.ruslit-work/efremov/book.json`. Les traductions de référence sont toutes au stade de première passe. Utiliser les unités canoniques de `book.json` pour les mesures et l’EPUB pour la relecture dans le contexte du roman.
+
+- [ ] Figer une première version du corpus dans `.ruslit-work/dataset/efremov/v1/`. Conserver les paires russe–français, leurs identifiants canoniques, leur ordre et la provenance des révisions. Rattacher l’instantané à l’EPUB de `lot-010` par son empreinte.
+- [ ] Versionner dans `dataset/efremov/v1/manifest.json` le périmètre, la provenance, les effectifs, le statut de la traduction de référence et les empreintes SHA‑256 des fichiers. Les textes littéraires et l’EPUB restent dans l’espace local ignoré par Git. Une modification des textes, de la segmentation ou de la sélection d’évaluation donnera lieu à une nouvelle version.
+- [ ] Fixer un jeu de mise au point et un jeu d’évaluation réservé de 200 à 300 unités. Répartir les extraits par chapitre, type et longueur. Inclure dialogues, narration, notes, strophes et passages riches en termes du glossaire. Placer les passages déjà utilisés pour régler le moteur et leurs voisins dans le jeu de mise au point.
+- [ ] Définir la grille de relecture et les critères de choix avant les essais. Relever en priorité les contresens, omissions et ajouts majeurs, puis la terminologie, le français et le style. Fixer la version et la signature de SacreBLEU pour les mesures chrF. [Typologie MQM](https://www.themqm.org/mqm-pillars/typology/) · [Documentation de SacreBLEU](https://github.com/mjpost/sacrebleu#using-sacrebleu-from-python)
+
+**Jalon atteint** quand le manifeste permet de vérifier les empreintes de l’instantané local et de retrouver les deux jeux à l’identique, avec des critères de comparaison documentés.
+
+### 7. Ajuster Hy‑MT3 et comparer les résultats à la référence
+
+- [ ] Mesurer la configuration actuelle de Hy‑MT3 sur le jeu de mise au point. Garder le même corpus et changer un réglage à la fois pour identifier l’origine des gains et des régressions.
+- [ ] Tester d’abord l’ajout d’un paragraphe voisin comme contexte pour les locuteurs et les pronoms. Tester ensuite la consigne littéraire, le format du glossaire et la prise en compte des formes fléchies. Observer aussi le maintien des dialogues, des vers et des appels de note.
+- [ ] Comparer la température actuelle de `0.7` à une valeur plus basse avec les autres paramètres de décodage fixés. Ajuster le contexte ou la limite de sortie si les passages longs se tronquent. Comparer ensuite `Q4_K_M` à `Q8_0` si la précision reste insuffisante et mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus.
+- [ ] Comparer la meilleure configuration issue de la mise au point à la configuration de départ sur le jeu réservé. Mesurer le taux d’unités avec une erreur majeure sur le sous-ensemble relu, les erreurs par catégorie et par 1 000 mots russes, chrF, la couverture et les troncatures. Rapporter les effectifs, le débit et le pic de VRAM, puis étendre les contrôles automatiques à toutes les paires du corpus.
+
+**Jalon atteint** quand un rapport reproductible associe chaque mesure à la version du corpus et aux réglages de Hy‑MT3, et permet de décider quelle configuration utiliser pour la suite du roman ou quels écarts de qualité restent à résoudre.
