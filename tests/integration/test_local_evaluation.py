@@ -1,4 +1,6 @@
+import json
 import runpy
+import sys
 from pathlib import Path
 
 import pytest
@@ -135,3 +137,33 @@ def test_experimental_prompts_keep_baseline_settings(corpus: Corpus) -> None:
     content = previous["messages"][0]["content"]
     assert content.count(case["previous"]) == 1
     assert content.endswith(baseline["messages"][0]["content"])
+
+
+def test_parallel_benchmark_resumes_only_with_the_same_concurrency(
+    corpus: Corpus, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    script = Path(__file__).resolve().parents[2] / "benchmarks" / "local_translation.py"
+    main = runpy.run_path(str(script))["main"]
+    cases = cases_for(corpus, ["p-0", "p-1", "p-2"])
+    inputs = tmp_path / "cases.json"
+    report = tmp_path / "report.jsonl"
+    inputs.write_text(json.dumps([case.model_dump() for case in cases]), encoding="utf-8")
+
+    def translate(port: int, case_id: str, request: dict[str, object]) -> dict[str, object]:
+        return {"id": case_id, "finish_reason": "stop", "french": "Texte fictif."}
+
+    monkeypatch.setitem(main.__globals__, "translate", translate)
+    argv = [str(script), str(inputs), str(report), "--concurrency", "2"]
+    monkeypatch.setattr(sys, "argv", argv)
+    main()
+    original = report.read_text(encoding="utf-8")
+    assert [json.loads(line)["id"] for line in original.splitlines()] == [case.id for case in cases]
+    monkeypatch.setattr(sys, "argv", [*argv, "--resume"])
+    main()
+    assert report.read_text(encoding="utf-8") == original
+
+    monkeypatch.setattr(sys, "argv", [*argv[:-1], "1", "--resume"])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 1
+    assert report.read_text(encoding="utf-8") == original

@@ -96,11 +96,14 @@ L’édition locale du prologue au chapitre VIII, exportée dans `.ruslit-work/e
 
 ### 7. Ajuster Hy‑MT3 et comparer les résultats à la référence
 
+Les défauts observés et leurs remèdes sont suivis dans le [registre des problèmes de traduction](translation_issues.md).
+
 - [x] Mesurer la configuration actuelle de Hy‑MT3 sur les 120 unités de mise au point de `efremov/v1`. Reproduire les entrées et les mesures avec le [banc d’essai](../../dataset/README.md).
 - [x] Comparer l’ajout du paragraphe précédent aux mêmes 120 unités. Vérifier les cas où le modèle semble traduire le contexte à la place du passage demandé.
 - [x] Comparer une consigne littéraire et une température de 0,2 sur 30 unités, avec les autres réglages fixés.
 - [x] Tester les formes fléchies et les sigles sur les 12 unités dont la requête change et mesurer leur effet sur le jeu de mise au point.
-- [ ] Comparer `Q4_K_M` à `Q8_0` si la précision reste insuffisante. Mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus. Ajuster le contexte ou la limite de sortie si des passages longs se tronquent.
+- [x] Rejouer les deux passages tronqués en ajustant la fenêtre de contexte et la limite de sortie. Vérifier leurs dernières phrases.
+- [ ] Comparer `Q4_K_M` à `Q8_0` et mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus.
 - [x] Comparer le glossaire enrichi à la configuration de départ sur les 240 unités réservées. Rapporter la relecture bilingue, chrF2, la couverture, les troncatures, le débit et le pic de VRAM.
 - [ ] Étendre les contrôles automatiques aux 1 808 paires du corpus.
 
@@ -167,6 +170,10 @@ L’essai réutilise les 216 réponses dont la requête est identique et rejoue 
 
 Le pic de VRAM observé pour les deux profils dans la même exécution est de 1 520 Mio. Chaque profil conserve un signe d’ouverture de réplique sur 107 des 108 dialogues et le nombre de lignes sur les trois unités en vers. Les trois notes ont une traduction complète. Le jeu réservé ne contient aucun appel de note balisé.
 
-Le glossaire enrichi est retenu pour harmoniser les termes. Sur ce sous-ensemble relu, le nombre d’unités avec une erreur majeure reste identique et les contresens sur les quantités, les gestes ou les relations entre personnages exigent une relecture. Le chiffre de 13 sur 32 décrit un échantillon ciblé et ne mesure pas le taux d’erreur sur l’édition. Les deux troncatures atteignent le plafond de 768 tokens sur des sources de 271 et 354 mots russes. La comparaison de quantification et le traitement des unités longues restent à valider avant de généraliser.
+Le glossaire enrichi est retenu pour harmoniser les termes. Sur ce sous-ensemble relu, le nombre d’unités avec une erreur majeure reste identique et les contresens sur les quantités, les gestes ou les relations entre personnages exigent une relecture. Le chiffre de 13 sur 32 décrit un échantillon ciblé et ne mesure pas le taux d’erreur sur l’édition. Les deux troncatures atteignent le plafond de 768 tokens sur des sources de 271 et 354 mots russes.
 
 Les rapports et le dépouillement sont dans `evaluation-PxK9sD/comparison.json` et `evaluation-PxK9sD/review-summary.json`, sous `.ruslit-work/local-translation/jalon-7/`.
+
+#### Reprise des passages tronqués
+
+Avec le même Q4, le glossaire enrichi, une fenêtre de 3 072 tokens et une limite de sortie de 1 200, les deux passages ont terminé normalement. Celui de 354 mots a demandé 914 tokens de sortie et celui de 271 mots en a demandé 794. Le pic observé du serveur était de 1 584 Mio. La relecture confirme la présence des dernières phrases dans les deux sorties. Elle relève aussi un point de sortie devenu point d’entrée et le remplacement d’un sigle de machines par un nom de population. La couverture du jeu réservé dans l’essai d’origine reste celle rapportée ci-dessus. La relance et ses mesures sont dans `recovery-yNOqdo/` sous `.ruslit-work/local-translation/jalon-7/`.

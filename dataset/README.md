@@ -78,3 +78,5 @@ Le rapport signale les sorties qui ressemblent davantage à la référence du pa
 Pour tester les formes fléchies et les sigles, ajouter `--glossary-aliases chemin.json` à `prepare`. Le fichier local associe chaque forme russe à la traduction française attendue. Une forme est ajoutée si elle figure dans le passage et si sa traduction n’est pas déjà demandée. Utiliser le même fichier avec `compare` pour compter ces formes dans les deux rapports.
 
 Une fois le profil fixé, utiliser `--split evaluation` pour la validation sur le jeu réservé. Quand les deux profils produisent exactement la même requête pour une unité, le rapport comparatif peut réutiliser cette réponse. Conserver les requêtes des deux profils, les rapports bruts et le nombre de réponses réutilisées.
+
+Utiliser `--split all` pour mesurer la couverture sur l’intégralité du corpus. Pour exécuter plusieurs requêtes simultanément, aligner `--concurrency` sur le nombre de créneaux serveur et vérifier la fenêtre par créneau. Des générations ont changé lorsque plusieurs créneaux ont été utilisés. Comparer les variantes avec les mêmes conditions d’exécution.

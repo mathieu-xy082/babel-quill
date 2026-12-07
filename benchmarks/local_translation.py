@@ -3,6 +3,7 @@
 import argparse
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from pathlib import Path
 from typing import Any
@@ -74,10 +75,13 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--max-tokens", type=int, default=512)
     parser.add_argument("--profile", choices=PROFILES, default="baseline")
+    parser.add_argument("--concurrency", type=int, default=1)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or args.max_tokens < 1:
         parser.error("Le port doit être valide et la limite de tokens strictement positive.")
+    if args.concurrency < 1:
+        parser.error("Le nombre de requêtes simultanées doit être strictement positif.")
     if args.corpus.resolve() == args.report.resolve():
         parser.error("Le corpus et le rapport doivent être deux fichiers distincts.")
     try:
@@ -92,7 +96,15 @@ def main() -> None:
     }
     if len(requests) != len(cases):
         parser.error("Le corpus contient un identifiant dupliqué.")
-    fingerprint = digest(json.dumps([args.port, args.profile, requests], ensure_ascii=False))
+    run = [args.port, args.profile, requests]
+    if args.concurrency > 1:
+        run.append(args.concurrency)
+    fingerprint = digest(json.dumps(run, ensure_ascii=False))
+
+    def run_request(item: tuple[str, dict[str, Any]]) -> dict[str, Any]:
+        case_id, request = item
+        return translate(args.port, case_id, request)
+
     try:
         with work.locked():
             saved = set()
@@ -106,14 +118,16 @@ def main() -> None:
                     ):
                         raise ValueError("Rapport incompatible avec ces réglages ou doublon.")
                     saved.add(row["id"])
+            pending = (item for item in requests.items() if item[0] not in saved)
             with report_path.open("a" if args.resume else "x", encoding="utf-8") as report:
-                for case_id, request in requests.items():
-                    if case_id in saved:
-                        continue
-                    result = translate(args.port, case_id, request)
-                    result["run_hash"] = fingerprint
-                    report.write(json.dumps(result, ensure_ascii=False) + "\n")
-                    report.flush()
+                executor = ThreadPoolExecutor(max_workers=args.concurrency)
+                try:
+                    for result in executor.map(run_request, pending):
+                        result["run_hash"] = fingerprint
+                        report.write(json.dumps(result, ensure_ascii=False) + "\n")
+                        report.flush()
+                finally:
+                    executor.shutdown(cancel_futures=True)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
 

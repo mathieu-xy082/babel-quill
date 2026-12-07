@@ -224,12 +224,16 @@ def main() -> None:
     for command in (prepare, score):
         command.add_argument("--workspace", type=Path, required=True)
         command.add_argument("--manifest", type=Path, required=True)
-        command.add_argument("--split", choices=("tuning", "evaluation"), required=True)
+        command.add_argument("--split", choices=("tuning", "evaluation", "all"), required=True)
         command.add_argument("--glossary-aliases", type=Path)
     args = parser.parse_args()
     try:
         corpus, splits, manifest = load_dataset(args.workspace, args.manifest)
-        ids = splits.tuning if args.split == "tuning" else splits.evaluation
+        ids = {
+            "tuning": splits.tuning,
+            "evaluation": splits.evaluation,
+            "all": [unit.id for unit in corpus.units],
+        }[args.split]
         aliases = (
             TypeAdapter(dict[GlossaryForm, GlossaryForm]).validate_json(
                 args.glossary_aliases.read_bytes()
