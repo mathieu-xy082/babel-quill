@@ -7,12 +7,17 @@ import json
 import re
 import statistics
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, TypeAdapter
 
-from ruslit.models.document import Identifier, Model, NonEmpty
+from ruslit.models.document import Identifier, Model, clean_text
 from ruslit.storage.local import Workspace, atomic_bytes
 from ruslit.translation.reference_dataset import CORPUS, SPLITS, Corpus, Manifest, Splits, verse
+
+GlossaryForm = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1), AfterValidator(clean_text)
+]
 
 
 class BenchmarkCase(Model):
@@ -123,6 +128,8 @@ def summarize(
         for row in complete.values()
         if row.timings and "predicted_per_second" in row.timings
     ]
+    latencies = [row.seconds for row in complete.values() if row.seconds is not None]
+    usage = [row.usage for row in rows.values() if row.usage is not None]
     return {
         "requested": len(cases),
         "complete": len(complete),
@@ -149,6 +156,9 @@ def summarize(
             == len((complete[unit.id].french or "").strip().splitlines())
             for unit in verses
         ),
+        "prompt_tokens": sum(item.prompt_tokens for item in usage) if usage else None,
+        "completion_tokens": sum(item.completion_tokens for item in usage) if usage else None,
+        "median_seconds_on_complete": statistics.median(latencies) if latencies else None,
         "median_generated_tokens_per_second": statistics.median(speeds) if speeds else None,
     }
 
@@ -221,7 +231,9 @@ def main() -> None:
         corpus, splits, manifest = load_dataset(args.workspace, args.manifest)
         ids = splits.tuning if args.split == "tuning" else splits.evaluation
         aliases = (
-            TypeAdapter(dict[NonEmpty, NonEmpty]).validate_json(args.glossary_aliases.read_bytes())
+            TypeAdapter(dict[GlossaryForm, GlossaryForm]).validate_json(
+                args.glossary_aliases.read_bytes()
+            )
             if args.glossary_aliases
             else None
         )

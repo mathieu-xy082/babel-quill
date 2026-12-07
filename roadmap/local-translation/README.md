@@ -101,7 +101,8 @@ L’édition locale du prologue au chapitre VIII, exportée dans `.ruslit-work/e
 - [x] Comparer une consigne littéraire et une température de 0,2 sur 30 unités, avec les autres réglages fixés.
 - [x] Tester les formes fléchies et les sigles sur les 12 unités dont la requête change et mesurer leur effet sur le jeu de mise au point.
 - [ ] Comparer `Q4_K_M` à `Q8_0` si la précision reste insuffisante. Mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus. Ajuster le contexte ou la limite de sortie si des passages longs se tronquent.
-- [ ] Comparer la meilleure configuration issue de la mise au point à la configuration de départ sur le jeu réservé. Mesurer le taux d’unités avec une erreur majeure sur le sous-ensemble relu, les erreurs par catégorie et par 1 000 mots russes, chrF, la couverture et les troncatures. Rapporter les effectifs, le débit et le pic de VRAM, puis étendre les contrôles automatiques à toutes les paires du corpus.
+- [x] Comparer le glossaire enrichi à la configuration de départ sur les 240 unités réservées. Rapporter la relecture bilingue, chrF2, la couverture, les troncatures, le débit et le pic de VRAM.
+- [ ] Étendre les contrôles automatiques aux 1 808 paires du corpus.
 
 **Jalon atteint** quand un rapport reproductible associe chaque mesure à la version du corpus et aux réglages de Hy‑MT3, et permet de décider quelle configuration utiliser pour la suite du roman ou quels écarts de qualité restent à résoudre.
 
@@ -146,3 +147,26 @@ L’essai ajoute à la requête les formes russes présentes dans le passage lor
 | chrF2 sur les 120 unités de mise au point | 58,98 | 59,23 |
 
 La mesure sur 120 unités intègre les 12 nouvelles générations et les 108 réponses dont la requête est identique. Ce réglage conserve le décodage initial et a été fixé avant l’essai sur le jeu réservé. Le glossaire local est dans `glossary-aliases.json` et les scores dans `comparison-glossary-120.json`, sous `.ruslit-work/local-translation/jalon-7/`. L’empreinte SHA‑256 du fichier de formes est `e0a959663d71bd41720d257856d3f3ca2ecd6e4d33300d67aa2b9de03ba90f58`.
+
+#### Validation sur le jeu réservé
+
+L’essai réutilise les 216 réponses dont la requête est identique et rejoue les 24 requêtes modifiées, sur le même serveur avec les mêmes poids et paramètres de décodage. La relecture bilingue par l’assistant couvre ces 24 paires et neuf unités dont la requête est identique, sélectionnées avant de lire les sorties, avec un contrôle par partie de l’édition. Une paire relue est tronquée des deux côtés. Les résultats de fidélité portent sur les 32 unités complètes relues, soit 2 926 mots russes.
+
+| Mesure | Réglage initial | Glossaire enrichi |
+| --- | ---: | ---: |
+| Sorties complètes sur le jeu réservé | 238/240 | 238/240 |
+| Troncatures | 2 | 2 |
+| chrF2 sur les 238 sorties complètes communes | 59,31 | 59,21 |
+| chrF2 sur les 23 paires complètes dont la requête change | 61,67 | 61,14 |
+| Occurrences attendues grâce aux formes ajoutées | 8/26 | 26/26 |
+| Unités avec une erreur majeure sur la relecture bilingue | 13/32 | 13/32 |
+| Erreurs majeures d’exactitude relevées | 18 | 16 |
+| Omissions majeures relevées | 2 | 2 |
+| Erreurs majeures par 1 000 mots russes relus | 6,84 | 6,15 |
+| Débit médian en tokens générés par seconde sur les 23 paires complètes rejouées | 65,1 | 73,1 |
+
+Le pic de VRAM observé pour les deux profils dans la même exécution est de 1 520 Mio. Chaque profil conserve un signe d’ouverture de réplique sur 107 des 108 dialogues et le nombre de lignes sur les trois unités en vers. Les trois notes ont une traduction complète. Le jeu réservé ne contient aucun appel de note balisé.
+
+Le glossaire enrichi est retenu pour harmoniser les termes. Sur ce sous-ensemble relu, le nombre d’unités avec une erreur majeure reste identique et les contresens sur les quantités, les gestes ou les relations entre personnages exigent une relecture. Le chiffre de 13 sur 32 décrit un échantillon ciblé et ne mesure pas le taux d’erreur sur l’édition. Les deux troncatures atteignent le plafond de 768 tokens sur des sources de 271 et 354 mots russes. La comparaison de quantification et le traitement des unités longues restent à valider avant de généraliser.
+
+Les rapports et le dépouillement sont dans `evaluation-PxK9sD/comparison.json` et `evaluation-PxK9sD/review-summary.json`, sous `.ruslit-work/local-translation/jalon-7/`.

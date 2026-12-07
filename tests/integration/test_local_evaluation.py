@@ -5,7 +5,7 @@ import pytest
 
 from ruslit.config import GlossaryEntry
 from ruslit.models.document import ProviderMetadata, Revision, digest
-from ruslit.translation.evaluation import ReportRow, cases_for, compare, load_report
+from ruslit.translation.evaluation import ReportRow, Usage, cases_for, compare, load_report
 from ruslit.translation.providers.llama_cpp import completion_payload
 from ruslit.translation.reference_dataset import CHR_F, Corpus, ReferenceUnit
 
@@ -71,10 +71,22 @@ def test_comparison_scores_common_complete_units_only(corpus: Corpus) -> None:
     pytest.importorskip("sacrebleu")
     cases = cases_for(corpus, ["p-0", "p-1"])
     reference = {
-        unit.id: ReportRow(id=unit.id, french=unit.revision.text, finish_reason="stop")
+        unit.id: ReportRow(
+            id=unit.id,
+            french=unit.revision.text,
+            finish_reason="stop",
+            seconds=1,
+            usage=Usage(prompt_tokens=20, completion_tokens=10),
+        )
         for unit in corpus.units[:2]
     }
-    truncated = ReportRow(id="p-1", french="Léna a", finish_reason="length")
+    truncated = ReportRow(
+        id="p-1",
+        french="Léna a",
+        finish_reason="length",
+        seconds=8,
+        usage=Usage(prompt_tokens=12, completion_tokens=8),
+    )
     result = compare(
         corpus,
         cases,
@@ -84,6 +96,9 @@ def test_comparison_scores_common_complete_units_only(corpus: Corpus) -> None:
     assert result["common_complete"] == 1
     assert result["reports"]["variant"]["truncated"] == 1
     assert result["reports"]["variant"]["complete"] == 1
+    assert result["reports"]["variant"]["prompt_tokens"] == 32
+    assert result["reports"]["variant"]["completion_tokens"] == 18
+    assert result["reports"]["variant"]["median_seconds_on_complete"] == 1
     assert result["reports"]["reference"]["chrf2_on_common"] == 100
     assert result["reports"]["variant"]["chrf2_on_common"] == 100
 
