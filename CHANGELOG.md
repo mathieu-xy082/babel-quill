@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
 - Run the Russian-to-French first pass offline with Hy‑MT3 and llama.cpp through `translate-local` or `run --local-config`. Apply the book glossary, resume from saved checkpoints, and export a bilingual EPUB through the existing pipeline.
@@ -23,5 +25,6 @@ Initial release of the local pipeline for producing bilingual Russian–French e
 - Preserve paragraphs that continue across page breaks, including when a footnote interrupts the text.
 - Pin PDM and its installation dependencies in GitHub Actions to fix the `hishel` startup error.
 
-[Unreleased]: https://github.com/mathieu-xy082/ruslit-bilingual/compare/v0.1.0...main
+[Unreleased]: https://github.com/mathieu-xy082/ruslit-bilingual/compare/v0.2.0...main
+[0.2.0]: https://github.com/mathieu-xy082/ruslit-bilingual/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mathieu-xy082/ruslit-bilingual/releases/tag/v0.1.0
