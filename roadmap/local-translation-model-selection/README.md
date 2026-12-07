@@ -40,7 +40,7 @@ Le jalon est validé quand le mode automatique charge le modèle prévu sur des 
 - [x] Enregistrer le modèle, la quantification, les poids et la configuration effective dans les métadonnées des révisions. Associer les points de reprise au profil qui les a produits et tracer tout changement de modèle en cours d’ouvrage.
 - [x] Tester le démarrage sans GPU, la reprise après interruption, les poids absents ou invalides et le changement de mémoire disponible. Actualiser le guide d’utilisation et la matrice de traçabilité.
 
-La chaîne a chargé le 7B avec 11 couches sur la RTX et a exporté un EPUB d’essai sur un texte fictif. La reprise et le repli sont vérifiés avec des fournisseurs simulés. [Configuration automatique](llama-auto.yaml) · [Guide utilisateur](../../docs/user_guide.md#choix-automatique-du-modèle-local)
+La chaîne a exporté un EPUB d’essai sur un texte fictif avec le 7B à 11 couches sur la RTX. Une seconde recette a produit un EPUB avec le 1.8B en mode CPU, avec un budget GPU de zéro et le 7B absent du répertoire des poids. La reprise et le repli après un échec de chargement sont vérifiés avec des fournisseurs simulés. [Configuration automatique](llama-auto.yaml) · [Guide utilisateur](../../docs/user_guide.md#choix-automatique-du-modèle-local)
 
 ### 5. Comparer les modèles et valider la règle finale
 
@@ -49,3 +49,5 @@ La chaîne a chargé le 7B avec 11 couches sur la RTX et a exporté un EPUB d’
 - [ ] Documenter les configurations où le 7B est privilégié et celles où le 1.8B prend le relais. Reporter les mesures et utiliser les seuils validés dans les profils livrés.
 
 Le jalon est validé quand le choix automatique reflète les capacités de la machine et que le bilan chiffre le gain de qualité et le coût du 7B en mode hybride.
+
+Sur le pilote de 27 unités, le 7B obtient 60,59 en chrF2 et le 1.8B obtient 57,33. Les deux terminent les 27 passages. Le débit médian du 7B hybride est de 7,9 tokens/s contre 67,4 pour le 1.8B sur GPU. La comparaison complète et la relecture bilingue restent ouvertes. [Protocole et résultats du pilote](measurements.md#pilote-comparatif-sur-27-unités)

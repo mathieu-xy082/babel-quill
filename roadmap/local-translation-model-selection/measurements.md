@@ -44,3 +44,19 @@ Les essais utilisent un passage de 15 mots russes et le plus long du corpus de r
 Les variantes à 8 et 12 couches ont atteint le délai HTTP de 120 s sur le passage long. Ces essais renseignent les pics mémoire observés et le débit du passage court. La variante à 11 couches a terminé le passage long en 133 s avec 870 tokens générés, grâce au délai de 300 s. Les contrôles à zéro couche se limitent au passage court. Le moteur CUDA du banc d’essai réserve encore de la VRAM avec ce réglage. Le lancement automatique en mode CPU masque les périphériques CUDA et utilise `--device none`.
 
 Pour le 7B à 11 couches, llama.cpp rapporte 1 911 Mio de poids, 120 Mio de cache de contexte et 76 Mio de buffers de calcul sur le GPU. Il rapporte aussi 3 521 Mio de poids mappés et 264 Mio de cache de contexte côté CPU. Les budgets du sélecteur partent du pic RSS au chargement et du pic VRAM en génération. Avec le plafond de 2 384 Mio, l’enveloppe retenue est de 2 340 Mio pour 11 couches. Le profil de 12 couches, à 2 450 Mio avec marge, s’applique seulement si le plafond est relevé et si cette mémoire est libre.
+
+## Pilote comparatif sur 27 unités
+
+L’échantillon couvre le prologue et les huit chapitres du corpus v1, soit 688 mots russes. Dans chacune des neuf parties, le tirage prend une unité de 4 à 15 mots, une de 16 à 37 mots et une de 38 à 69 mots. La graine est 42. Les deux modèles reçoivent les mêmes unités dans l’ordre canonique, le glossaire enrichi et les mêmes réglages de génération, avec un créneau par serveur.
+
+| Mesure | 1.8B, 33 couches GPU | 7B, 11 couches GPU |
+| --- | ---: | ---: |
+| chrF2 sur les 27 références communes | 57,33 | 60,59 |
+| Générations terminées normalement | 27/27 | 27/27 |
+| Termes prescrits retrouvés automatiquement | 13/13 | 13/13 |
+| Débit médian (tokens générés/s) | 67,4 | 7,9 |
+| Temps total du pilote, chargement compris | 28 s | 243 s |
+| Pic de RSS du processus (Mio) | 1 675 | 5 322 |
+| Pic de VRAM du processus (Mio) | 1 584 | 2 222 |
+
+Le 7B gagne 3,26 points de chrF2 sur ce pilote. La mesure porte sur la proximité textuelle à la référence. La relecture bilingue sur une sélection représentative et la comparaison sur les 1 808 unités restent à faire pour évaluer la fidélité à l’échelle de l’ouvrage. Le pilote exclut les unités de plus de 69 mots. L’extrapolation par nombre de mots donne environ 6 h 30 pour le 7B sur cette machine, à débit comparable. Les rapports par unité et le bilan `pilot-comparison.json` restent dans `.ruslit-work/local-translation/model-selection/`. [Protocole du corpus](../../dataset/README.md)
