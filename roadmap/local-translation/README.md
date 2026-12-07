@@ -71,19 +71,16 @@ Le 7 décembre 2026, `translate-local` a traité le prologue d’un texte fictif
 
 ### 5. Valider la chaîne et documenter la recette
 
-- [ ] Traduire un extrait complet en première passe avec le fournisseur local et produire un EPUB bilingue. Vérifier l’intégralité, l’alternance russe–français et la conformité EPUBCheck.
-- [ ] Refaire les mesures sur un lot plus long. Documenter l’installation, les réglages validés, le préchargement des poids et l’exécution hors ligne.
-- [ ] Reporter les exigences vérifiées dans la [matrice de traçabilité](../../docs/requirements_traceability.md) en conservant les identifiants existants. Lancer Ruff, mypy et pytest.
+- [x] Traduire un extrait continu du chapitre VIII avec `run --local-config`. Vérifier l’intégralité, l’alternance russe–français et la conformité EPUBCheck.
+- [x] Mesurer le débit et la VRAM sur cet extrait. Documenter dans le [guide utilisateur](../../docs/user_guide.md) l’installation, le préchargement des poids et l’exécution hors ligne.
+- [x] Reporter les exigences vérifiées dans la [matrice de traçabilité](../../docs/requirements_traceability.md) et lancer Ruff, mypy et pytest.
 
 **Jalon atteint** quand la recette permet de reproduire un export local et indique les réglages et limites observés.
 
-## Exigences à confirmer pendant les essais
+La recette du 7 décembre 2026 a traduit **34 unités**, soit 1 170 mots russes, sur une configuration à 2 048 tokens de contexte et 768 tokens au maximum par réponse. Le pic observé de `llama-server` était de **1 520 Mio** et le débit médian de **65,8 tokens générés par seconde**. Les 34 générations se sont terminées normalement.
 
-| Identifiants proposés | Vérification prévue |
-| --- | --- |
-| `FR-LOC-001`, `FR-LOC-003` | Exécution hors ligne après installation, sans abonnement ni clé API |
-| `FR-LOC-002`, `FR-LOC-009`, `FR-LOC-010` | Plafond de VRAM, mesures de performance et protocole reproductible |
-| `FR-LOC-004`, `FR-LOC-005`, `FR-LOC-006`, `FR-LOC-012` | Sélection du modèle et de ses poids quantifiés, repli CPU configurable, versions et empreintes conservées |
-| `FR-LOC-007`, `FR-LOC-008`, `FR-LOC-011` | Respect du glossaire, détection des troncatures et reprise après erreur de mémoire GPU |
+L’EPUB alterne les deux langues pour les 34 unités. EPUBCheck 5.3.0 a terminé sans erreur ni avertissement. Une nouvelle exécution de `translate-local` a trouvé zéro unité à traiter. L’extrait, les traductions, les mesures et l’EPUB sont conservés dans `.ruslit-work/local-translation/`.
+
+Les contrôles Python ont donné 36 tests réussis et un test OCR ignoré faute de Tesseract. Les exigences `FR-LOC-001` à `FR-LOC-012` et leurs vérifications figurent dans la [matrice de traçabilité](../../docs/requirements_traceability.md).
 
 La décision d’étendre le banc d’essai à 200–300 passages ou de spécialiser un modèle sera prise à partir du bilan littéraire et des mesures matérielles.

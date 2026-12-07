@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Run the Russian-to-French first pass offline with Hy‑MT3 and llama.cpp. Resume completed work, apply the book glossary, and export a bilingual EPUB through the existing pipeline.
+
 ## [0.1.0] - 2026-12-07
 
 Initial release of the local pipeline for producing bilingual Russian–French editions.
