@@ -22,11 +22,27 @@ Vérifié le 7 décembre 2026 avec `llama-server --offline`. Hy‑MT3 a traduit 
 
 ### 2. Mesurer la faisabilité sur la RTX 500 Ada
 
-- [ ] Exécuter Hy‑MT3 dans `llama-server` sur `127.0.0.1`, avec un fichier GGUF local, une requête à la fois et un contexte initial de 2 048 tokens, dont une partie réservée à la réponse.
-- [ ] Consigner la version du moteur, le pilote, l’empreinte SHA‑256 des poids et les réglages. Mesurer le pic de VRAM en charge, le débit et les éventuelles troncatures.
-- [ ] Rapporter le pic GPU total, la consommation au repos et la consommation du processus si elle est disponible. Pour le premier essai, appliquer le plafond à la VRAM attribuable à l’inférence, hors consommation du bureau, et indiquer les unités de mesure.
+- [x] Exécuter Hy‑MT3 dans `llama-server` sur `127.0.0.1`, avec le GGUF local, une requête à la fois, un contexte de 2 048 tokens et des réponses limitées à 512 tokens.
+- [x] Mesurer le débit et les troncatures sur cinq passages fictifs, avec trois répétitions, sur le moteur et le pilote du premier jalon.
+- [x] Rapporter les pics VRAM du processus et du GPU entier ainsi que la mesure au repos. Appliquer le plafond à la VRAM du processus d’inférence.
 
 **Jalon atteint** quand un essai est reproductible sans accès Internet et permet de déterminer si la configuration respecte le plafond. En cas de dépassement, mesurer l’effet d’un contexte plus court ou d’un transfert d’une partie des couches vers le CPU.
+
+Le 7 décembre 2026, les 33 couches ont été chargées sur la RTX 500 Ada. Le pic observé de `llama-server` était de **1 520 Mio**, soit **1 594 Mo**. La carte entière a atteint **2 984 Mio**, contre **1 448 Mio** avant le démarrage. `nvidia-smi` a échantillonné toutes les 100 ms. Le débit médian était de **66 tokens générés par seconde** et les quinze réponses se sont terminées normalement. Le passage le plus long comptait 529 tokens en entrée et 457 en sortie.
+
+Pour reproduire le test, démarrer les deux mesures avant de lancer le serveur selon le [guide](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Utiliser le PID du serveur pour lire le pic dans la mesure par processus.
+
+```bash
+nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu --format=csv -lms 100
+nvidia-smi --query-compute-apps=pid,used_gpu_memory --format=csv -lms 100
+```
+
+Avec le serveur en fonctionnement, exécuter trois fois la commande en changeant le nom du rapport.
+
+```bash
+pdm run python benchmarks/local_translation.py benchmarks/fixtures/ru-fr.json \
+  .ruslit-work/local-translation/mesure-1.jsonl
+```
 
 ### 3. Évaluer la première passe sur un extrait littéraire
 
