@@ -60,7 +60,7 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-LOC-007 | Transmettre les termes du glossaire présents dans l’unité | `test_local_cli_resume_preserves_approval_and_reuses_checkpoint`, recette littéraire | Transmission vérifiée, qualité à relire |
 | FR-LOC-008 | Refuser une fin tronquée et signaler une sortie anormalement courte | `test_local_cli_resume_preserves_approval_and_reuses_checkpoint`, `test_local_provider_flags_abnormally_short_output` | Couvert, omissions sémantiques à relire |
 | FR-LOC-009 | Relever la durée, le débit et les pics VRAM | Banc d’essai et `nvidia-smi` | Manuel, vérifié |
-| FR-LOC-010 | Reproduire les mesures sur un corpus fictif versionné | `benchmarks/fixtures/ru-fr.json`, jalon 2 | Couvert |
+| FR-LOC-010 | Reproduire les mesures sur un corpus versionné avec des sélections stables | `benchmarks/fixtures/ru-fr.json`, `test_reference_dataset_fixes_splits_and_checks_integrity`, [manifeste et protocole](../dataset/README.md) | Corpus et jeux vérifiés, comparaison littéraire prévue au jalon 7 |
 | FR-LOC-011 | Reprendre après une indisponibilité du serveur et réutiliser les réponses persistées | `test_local_cli_resume_preserves_approval_and_reuses_checkpoint`, redémarrage CPU | Panne simulée, repli CPU vérifié |
 | FR-LOC-012 | Vérifier les poids par SHA‑256 et conserver la version du moteur dans les révisions | `test_local_provider_checks_weights_before_connecting`, `test_local_cli_resume_preserves_approval_and_reuses_checkpoint` | Couvert |
 | FR-ALN-001 | Associer exactement une traduction courante au russe | `test_import_then_strict_epubcheck`, `test_import_is_atomic` | Couvert |
