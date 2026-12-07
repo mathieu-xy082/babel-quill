@@ -50,3 +50,27 @@ SacreBLEU 2.6.0 est épinglé dans le groupe PDM `benchmark`. Préparer une lign
 pdm sync -G benchmark
 pdm run sacrebleu reference.txt -i hypotheses.txt -m chrf
 ```
+
+### Comparer deux réglages de Hy‑MT3
+
+Démarrer `llama-server` avec la [configuration de référence](../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Générer les entrées avec le manifeste et conserver les résultats sous `.ruslit-work/`. Le fichier d’entrée contient le russe, les termes du glossaire et le paragraphe précédent disponible dans le chapitre.
+
+```bash
+ruslit_eval=.ruslit-work/local-translation/jalon-7
+ruslit_dataset=.ruslit-work/dataset/efremov/v1
+ruslit_manifest=dataset/efremov/v1/manifest.json
+pdm run python -m ruslit.translation.evaluation prepare \
+  --workspace "$ruslit_dataset" --manifest "$ruslit_manifest" --split tuning \
+  --out "$ruslit_eval/tuning-v1.json"
+pdm run python benchmarks/local_translation.py \
+  "$ruslit_eval/tuning-v1.json" "$ruslit_eval/baseline.jsonl" --max-tokens 768
+pdm run python benchmarks/local_translation.py \
+  "$ruslit_eval/tuning-v1.json" "$ruslit_eval/previous.jsonl" --max-tokens 768 --profile previous
+pdm run python -m ruslit.translation.evaluation compare \
+  --workspace "$ruslit_dataset" --manifest "$ruslit_manifest" --split tuning \
+  "$ruslit_eval/baseline.jsonl" "$ruslit_eval/previous.jsonl"
+```
+
+Le profil `previous` ajoute uniquement un paragraphe de contexte délimité. Les profils `literary` et `low-temperature` servent à isoler une consigne de style et une température de 0,2. Pour reprendre un essai interrompu, relancer la même commande avec `--resume` sur le même serveur et avec les mêmes poids. Le banc d’essai vérifie l’empreinte des requêtes déjà enregistrées.
+
+Le rapport signale les sorties qui ressemblent davantage à la référence du paragraphe précédent qu’à celle du passage demandé. Relire le russe et la sortie pour confirmer ces cas.
