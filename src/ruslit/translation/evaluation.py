@@ -4,12 +4,13 @@ import argparse
 import hashlib
 import importlib
 import json
+import re
 import statistics
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 
-from ruslit.models.document import Identifier, Model
+from ruslit.models.document import Identifier, Model, NonEmpty
 from ruslit.storage.local import Workspace, atomic_bytes
 from ruslit.translation.reference_dataset import CORPUS, SPLITS, Corpus, Manifest, Splits, verse
 
@@ -60,8 +61,14 @@ def load_dataset(path: Path, manifest_file: Path) -> tuple[Corpus, Splits, Manif
     )
 
 
-def cases_for(corpus: Corpus, identifiers: list[str]) -> list[BenchmarkCase]:
+def cases_for(
+    corpus: Corpus, identifiers: list[str], aliases: dict[str, str] | None = None
+) -> list[BenchmarkCase]:
     selected = set(identifiers)
+    patterns = [
+        (term, translation, re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE))
+        for term, translation in (aliases or {}).items()
+    ]
     cases = []
     previous = ""
     chapter = ""
@@ -75,9 +82,17 @@ def cases_for(corpus: Corpus, identifiers: list[str]) -> list[BenchmarkCase]:
                 for term in corpus.glossary
                 if term.russian.strip() and term.russian.casefold() in source
             }
+            additional = {
+                term: translation
+                for term, translation, pattern in patterns
+                if translation not in glossary.values() and pattern.search(unit.russian)
+            }
             cases.append(
                 BenchmarkCase(
-                    id=unit.id, russian=unit.russian, glossary=glossary, previous=previous
+                    id=unit.id,
+                    russian=unit.russian,
+                    glossary={**glossary, **additional},
+                    previous=previous,
                 )
             )
         previous, chapter = unit.russian, unit.chapter_id
@@ -200,11 +215,17 @@ def main() -> None:
         command.add_argument("--workspace", type=Path, required=True)
         command.add_argument("--manifest", type=Path, required=True)
         command.add_argument("--split", choices=("tuning", "evaluation"), required=True)
+        command.add_argument("--glossary-aliases", type=Path)
     args = parser.parse_args()
     try:
         corpus, splits, manifest = load_dataset(args.workspace, args.manifest)
         ids = splits.tuning if args.split == "tuning" else splits.evaluation
-        cases = cases_for(corpus, ids)
+        aliases = (
+            TypeAdapter(dict[NonEmpty, NonEmpty]).validate_json(args.glossary_aliases.read_bytes())
+            if args.glossary_aliases
+            else None
+        )
+        cases = cases_for(corpus, ids, aliases)
         if args.command == "prepare":
             output = Workspace(args.out.parent).path(args.out.name)
             if output.exists():

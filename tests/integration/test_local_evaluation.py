@@ -60,6 +60,13 @@ def test_evaluation_inputs_exclude_reference_and_cross_chapter_context(corpus: C
         cases_for(corpus, ["p-2", "p-1"])
 
 
+def test_evaluation_glossary_aliases_match_word_boundaries(corpus: Corpus) -> None:
+    aliases = {"ЛЕНА": "Léna", "поезд": "train", "при": "près"}
+    cases = cases_for(corpus, ["p-1", "p-2"], aliases)
+    assert cases[0].glossary == {"Лена": "Léna"}
+    assert cases[1].glossary == {"поезд": "train"}
+
+
 def test_comparison_scores_common_complete_units_only(corpus: Corpus) -> None:
     pytest.importorskip("sacrebleu")
     cases = cases_for(corpus, ["p-0", "p-1"])

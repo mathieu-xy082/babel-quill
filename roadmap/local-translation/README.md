@@ -96,9 +96,53 @@ L’édition locale du prologue au chapitre VIII, exportée dans `.ruslit-work/e
 
 ### 7. Ajuster Hy‑MT3 et comparer les résultats à la référence
 
-- [ ] Mesurer la configuration actuelle de Hy‑MT3 sur le jeu de mise au point. Garder le même corpus et changer un réglage à la fois pour identifier l’origine des gains et des régressions.
-- [ ] Tester d’abord l’ajout d’un paragraphe voisin comme contexte pour les locuteurs et les pronoms. Tester ensuite la consigne littéraire, le format du glossaire et la prise en compte des formes fléchies. Observer aussi le maintien des dialogues, des vers et des appels de note.
-- [ ] Comparer la température actuelle de `0.7` à une valeur plus basse avec les autres paramètres de décodage fixés. Ajuster le contexte ou la limite de sortie si les passages longs se tronquent. Comparer ensuite `Q4_K_M` à `Q8_0` si la précision reste insuffisante et mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus.
+- [x] Mesurer la configuration actuelle de Hy‑MT3 sur les 120 unités de mise au point de `efremov/v1`. Reproduire les entrées et les mesures avec le [banc d’essai](../../dataset/README.md).
+- [x] Comparer l’ajout du paragraphe précédent aux mêmes 120 unités. Vérifier les cas où le modèle semble traduire le contexte à la place du passage demandé.
+- [x] Comparer une consigne littéraire et une température de 0,2 sur 30 unités, avec les autres réglages fixés.
+- [x] Tester les formes fléchies et les sigles sur les 12 unités dont la requête change et mesurer leur effet sur le jeu de mise au point.
+- [ ] Comparer `Q4_K_M` à `Q8_0` si la précision reste insuffisante. Mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus. Ajuster le contexte ou la limite de sortie si des passages longs se tronquent.
 - [ ] Comparer la meilleure configuration issue de la mise au point à la configuration de départ sur le jeu réservé. Mesurer le taux d’unités avec une erreur majeure sur le sous-ensemble relu, les erreurs par catégorie et par 1 000 mots russes, chrF, la couverture et les troncatures. Rapporter les effectifs, le débit et le pic de VRAM, puis étendre les contrôles automatiques à toutes les paires du corpus.
 
 **Jalon atteint** quand un rapport reproductible associe chaque mesure à la version du corpus et aux réglages de Hy‑MT3, et permet de décider quelle configuration utiliser pour la suite du roman ou quels écarts de qualité restent à résoudre.
+
+#### Comparaison du contexte sur le jeu de mise au point
+
+Essais du 7 décembre 2026 sur Hy‑MT3 `Q4_K_M`, llama.cpp `b12977` et la RTX 500 Ada. Les deux profils utilisent un contexte de 2 048 tokens, une sortie maximale de 768 tokens et une température de 0,7.
+
+| Mesure | Réglage initial | Paragraphe précédent |
+| --- | ---: | ---: |
+| Sorties complètes au sens du serveur | 120/120 | 120/120 |
+| chrF2 sur les 120 unités communes | 58,98 | 58,85 |
+| Termes demandés retrouvés par correspondance littérale | 91/94 | 91/94 |
+| Unités avec une erreur majeure sur la relecture bilingue | 1/18 | 2/18 |
+| Erreurs majeures par 1 000 mots russes relus | 2,0 | 4,0 |
+| Tokens d’entrée cumulés | 22 625 | 44 130 |
+| Débit médian en tokens générés par seconde | 65,2 | 63,8 |
+| Pic de VRAM du processus en Mio | 1 522 | 1 522 |
+
+La relecture exploratoire par l’assistant a comparé 18 paires de sorties sans afficher le nom des variantes. Une inversion de sens est commune aux deux profils. Le profil avec contexte a en plus remplacé un passage par la traduction du paragraphe précédent, malgré un arrêt normal du serveur. Le réglage initial reste la référence. Le jeu de mise au point est surtout composé des chapitres VI à VIII et le jeu réservé est réparti sur les neuf parties de l’édition. Les sorties et annotations restent dans `.ruslit-work/local-translation/jalon-7/`.
+
+#### Consigne de style et température
+
+Sur un sous-ensemble commun de 30 unités de mise au point, tous les profils ont livré 30 sorties complètes. La consigne littéraire et la baisse de température conservent chacune 29 des 31 correspondances de glossaire, comme le réglage initial.
+
+| Profil | chrF2 sur 30 unités |
+| --- | ---: |
+| Réglage initial | 60,87 |
+| Paragraphe précédent | 59,86 |
+| Consigne de style littéraire | 60,63 |
+| Température de 0,2 | 60,61 |
+
+Un passage narratif gagne en chrF2 avec la consigne littéraire alors que la traduction inverse l’effet du narcotique et l’intention du mouvement de l’animal. La relecture de ce passage confirme que la proximité textuelle peut progresser en présence d’un contresens.
+
+#### Formes fléchies et sigles
+
+L’essai ajoute à la requête les formes russes présentes dans le passage lorsque le glossaire de départ ne demande pas déjà leur équivalent français. Les 12 requêtes modifiées ont toutes livré une sortie complète.
+
+| Mesure | Réglage initial | Glossaire enrichi |
+| --- | ---: | ---: |
+| Occurrences attendues grâce aux formes ajoutées | 2/13 | 12/13 |
+| chrF2 sur les 12 passages concernés | 59,74 | 60,99 |
+| chrF2 sur les 120 unités de mise au point | 58,98 | 59,23 |
+
+La mesure sur 120 unités intègre les 12 nouvelles générations et les 108 réponses dont la requête est identique. Ce réglage conserve le décodage initial et a été fixé avant l’essai sur le jeu réservé. Le glossaire local est dans `glossary-aliases.json` et les scores dans `comparison-glossary-120.json`, sous `.ruslit-work/local-translation/jalon-7/`. L’empreinte SHA‑256 du fichier de formes est `e0a959663d71bd41720d257856d3f3ca2ecd6e4d33300d67aa2b9de03ba90f58`.

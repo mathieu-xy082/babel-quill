@@ -74,3 +74,5 @@ pdm run python -m ruslit.translation.evaluation compare \
 Le profil `previous` ajoute uniquement un paragraphe de contexte délimité. Les profils `literary` et `low-temperature` servent à isoler une consigne de style et une température de 0,2. Pour reprendre un essai interrompu, relancer la même commande avec `--resume` sur le même serveur et avec les mêmes poids. Le banc d’essai vérifie l’empreinte des requêtes déjà enregistrées.
 
 Le rapport signale les sorties qui ressemblent davantage à la référence du paragraphe précédent qu’à celle du passage demandé. Relire le russe et la sortie pour confirmer ces cas.
+
+Pour tester les formes fléchies et les sigles, ajouter `--glossary-aliases chemin.json` à `prepare`. Le fichier local associe chaque forme russe à la traduction française attendue. Une forme est ajoutée si elle figure dans le passage et si sa traduction n’est pas déjà demandée. Utiliser le même fichier avec `compare` pour compter ces formes dans les deux rapports.
