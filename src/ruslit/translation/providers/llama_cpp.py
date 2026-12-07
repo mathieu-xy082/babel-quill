@@ -94,13 +94,26 @@ def matching_terms(batch: Batch, russian: str) -> dict[str, str]:
     return found
 
 
+def verify_weights(settings: LlamaSettings) -> None:
+    with settings.model_path.expanduser().open("rb") as model:
+        if hashlib.file_digest(model, "sha256").hexdigest() != settings.model_sha256:
+            raise ValueError("L’empreinte SHA‑256 des poids GGUF diffère de la configuration")
+
+
 class LlamaCppProvider:
-    def __init__(self, work: Workspace, settings: LlamaSettings) -> None:
+    def __init__(
+        self,
+        work: Workspace,
+        settings: LlamaSettings,
+        *,
+        api_key: str | None = None,
+        verified_placement: dict[str, int | str] | None = None,
+    ) -> None:
         self.settings = settings
+        self.api_key = api_key
         self.checkpoints = Workspace(work.path("llama-checkpoints"))
-        with settings.model_path.expanduser().open("rb") as model:
-            if hashlib.file_digest(model, "sha256").hexdigest() != settings.model_sha256:
-                raise ValueError("L’empreinte SHA‑256 des poids GGUF diffère de la configuration")
+        if verified_placement is None:
+            verify_weights(settings)
         server = ServerProperties.model_validate(self.request("/props"))
         if server.build_info.split("-", 1)[0] != settings.runtime_build:
             raise ValueError(f"Version de llama-server inattendue : {server.build_info}")
@@ -114,20 +127,22 @@ class LlamaCppProvider:
             "context_tokens": settings.context_tokens,
             "output_tokens": settings.output_tokens,
             **SAMPLING,
+            **(verified_placement or {}),
         }
 
     def request(self, route: str, payload: dict[str, object] | None = None) -> object:
         # A fixed loopback address also bypasses environment proxies and redirects.
         connection = HTTPConnection("127.0.0.1", self.settings.port, timeout=self.settings.timeout)
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         try:
             if payload is None:
-                connection.request("GET", route)
+                connection.request("GET", route, headers=headers)
             else:
                 connection.request(
                     "POST",
                     route,
                     body=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
+                    headers={**headers, "Content-Type": "application/json"},
                 )
             response = connection.getresponse()
             if response.status != 200:

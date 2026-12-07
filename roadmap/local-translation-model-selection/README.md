@@ -28,9 +28,9 @@ Le jalon est validé quand des configurations fictives avec GPU disponible, VRAM
 
 ### 3. Faire appliquer la répartition par llama.cpp
 
-- [ ] Lancer ou configurer une instance locale avec le fichier, le contexte et le nombre de couches GPU retenus. Utiliser les capacités de dimensionnement de llama.cpp et vérifier le profil effectivement chargé.
-- [ ] Essayer d’abord une répartition compatible pour le 7B. Si aucun profil 7B valide ne tient dans l’enveloppe, essayer le 1.8B. Quand les deux profils sont indisponibles, expliquer la contrainte ou le fichier local manquant.
-- [ ] En cas d’échec de chargement, libérer les ressources du serveur lancé par l’outil et réévaluer les profils. Mesurer les pics plutôt que déduire la capacité effective de la seule taille du fichier.
+- [x] Lancer une instance locale avec le fichier, le contexte et le nombre de couches GPU retenus. Utiliser les capacités de placement de llama.cpp et vérifier le profil effectivement chargé.
+- [x] Essayer d’abord une répartition compatible pour le 7B. Si aucun profil 7B valide ne tient dans l’enveloppe, essayer le 1.8B. Quand les deux profils sont indisponibles, expliquer la contrainte ou le fichier local manquant.
+- [x] En cas d’échec de chargement, libérer les ressources du serveur lancé par l’outil et essayer le profil compatible suivant. Fonder les budgets sur les pics observés et conserver une marge.
 
 Le jalon est validé quand le mode automatique charge le modèle prévu sur des hôtes représentatifs, avec un repli vérifié après un échec simulé.
 
