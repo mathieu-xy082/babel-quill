@@ -1,0 +1,129 @@
+# Guide utilisateur
+
+## Installer et préparer un ouvrage
+
+Exécuter `pdm sync -G dev` dans le dépôt. Pour l’OCR, installer les paquets Ubuntu `tesseract-ocr` et `tesseract-ocr-rus`. Pour l’export complet, installer Java et [EPUBCheck](https://github.com/w3c/epubcheck/releases/tag/v5.3.0). La commande `epubcheck` doit être dans le PATH et accepter un chemin EPUB comme argument. Une distribution JAR peut être appelée par un script exécutable avec `exec java -jar /chemin/epubcheck.jar "$@"`.
+
+Configurer les métadonnées à partir de `books/efremov/hour-of-the-bull/metadata.yaml`. Utiliser un espace de travail par ouvrage. `--workspace` et `--rules` sont des options globales placées avant la sous-commande. `RUSLIT_WORKSPACE` permet aussi de définir le dossier. Dans le dépôt, placer l’espace sous `.ruslit-work/`. On peut également choisir un répertoire personnel hors dépôt.
+
+```bash
+export RUSLIT_WORKSPACE=.ruslit-work/mon-livre
+pdm run ruslit extract mon-livre.pdf --ocr
+pdm run ruslit normalize
+pdm run ruslit segment metadata.yaml
+pdm run ruslit chapters
+pdm run ruslit export --preview --check-preview
+```
+
+Avec une source TXT, déposer un fichier UTF-8 et séparer les paragraphes par des lignes vides. Dans `extracted.json`, la numérotation commence à 1. Consulter `normalized.json` pour voir les corrections et leurs localisations, puis `validation.json` pour les points à revoir.
+
+On peut corriger une frontière, conserver des vers ou documenter une césure dans un fichier de règles YAML. Passer `--rules regles.yaml` aux étapes concernées, puis relancer à partir de l’extraction si les seuils ou la disposition PDF changent.
+
+```yaml
+min_letters: 12
+layout: auto
+chapter_pattern: '(?i)^(глава\s+.+|пролог|эпилог)$'
+boundaries:
+  - {page: 5, order: 2, kind: chapter}
+  - {page: 5, order: 8, kind: verse}
+  - {page: 6, order: 3, kind: dialogue, split_lines: true}
+  - {page: 6, order: 8, split_before: [3]}
+  - {page: 6, order: 9, merge_previous: true}
+  - {page: 6, order: 10, kind: note}
+  - page: 7
+    order: 1
+    continue_from: {page: 6, order: 12}
+    keep_together: true
+note_links:
+  - reference: {page: 6, order: 9}
+    note: {page: 6, order: 10}
+dehyphenations:
+  'приключе-ние': 'приключение'
+glossary:
+  - russian: 'Общество'
+    preferred: 'Société'
+    category: 'concept'
+    variants: []
+summary: 'Résumé éditorial fourni par le lecteur.'
+characters: []
+places: []
+style: 'Conserver le registre littéraire et le rythme des dialogues.'
+```
+
+Utiliser `continue_from` pour indiquer qu’un bloc poursuit un paragraphe d’une page précédente, même si une note s’intercale. La fusion conserve la note et les deux localisations. `keep_together` permet de conserver un tiret incident à l’intérieur du même bloc. Pour une césure de fin de page, fournir la forme corrigée dans `dehyphenations` si le trait d’union est artificiel.
+
+Pour rétablir l’ordre de lecture des blocs d’une page, ajouter par exemple `block_order: {8: [1, 3, 2]}` si la page 8 comporte ces trois blocs. L’ordre doit citer chaque bloc de la page une fois, y compris les blocs de marge. Les numéros utilisés par les corrections et les notes restent ceux de l’extraction. Le changement d’ordre figure dans l’audit.
+
+## Traduire et réviser
+
+```bash
+pdm run ruslit tasks --stage faithful
+pdm run ruslit import-results .ruslit-work/mon-livre/results.json 'Révision éditoriale'
+```
+
+Le fichier `tasks.json` liste les lots et sépare le contexte des unités à traduire. La réponse attend un seul objet pour chaque `items[].id` de tous les lots. Exemple de forme avec un identifiant fictif.
+
+```json
+{"results":[{"id":"p-exemple-1","text":"La mer était calme.","issues":[]}]}
+```
+
+Ajouter `--ai-assisted` à l’import si un modèle a produit ou révisé le texte. Les autres passes sont `literary`, `verify` et `harmonize`. `--chapter` est répétable et limite les tâches aux chapitres choisis. `--force` relance une passe déjà enregistrée. Conserver toute révision manuelle approuvée avec `approve IDENTIFIANT correction.txt`.
+
+### Première passe avec un budget OpenAI
+
+Travailler dans l’espace local de l’ouvrage. Choisir un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), et renseigner ses tarifs standard en USD par million de tokens. Commencer par une estimation ciblée. Les variables de l’exemple représentent le modèle, le plafond **total** de l’ouvrage et les deux tarifs.
+
+```bash
+pdm run ruslit translate --stage faithful --chapter CHAPITRE --dry-run \
+  --model "$RUSLIT_OPENAI_MODEL" --budget "$PLAFOND_USD" \
+  --input-per-million "$TARIF_ENTREE_USD" --output-per-million "$TARIF_SORTIE_USD"
+```
+
+Le mode `--dry-run` affiche le volume en attente, l’estimation au tarif saisi et le solde de l’ouvrage. Il fonctionne sans clé et ne modifie ni le budget ni la traduction. Pour engager un petit essai, configurer `OPENAI_API_KEY` dans le shell, remplacer `--dry-run` par `--allow-network --max-requests 1` et conserver les autres options. Cette commande envoie le texte et son contexte à l’API.
+
+Une fois le budget enregistré, relancer `ruslit translate --stage faithful --chapter CHAPITRE --allow-network` dans le même espace. Le modèle, les tarifs et le solde enregistrés sont réutilisés. `--budget` peut remplacer le plafond total sans effacer l’historique. Pour changer de modèle, indiquer explicitement ses deux tarifs. `--max-requests` et `--total-tokens` limitent toujours chaque invocation, tentatives comprises.
+
+Le journal `openai-budget.json` réserve le coût de chaque tentative avant l’envoi. Le coût est ensuite recalculé à partir de la consommation rapportée, même si une réponse inutilisable doit être retentée. Sans données de consommation, la réserve est conservée. Si une nouvelle tentative dépasse le solde, la commande s’arrête avec un diagnostic. Les lots déjà reçus et enregistrés sont réutilisés à paramètres identiques, y compris les sous-segments d’un paragraphe long.
+
+Ce plafond s’applique aux appels faits depuis cet espace de travail. Utiliser un seul espace par ouvrage. L’estimation d’entrée repose sur la taille UTF-8 du message, avec la sortie maximale configurée. Le journal reste distinct de la facture du fournisseur. Vérifier les tarifs du modèle avant un essai réel.
+
+## Générer l’EPUB
+
+```bash
+pdm run ruslit validate
+pdm run ruslit export
+pdm run ruslit export --preview --chapter CHAPITRE
+```
+
+La commande `run SOURCE METADATA` enchaîne les étapes et réemploie les traductions déjà enregistrées. Avec `--allow-network`, elle peut aussi exécuter la première passe avec le même budget par ouvrage et les mêmes limites par invocation. Le mode strict exige que tous les lots nécessaires soient achevés. `run … --preview --synthetic` fait fonctionner la chaîne hors ligne avec des résultats de test explicitement signalés. L’export accepte une couverture PNG ou JPEG locale via `--cover`. La page de titre reste typographique par défaut.
+
+
+Pour comparer avec une lecture en segments courts, ajouter `--segments ALIGNEMENT.json` à la commande `export`. L’EPUB obtenu porte le suffixe `-segments`. Le fichier local d’alignement contient les paires dans leur ordre de lecture, pour chaque paragraphe à découper.
+
+```json
+{
+  "schema_version": 1,
+  "paragraphs": {
+    "p-exemple-1": [
+      {"ru": "Море тихое.", "fr": "La mer est calme."},
+      {"ru": "Ветер стих.", "fr": "Le vent est tombé."}
+    ]
+  }
+}
+```
+
+L’export vérifie que les segments reconstituent le texte et la traduction en vigueur. Les paragraphes sans paires déclarées s’affichent normalement.
+
+
+L’option `--case-colors CAS.json` produit une version pédagogique portant le suffixe `-cases`. Les annotations désignent un mot par son indice à partir de zéro dans le paragraphe russe et par son texte exact. Les signes de ponctuation et les nombres ne comptent pas comme des mots. Les cas disponibles sont `gen`, `acc`, `dat`, `ins` et `prep`. Le nominatif conserve la couleur de lecture. Exemple pour « Море было тихим. ».
+
+```json
+{
+  "schema_version": 1,
+  "paragraphs": {
+    "p-exemple-1": [{"index": 2, "word": "тихим", "case": "ins"}]
+  }
+}
+```
+
+La commande sans cette option produit la version de lecture. Dans Readest, le CSS de contenu `.ru .case-word { color: inherit !important; font-weight: inherit !important; }` neutralise la couleur et le semi-gras si on l’applique au livre seul. La légende reste sur la page de titre. La présence d’un bouton dans la barre du lecteur dépend de l’application.

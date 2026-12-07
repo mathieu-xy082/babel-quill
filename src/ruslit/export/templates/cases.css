@@ -1,0 +1,12 @@
+.case-gen { color: #005ab0; }
+.case-acc { color: #cd3b10; }
+.case-dat { color: #045747; }
+.case-ins { color: #a9346b; font-weight: 600; }
+.case-prep { color: #6a6a6a; }
+@media (prefers-color-scheme: dark) {
+  .case-gen { color: #6bb7ff; }
+  .case-acc { color: #ff845c; }
+  .case-dat { color: #5ac0a0; }
+  .case-ins { color: #f59ac3; }
+  .case-prep { color: #a5a5a5; }
+}

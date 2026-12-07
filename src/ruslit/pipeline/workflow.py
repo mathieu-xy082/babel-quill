@@ -1,0 +1,244 @@
+from collections import defaultdict
+from pathlib import Path
+
+from ruslit.config import BlockAddress, Rules
+from ruslit.extraction.readers import extract, tesseract
+from ruslit.models.document import (
+    Bibliography,
+    Book,
+    Extracted,
+    Issue,
+    Normalized,
+    Paragraph,
+    ProviderMetadata,
+    Revision,
+    digest,
+)
+from ruslit.preprocessing.normalize import normalize
+from ruslit.segmentation.segment import segment
+from ruslit.storage.local import Workspace
+from ruslit.translation.jobs import (
+    PROMPT_VERSION,
+    Assembler,
+    Batch,
+    Job,
+    Results,
+    TranslationProvider,
+    replace_paragraphs,
+)
+from ruslit.translation.providers.openai import ProviderError
+from ruslit.validation.check import Report, check, same_units
+
+EXTRACTED = "extracted.json"
+NORMALIZED = "normalized.json"
+BOOK = "book.json"
+
+
+def import_source(work: Workspace, source: Path, rules: Rules, ocr: bool) -> Extracted:
+    result = extract(source, rules, ocr=tesseract if ocr else None)
+    work.save(EXTRACTED, result)
+    return result
+
+
+def clean_source(work: Workspace, rules: Rules) -> Normalized:
+    result = normalize(work.read(EXTRACTED, Extracted), rules)
+    work.save(NORMALIZED, result)
+    return result
+
+
+def current_normalized(work: Workspace) -> Normalized:
+    normalized = work.read(NORMALIZED, Normalized)
+    extracted = work.read(EXTRACTED, Extracted)
+    if normalized.extraction_hash != digest(extracted.model_dump_json()):
+        raise ValueError("Extraction modifiée : relancer normalize puis segment")
+    return normalized
+
+
+def current_book(work: Workspace) -> Book:
+    book = work.read(BOOK, Book)
+    normalized = current_normalized(work)
+    if not same_units(book, normalized):
+        raise ValueError("Le texte normalisé a changé : relancer segment")
+    return book
+
+
+def note_references(book: Book, rules: Rules) -> dict[str, list[str]]:
+    addresses: dict[tuple[int, int], list[Paragraph]] = defaultdict(list)
+    for paragraph in book.paragraphs():
+        for key in {(location.page, location.order) for location in paragraph.source_locations}:
+            addresses[key].append(paragraph)
+
+    def locate(location: BlockAddress) -> Paragraph:
+        matches = addresses[location.page, location.order]
+        if len(matches) != 1:
+            raise ValueError(
+                f"Adresse de note absente ou ambiguë : {location.page}/{location.order}"
+            )
+        return matches[0]
+
+    references: dict[str, list[str]] = defaultdict(list)
+    for relation in rules.note_links:
+        ref, note = locate(relation.reference), locate(relation.note)
+        references[ref.paragraph_id].append(note.paragraph_id)
+    return references
+
+
+def build_book(work: Workspace, metadata: Bibliography, rules: Rules) -> Book:
+    previous = work.read(BOOK, Book) if work.path(BOOK).exists() else None
+    if previous and previous.metadata.book_id != metadata.book_id:
+        raise ValueError("Utiliser un espace de travail distinct par ouvrage")
+    result = segment(current_normalized(work), metadata, previous)
+    terms = [entry.russian for entry in rules.glossary]
+    refs = note_references(result, rules)
+    result = replace_paragraphs(
+        result,
+        {
+            p.paragraph_id: p.model_copy(
+                update={
+                    "note_references": refs.get(p.paragraph_id, []),
+                    "glossary_references": [
+                        term for term in terms if term.casefold() in p.source_text_ru.casefold()
+                    ],
+                }
+            )
+            for p in result.paragraphs()
+        },
+    )
+    result = Book.model_validate(result.model_dump())
+    if previous:
+        new = {p.paragraph_id: p.translation_revision for p in result.paragraphs()}
+        if any(
+            p.translation_revision and new.get(p.paragraph_id) != p.translation_revision
+            for p in previous.paragraphs()
+        ):
+            work.save(f"book-archive-{digest(previous.model_dump_json())}.json", previous)
+    work.save(BOOK, result)
+    return result
+
+
+def validate(work: Workspace, *, preview: bool = False) -> tuple[Book, Report]:
+    book, report = check(work.read(BOOK, Book), current_normalized(work), preview=preview)
+    work.save(BOOK, book)
+    work.save("validation.json", report)
+    return book, report
+
+
+def persist_failure(work: Workspace, book: Book, batch: Batch, error: ProviderError) -> None:
+    failed = {item.paragraph_id for item in batch.items}
+    revision = Revision(
+        stage=batch.stage,
+        status="failed",
+        issues=[
+            Issue(code="provider_failure", message=str(error), severity="error"),
+        ],
+        provider_metadata=ProviderMetadata(
+            provider="openai",
+            model="",
+            prompt_version=PROMPT_VERSION,
+            input_hash=batch.fingerprint(),
+            ai_assisted=True,
+        ),
+    )
+    work.save(
+        BOOK,
+        replace_paragraphs(
+            book,
+            {
+                p.paragraph_id: p.model_copy(
+                    update={
+                        "translation_revision": [*p.translation_revision, revision],
+                        "validation_status": "pending",
+                        "validation_issues": [],
+                    }
+                )
+                for p in book.paragraphs()
+                if p.paragraph_id in failed
+            },
+        ),
+    )
+
+
+def translate(work: Workspace, book: Book, job: Job, provider: TranslationProvider) -> Book:
+    assembler = Assembler()
+    for batch in job.batches:
+        try:
+            results, meta = provider.translate(batch)
+        except ProviderError as exc:
+            persist_failure(work, book, batch, exc)
+            raise
+        book = assembler.apply(book, batch, results, meta)
+        work.save(BOOK, book)
+    if assembler.parts:
+        raise ValueError("Sous-segments incomplets")
+    return book
+
+
+def import_results(
+    work: Workspace,
+    book: Book,
+    job: Job,
+    results: Results,
+    *,
+    label: str,
+    assisted: bool,
+) -> Book:
+    from ruslit.translation.jobs import match
+
+    if job.book_id != book.metadata.book_id:
+        raise ValueError("Tâche destinée à un autre ouvrage")
+    if len({batch.stage for batch in job.batches}) > 1:
+        raise ValueError("Une tâche doit contenir une seule passe")
+    all_results = match([item for batch in job.batches for item in batch.items], results)
+    assembler = Assembler()
+    for batch in job.batches:
+        local = Results(results=[all_results[item.id] for item in batch.items])
+        book = assembler.apply(
+            book,
+            batch,
+            local,
+            ProviderMetadata(
+                provider="imported",
+                model=label,
+                ai_assisted=assisted,
+                prompt_version=PROMPT_VERSION,
+                input_hash=batch.fingerprint(),
+            ),
+        )
+    if assembler.parts:
+        raise ValueError("Sous-segments incomplets")
+    work.save(BOOK, book)
+    return book
+
+
+def approve(work: Workspace, paragraph_id: str, text_path: Path) -> None:
+    book = current_book(work)
+    text = text_path.read_text(encoding="utf-8").strip()
+    paragraph = next((p for p in book.paragraphs() if p.paragraph_id == paragraph_id), None)
+    if paragraph is None:
+        raise ValueError("Paragraphe inconnu")
+    revision = Revision(
+        stage="manual",
+        status="approved",
+        text=text,
+        provider_metadata=ProviderMetadata(
+            provider="human",
+            model="manual",
+            prompt_version="manual",
+            input_hash=digest(paragraph.source_hash + ":" + text),
+        ),
+    )
+    work.save(
+        BOOK,
+        replace_paragraphs(
+            book,
+            {
+                paragraph_id: paragraph.model_copy(
+                    update={
+                        "translation_revision": [*paragraph.translation_revision, revision],
+                        "validation_status": "pending",
+                        "validation_issues": [],
+                    }
+                ),
+            },
+        ),
+    )

@@ -17,3 +17,18 @@ library/
 # API credentials
 .env
 .env.*
+
+# Local workspace and Python tools
+!/.env.example
+/.ruslit-work/
+.venv/
+.pdm-python
+__pycache__/
+.pytest_cache/
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+dist/
