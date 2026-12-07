@@ -1,5 +1,7 @@
 # Feuille de route
 
+Les jalons de chaque branche de travail figurent dans les [plans de travail par branche](../roadmap/README.md).
+
 ## État au 6 décembre 2026
 
 - **Chaîne locale opérationnelle.** Import PDF et TXT, OCR russe par page, provenance, corrections des sauts de page, traduction par lots avec reprise et export contrôlé par EPUBCheck. L’adaptateur OpenAI est disponible sur activation explicite et testé avec un transport simulé. Le plafond en USD est enregistré par ouvrage. Les tentatives et les réponses réutilisables sont conservées entre les relances.

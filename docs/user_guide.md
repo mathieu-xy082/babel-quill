@@ -54,6 +54,63 @@ Utiliser `continue_from` pour indiquer qu’un bloc poursuit un paragraphe d’u
 
 Pour rétablir l’ordre de lecture des blocs d’une page, ajouter par exemple `block_order: {8: [1, 3, 2]}` si la page 8 comporte ces trois blocs. L’ordre doit citer chaque bloc de la page une fois, y compris les blocs de marge. Les numéros utilisés par les corrections et les notes restent ceux de l’extraction. Le changement d’ordre figure dans l’audit.
 
+## Installer le moteur de traduction locale
+
+La configuration de référence utilise Ubuntu x86-64, un pilote NVIDIA fonctionnel, llama.cpp `b12977` avec les bibliothèques d’exécution CUDA 12.8 et Hy‑MT3‑1.8B en GGUF `Q4_K_M`. Les binaires précompilés permettent de lancer le serveur avec le pilote NVIDIA. L’installation Python se fait avec `pdm sync -G dev`. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Poids Tencent et empreinte](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf)
+
+Depuis la racine du dépôt, télécharger et vérifier les fichiers. Le répertoire `.ruslit-work/` est ignoré par Git.
+
+```bash
+nvidia-smi
+
+ruslit_local=.ruslit-work/local-translation
+ruslit_llama_url=https://github.com/ggml-org/llama.cpp/releases/download/b12977
+ruslit_llama_archive=llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz
+ruslit_model=Hy-MT3-1.8B-Q4_K_M.gguf
+ruslit_model_url=https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862
+
+mkdir -p "$ruslit_local"/{downloads,models,runtime}
+(
+  set -e
+  cd "$ruslit_local/downloads"
+  curl -fLO "$ruslit_llama_url/$ruslit_llama_archive"
+  curl -fLO "$ruslit_llama_url/cudart-$ruslit_llama_archive"
+  curl -fLO "$ruslit_model_url/$ruslit_model"
+
+  sha256sum --check <<'EOF'
+894a5a682bf6dd95782b2f3225da8eb042ec99dc1d934b0d6d8ac1088a2b9ef9  llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz
+55bdcd57443b431f9397a7256dc9d292ceb9b001e452405be0d72662bc948964  cudart-llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz
+bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942  Hy-MT3-1.8B-Q4_K_M.gguf
+EOF
+  tar -xzf "$ruslit_llama_archive" -C ../runtime
+  tar -xzf "cudart-$ruslit_llama_archive" -C ../runtime
+  mv "$ruslit_model" ../models/
+)
+```
+
+Charger la [configuration d’exemple](../roadmap/local-translation/llama-server.env.example) depuis la racine du dépôt. Pour changer le port, le chemin du modèle ou les réglages GPU, adapter une copie dans `.ruslit-work/local-translation/`.
+
+```bash
+source roadmap/local-translation/llama-server.env.example
+ruslit_runtime=.ruslit-work/local-translation/runtime
+ruslit_server=$(find "$ruslit_runtime" -name llama-server -type f -print -quit)
+ruslit_libraries=$(find "$ruslit_runtime" -name 'libcudart.so*' -type f -printf '%h\n' -quit)
+LD_LIBRARY_PATH="${ruslit_libraries}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" "$ruslit_server" --offline
+```
+
+Une fois le serveur prêt, envoyer une phrase fictive depuis un second terminal. La requête reste sur la machine. [API de llama-server](https://github.com/ggml-org/llama.cpp/blob/b12977/tools/server/README.md)
+
+```bash
+curl --noproxy '*' --fail-with-body --silent --show-error \
+  http://127.0.0.1:8080/v1/chat/completions \
+  --json '{
+    "model": "hy-mt3-1.8b-q4-k-m",
+    "messages": [{"role":"user","content":"Translate into French. Return only the translation.\n\nУтром Лена открыла окно и услышала дождь."}],
+    "max_tokens": 64,
+    "temperature": 0
+  }'
+```
+
 ## Traduire et réviser
 
 ```bash
@@ -68,6 +125,22 @@ Le fichier `tasks.json` liste les lots et sépare le contexte des unités à tra
 ```
 
 Ajouter `--ai-assisted` à l’import si un modèle a produit ou révisé le texte. Les autres passes sont `literary`, `verify` et `harmonize`. `--chapter` est répétable et limite les tâches aux chapitres choisis. `--force` relance une passe déjà enregistrée. Conserver toute révision manuelle approuvée avec `approve IDENTIFIANT correction.txt`.
+
+### Première passe avec Hy‑MT3
+
+Avec le serveur local en marche, utiliser la [configuration de référence](../roadmap/local-translation/llama-provider.yaml). Ses chemins relatifs partent du répertoire courant. Le port, l’alias du modèle et la taille de contexte doivent correspondre à la configuration du serveur.
+
+```bash
+pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
+  translate-local roadmap/local-translation/llama-provider.yaml --chapter CHAPITRE
+
+pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
+  run mon-livre.txt metadata.yaml --local-config roadmap/local-translation/llama-provider.yaml
+```
+
+`translate-local` reprend les unités en attente. Omettre `--chapter` pour traiter tout l’ouvrage. Le fournisseur envoie chaque unité au serveur sur `127.0.0.1`, avec les termes du glossaire qui figurent dans son texte. Les révisions gardent la version du moteur, l’empreinte des poids et les tokens déclarés par le serveur. Relire le résultat en regard du russe avant validation éditoriale.
+
+Si une génération atteint la limite ou renvoie un texte vide, la commande s’arrête à l’unité concernée. Ajuster `output_tokens` ou diminuer `--limit` pour fractionner une unité longue. `--limit` règle la taille estimée des tâches en octets, tandis que `context_tokens` et `output_tokens` s’expriment en tokens du modèle. Après une erreur GPU, relancer le serveur avec moins de couches sur le GPU ou avec `--device none --n-gpu-layers 0`, puis répéter la commande. Les unités terminées sont déjà dans le livre et les réponses validées restent disponibles dans le point de reprise local.
 
 ### Première passe avec un budget OpenAI
 
