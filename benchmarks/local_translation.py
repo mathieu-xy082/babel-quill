@@ -39,9 +39,11 @@ def request_for(model: str, max_tokens: int, case: dict[str, Any], profile: str)
     return request
 
 
-def translate(port: int, case_id: str, request: dict[str, Any]) -> dict[str, Any]:
+def translate(
+    port: int, case_id: str, request: dict[str, Any], timeout: float = 120
+) -> dict[str, Any]:
     start = time.perf_counter()
-    connection = HTTPConnection("127.0.0.1", port, timeout=120)
+    connection = HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
         connection.request(
             "POST",
@@ -76,12 +78,13 @@ def main() -> None:
     parser.add_argument("--max-tokens", type=int, default=512)
     parser.add_argument("--profile", choices=PROFILES, default="baseline")
     parser.add_argument("--concurrency", type=int, default=1)
+    parser.add_argument("--timeout", type=int, default=120, help="Délai par requête en secondes")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or args.max_tokens < 1:
         parser.error("Le port doit être valide et la limite de tokens strictement positive.")
-    if args.concurrency < 1:
-        parser.error("Le nombre de requêtes simultanées doit être strictement positif.")
+    if args.concurrency < 1 or args.timeout < 1:
+        parser.error("La concurrence et le délai par requête doivent être strictement positifs.")
     if args.corpus.resolve() == args.report.resolve():
         parser.error("Le corpus et le rapport doivent être deux fichiers distincts.")
     try:
@@ -103,7 +106,7 @@ def main() -> None:
 
     def run_request(item: tuple[str, dict[str, Any]]) -> dict[str, Any]:
         case_id, request = item
-        return translate(args.port, case_id, request)
+        return translate(args.port, case_id, request, args.timeout)
 
     try:
         with work.locked():

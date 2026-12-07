@@ -149,7 +149,9 @@ def test_parallel_benchmark_resumes_only_with_the_same_concurrency(
     report = tmp_path / "report.jsonl"
     inputs.write_text(json.dumps([case.model_dump() for case in cases]), encoding="utf-8")
 
-    def translate(port: int, case_id: str, request: dict[str, object]) -> dict[str, object]:
+    def translate(
+        port: int, case_id: str, request: dict[str, object], timeout: float
+    ) -> dict[str, object]:
         return {"id": case_id, "finish_reason": "stop", "french": "Texte fictif."}
 
     monkeypatch.setitem(main.__globals__, "translate", translate)

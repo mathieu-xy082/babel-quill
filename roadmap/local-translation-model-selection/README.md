@@ -12,11 +12,11 @@ Chaque jalon donne lieu à au moins un commit. Découper les changements selon c
 
 ### 1. Préparer les profils et mesurer la faisabilité du 7B
 
-- [ ] Déclarer les profils 7B et 1.8B avec leurs fichiers GGUF, versions et empreintes SHA‑256. Réutiliser la configuration existante de llama.cpp et documenter l’installation locale des poids. Déclarer dans PDM les dépendances Python éventuellement nécessaires.
-- [ ] Tester le 7B sur la RTX 500 Ada avec plusieurs nombres de couches GPU et le reste sur CPU. Partir d’un seul créneau de 3 072 tokens et d’une limite de sortie de 1 200 tokens.
-- [ ] Mesurer la mémoire au chargement et pendant la génération, le débit et les éventuelles troncatures sur des passages courts et longs. Distinguer les poids, le cache de contexte et les buffers. Respecter le plafond de départ de 2 500 Mo pour le processus GPU.
+- [x] Déclarer les profils 7B et 1.8B avec leurs fichiers GGUF, versions et empreintes SHA‑256. Réutiliser la configuration existante de llama.cpp et documenter l’installation locale des poids. Déclarer dans PDM les dépendances Python éventuellement nécessaires.
+- [x] Tester le 7B sur la RTX 500 Ada avec plusieurs nombres de couches GPU et le reste sur CPU. Partir d’un seul créneau de 3 072 tokens et d’une limite de sortie de 1 200 tokens.
+- [x] Mesurer la mémoire au chargement et pendant la génération, le débit et les éventuelles troncatures sur des passages courts et longs. Distinguer les poids, le cache de contexte et les buffers. Respecter le plafond de départ de 2 500 Mo pour le processus GPU.
 
-Le jalon donne des configurations mesurées pour le 7B et une comparaison de faisabilité avec le 1.8B.
+Sur la RTX 500 Ada, le 7B a terminé les deux passages à 11 couches GPU avec un pic de 2 222 Mio. Le 1.8B entièrement sur GPU a atteint 1 582 Mio. [Profils et tableau de mesures](measurements.md)
 
 ### 2. Détecter les ressources et expliquer le choix
 
