@@ -142,6 +142,23 @@ pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
 
 Si une génération atteint la limite ou renvoie un texte vide, la commande s’arrête à l’unité concernée. Ajuster `output_tokens` ou diminuer `--limit` pour fractionner une unité longue. `--limit` règle la taille estimée des tâches en octets, tandis que `context_tokens` et `output_tokens` s’expriment en tokens du modèle. Après une erreur GPU, relancer le serveur avec moins de couches sur le GPU ou avec `--device none --n-gpu-layers 0`, puis répéter la commande. Les unités terminées sont déjà dans le livre et les réponses validées restent disponibles dans le point de reprise local.
 
+### Choix automatique du modèle local
+
+Sur Linux, utiliser le fichier `llama-auto.yaml` avec le moteur déjà installé. Placer les deux fichiers GGUF de Tencent dans le répertoire `model_directory`. Pour le GPU NVIDIA, préparer `LD_LIBRARY_PATH` comme dans la section d’installation si le moteur utilise les bibliothèques CUDA fournies séparément. [Configuration d’exemple](../roadmap/local-translation-model-selection/llama-auto.yaml) · [Installation et empreintes des modèles](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
+
+```bash
+pdm run ruslit --workspace .ruslit-work/mon-livre translate-local \
+  roadmap/local-translation-model-selection/llama-auto.yaml --dry-run
+pdm run ruslit --workspace .ruslit-work/mon-livre translate-local \
+  roadmap/local-translation-model-selection/llama-auto.yaml --chapter CHAPITRE
+```
+
+Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. Sans GPU NVIDIA mesurable, la décision s’appuie sur la RAM et les profils CPU.
+
+Le budget GPU par défaut est de 2 500 Mo (2 384 Mio). Le sélecteur tient compte de la VRAM libre et conserve une marge pour le reste du système. La répartition s’appuie sur des estimations mesurées avec un créneau de 3 072 tokens, 1 200 tokens en sortie et des lots de calcul de 128 tokens. Le budget filtre les profils avant chargement. L’occupation instantanée peut évoluer pendant l’exécution.
+
+Le mode automatique ouvre un serveur sur la boucle locale et l’arrête en fin de commande. Les révisions et points de reprise conservent les poids, la version du moteur, le backend et le nombre de couches GPU chargées. Si une interruption survient pendant une génération, relancer la commande pour reprendre les unités en attente avec les ressources disponibles à ce moment-là. Avec un serveur lancé manuellement et des réglages GPU ou de contexte personnalisés, utiliser le fichier de configuration explicite décrit ci-dessus.
+
 ### Première passe avec un budget OpenAI
 
 Travailler dans l’espace local de l’ouvrage. Choisir un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), et renseigner ses tarifs standard en USD par million de tokens. Commencer par une estimation ciblée. Les variables de l’exemple représentent le modèle, le plafond **total** de l’ouvrage et les deux tarifs.

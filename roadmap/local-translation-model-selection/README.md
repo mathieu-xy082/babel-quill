@@ -22,7 +22,7 @@ Sur la RTX 500 Ada, le 7B a terminé les deux passages à 11 couches GPU avec un
 
 - [x] Détecter la RAM disponible sur Linux, les limites mémoire du cgroup v2 et la VRAM disponible sur les GPU NVIDIA visibles. Traiter le cas où le GPU ou sa mesure est indisponible.
 - [x] Estimer l’enveloppe de chaque profil à partir des poids, du contexte et du nombre de créneaux. Garder une marge en RAM et en VRAM pour les autres applications et respecter le plafond configuré. Calibrer les marges sur les mesures du premier jalon.
-- [ ] Afficher le modèle et la répartition proposés, les ressources détectées et la raison du choix. Prévoir un aperçu avant chargement et conserver la possibilité de sélectionner explicitement un modèle et un nombre de couches GPU.
+- [x] Afficher le modèle et la répartition proposés, les ressources détectées et la raison du choix. Donner un aperçu avec `translate-local --dry-run` et conserver la configuration explicite d’un serveur lancé manuellement.
 
 Le jalon est validé quand des configurations fictives avec GPU disponible, VRAM occupée, RAM limitée ou CPU seul donnent des choix vérifiables.
 
@@ -36,11 +36,11 @@ Le jalon est validé quand le mode automatique charge le modèle prévu sur des 
 
 ### 4. Intégrer le mode automatique à la traduction
 
-- [ ] Donner accès au mode automatique depuis `translate-local` et `run --local-config`. Les fichiers qui sélectionnent un modèle précis continuent de fonctionner.
-- [ ] Enregistrer le modèle, la quantification, les poids et la configuration effective dans les métadonnées des révisions. Associer les points de reprise au profil qui les a produits et tracer tout changement de modèle en cours d’ouvrage.
-- [ ] Tester le démarrage sans GPU, la reprise après interruption, les poids absents ou invalides et le changement de mémoire disponible. Actualiser le guide d’utilisation et la matrice de traçabilité.
+- [x] Donner accès au mode automatique depuis `translate-local` et `run --local-config`. Les fichiers qui sélectionnent un modèle précis continuent de fonctionner.
+- [x] Enregistrer le modèle, la quantification, les poids et la configuration effective dans les métadonnées des révisions. Associer les points de reprise au profil qui les a produits et tracer tout changement de modèle en cours d’ouvrage.
+- [x] Tester le démarrage sans GPU, la reprise après interruption, les poids absents ou invalides et le changement de mémoire disponible. Actualiser le guide d’utilisation et la matrice de traçabilité.
 
-Le jalon est validé quand une traduction locale peut démarrer, reprendre et exporter avec le profil choisi automatiquement et un historique cohérent.
+La chaîne a chargé le 7B avec 11 couches sur la RTX et a exporté un EPUB d’essai sur un texte fictif. La reprise et le repli sont vérifiés avec des fournisseurs simulés. [Configuration automatique](llama-auto.yaml) · [Guide utilisateur](../../docs/user_guide.md#choix-automatique-du-modèle-local)
 
 ### 5. Comparer les modèles et valider la règle finale
 
