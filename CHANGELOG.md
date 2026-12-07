@@ -4,7 +4,9 @@
 
 ### Added
 
-- Run the Russian-to-French first pass offline with Hy‑MT3 and llama.cpp. Resume completed work, apply the book glossary, and export a bilingual EPUB through the existing pipeline.
+- Run the Russian-to-French first pass offline with Hy‑MT3 and llama.cpp through `translate-local` or `run --local-config`. Apply the book glossary, resume from saved checkpoints, and export a bilingual EPUB through the existing pipeline.
+- Record a versioned manifest and checksums for 1,808 bilingual reference pairs with fixed tuning and evaluation splits. Store the literary texts and splits in the local workspace.
+- Compare local translation settings on the same passages using chrF2, coverage, truncation counts, and glossary matches. Evaluate the full reference corpus with resumable, parallel inference.
 
 ## [0.1.0] - 2026-12-07
 
