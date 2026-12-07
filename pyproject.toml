@@ -24,6 +24,7 @@ dev = [
   "pytest>=8,<10", "pytest-cov>=6,<8", "hypothesis>=6,<7",
   "ruff>=0.11,<1", "mypy>=1.15,<3", "types-pyyaml>=6,<7",
 ]
+benchmark = ["sacrebleu==2.6.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ruslit"]
