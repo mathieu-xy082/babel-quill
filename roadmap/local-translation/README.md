@@ -103,9 +103,9 @@ Les défauts observés et leurs remèdes sont suivis dans le [registre des probl
 - [x] Comparer une consigne littéraire et une température de 0,2 sur 30 unités, avec les autres réglages fixés.
 - [x] Tester les formes fléchies et les sigles sur les 12 unités dont la requête change et mesurer leur effet sur le jeu de mise au point.
 - [x] Rejouer les deux passages tronqués en ajustant la fenêtre de contexte et la limite de sortie. Vérifier leurs dernières phrases.
-- [ ] Comparer `Q4_K_M` à `Q8_0` et mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus.
+- [x] Comparer `Q4_K_M` à `Q8_0` et mesurer le pic de VRAM dans l’enveloppe de 2 500 Mo pour le processus.
 - [x] Comparer le glossaire enrichi à la configuration de départ sur les 240 unités réservées. Rapporter la relecture bilingue, chrF2, la couverture, les troncatures, le débit et le pic de VRAM.
-- [ ] Étendre les contrôles automatiques aux 1 808 paires du corpus.
+- [x] Étendre les contrôles automatiques aux 1 808 paires du corpus.
 
 **Jalon atteint** quand un rapport reproductible associe chaque mesure à la version du corpus et aux réglages de Hy‑MT3, et permet de décider quelle configuration utiliser pour la suite du roman ou quels écarts de qualité restent à résoudre.
 
@@ -177,3 +177,39 @@ Les rapports et le dépouillement sont dans `evaluation-PxK9sD/comparison.json` 
 #### Reprise des passages tronqués
 
 Avec le même Q4, le glossaire enrichi, une fenêtre de 3 072 tokens et une limite de sortie de 1 200, les deux passages ont terminé normalement. Celui de 354 mots a demandé 914 tokens de sortie et celui de 271 mots en a demandé 794. Le pic observé du serveur était de 1 584 Mio. La relecture confirme la présence des dernières phrases dans les deux sorties. Elle relève aussi un point de sortie devenu point d’entrée et le remplacement d’un sigle de machines par un nom de population. La couverture du jeu réservé dans l’essai d’origine reste celle rapportée ci-dessus. La relance et ses mesures sont dans `recovery-yNOqdo/` sous `.ruslit-work/local-translation/jalon-7/`.
+
+#### Contrôle automatique des 1 808 paires
+
+Le corpus complet `efremov/v1` a été traité avec Q4, le glossaire enrichi, 1 200 tokens de sortie et trois créneaux de 3 072 tokens. Pour reproduire cette exécution, préparer les entrées avec `--split all --glossary-aliases`, lancer le serveur hors ligne avec `LLAMA_ARG_CTX_SIZE=9216`, `LLAMA_ARG_N_PARALLEL=3` et `--cache-ram 0`, puis utiliser `--max-tokens 1200 --concurrency 3` dans le banc d’essai.
+
+| Mesure | Corpus complet |
+| --- | ---: |
+| Sorties complètes | 1 808/1 808 |
+| Troncatures, sorties vides et erreurs HTTP | 0 |
+| chrF2 | 58,25 |
+| Correspondances littérales au glossaire | 1 490/1 523 |
+| Dialogues avec signe d’ouverture conservé | 1 039/1 039 |
+| Unités en vers avec nombre de lignes conservé | 5/5 |
+| Notes avec traduction complète | 3/3 |
+| Pic de VRAM du processus en Mio | 1 970 |
+
+L’exécution a duré environ 22 minutes. Lors du pilote de 30 passages, seules 11 sorties étaient identiques caractère pour caractère à celles du réglage initial en séquentiel. Le score du corpus complet décrit ce profil et inclut les deux jeux déjà analysés. La comparaison de quantification utilise un seul créneau. Le rapport du corpus complet, ventilé par partie, est dans `full-G14k0t/comparison.json` sous `.ruslit-work/local-translation/jalon-7/`.
+
+#### Comparaison de Q4 et Q8
+
+L’essai compare les mêmes 120 unités de mise au point avec llama.cpp `b12977`, un créneau de 2 048 tokens, une sortie maximale de 768 tokens et le glossaire initial. Pour reproduire Q8, charger les poids Tencent `Hy-MT3-1.8B-Q8_0.gguf` sous l’alias `hy-mt3-1.8b-q8-0`, puis utiliser cet alias avec `--model` dans le banc d’essai. L’empreinte SHA‑256 vérifiée est `03e246991a57d31fe01ac203331e032eabd327ffd0098e570411b811f6119af8`. [Manifeste Tencent à la révision utilisée](https://huggingface.co/api/models/tencent/Hy-MT3-1.8B-GGUF/tree/02969629feae5b30a9c084179517a5de188f8862)
+
+| Mesure | Q4_K_M | Q8_0 |
+| --- | ---: | ---: |
+| Sorties complètes | 120/120 | 120/120 |
+| chrF2 sur les 120 unités communes | 58,98 | 58,89 |
+| Correspondances littérales au glossaire | 91/94 | 92/94 |
+| Unités avec une erreur majeure sur la relecture bilingue | 1/18 | 2/18 |
+| Débit médian en tokens générés par seconde | 65,2 | 45,6 |
+| Pic de VRAM du processus en Mio | 1 522 | 2 056 |
+
+L’écart Q8 moins Q4 vaut −0,09 point de chrF2. L’intervalle exploratoire à 95 %, calculé sur 2 000 rééchantillonnages appariés des unités avec la graine 42, va de −0,65 à +0,46. Sur les 18 passages relus avec les étiquettes des variantes masquées, les deux profils inversent une comparaison. Q8 remplace en plus le nom de l’interlocuteur par celui de la personne qui parle. Les mesures et la relecture sont dans `quantization-Unn0H4/` sous `.ruslit-work/local-translation/jalon-7/`.
+
+Sur cinq passages du jeu réservé choisis pour leurs erreurs connues, Q8 rétablit notamment la distinction entre la planète filmée et la Terre préhistorique et restitue les champs cultivés. Le point de sortie reste traduit par un point d’entrée et un vingtième de la population reste rendu par 20 %. Ces observations ciblées figurent dans `diagnostic-review.json` et les cinq passages sont exclus des mesures du tableau.
+
+Le profil retenu pour la première passe avec relecture est Q4 avec le glossaire enrichi. La fenêtre de 3 072 tokens et la sortie maximale de 1 200 ont couvert toutes les unités lors du contrôle complet. Les erreurs qui changent le sens restent suivies dans le [registre des problèmes de traduction](translation_issues.md).
