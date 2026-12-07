@@ -12,6 +12,36 @@ L’objectif est de produire une édition bilingue avec une première traduction
 
 Chaque jalon donne lieu à au moins un commit. Découper les changements selon ce qui peut être relu et vérifié séparément.
 
+## Mesure de départ sur le corpus de référence
+
+La relecture bilingue élargie réutilise les sorties enregistrées au jalon 7 de la branche précédente. Le tirage a été figé avant relecture avec la graine `20261207` et une allocation proportionnelle par partie. L’assistant a comparé les sorties au russe, avec recours au contexte ou à la référence française pour lever les ambiguïtés.
+
+Le relevé historique retient les écarts jugés majeurs par l’assistant. Il compte un passage dès qu’il contient au moins un écart de ce type, puis dénombre séparément les erreurs qu’il contient. Les défauts mineurs de français, de style et de terminologie ont été relevés ponctuellement. Leur fréquence reste inconnue.
+
+Le jugement portait sur l’écart de sens entre le russe et le français. Cinq véhicules devenant une quinzaine constitue une erreur majeure. L’accord fautif dans « un simple analyse » gêne la lecture, tout en laissant l’information compréhensible. L’hélicoptère rendu par le nom opaque « Vintolat » a été compté comme majeur, car le moyen de transport disparaît pour le lecteur francophone. Ce dernier exemple montre la part de jugement dans l’application du seuil.
+
+| Population et profil | Passages relus | Passages relus avec une erreur majeure | Taux estimé dans la population | Intervalle d’échantillonnage à 95 % |
+| --- | ---: | ---: | ---: | ---: |
+| Corpus complet, Q4 avec glossaire enrichi | 96/1 808 | 27 | 28,0 % | 19,3–36,7 % |
+| Sorties complètes du jeu réservé, Q4 initial | 95/238 | 38 | 37,0 % | 28,7–45,2 % |
+| Sorties complètes du jeu réservé, Q4 avec glossaire enrichi | 95/238 | 38 | 37,0 % | 28,7–45,2 % |
+
+Le tirage du corpus complet couvre neuf parties, 3 702 mots russes et 34 erreurs majeures observées, dont 32 erreurs d’exactitude et deux omissions. Après pondération par partie, cela correspond à 9,5 erreurs majeures pour 1 000 mots russes. Le jeu réservé a été traité avec un créneau de 2 048 tokens et 768 tokens de sortie. Le corpus complet a été traité avec trois créneaux de 3 072 tokens et 1 200 tokens de sortie. Les deux estimations décrivent chacune leur jeu et leur exécution.
+
+Pour la comparaison sur le jeu réservé, la relecture couvre 72 des 215 unités complètes à requête identique et toutes les 23 paires complètes à requête modifiée. Les annotations des 23 paires proviennent de la relecture précédente. Les poids restituent la proportion réelle de ces groupes dans les 238 sorties complètes. On estime 9,2 erreurs majeures pour 1 000 mots russes avec le réglage initial et 9,1 avec le glossaire enrichi. Deux passages tronqués figurent séparément dans le bilan de couverture.
+
+Les intervalles approximatifs reflètent l’incertitude du tirage stratifié, avec correction de population finie. La notation provient d’une seule relecture assistée. Le recalcul de chrF2 retrouve 58,25 sur les 1 808 unités et, sur les 238 sorties complètes communes du jeu réservé, 59,31 pour Q4 initial et 59,21 avec le glossaire enrichi. Les identifiants tirés, les annotations et les résultats détaillés sont conservés dans `.ruslit-work/local-translation/representative-review-v1/`.
+
+### Grille pour les prochaines évaluations
+
+| Verdict | Critère de décision |
+| --- | --- |
+| Acceptable | Le sens et le registre sont préservés. Une autre formulation relèverait d’une préférence éditoriale. |
+| Erreur mineure | Une retouche améliore le français, la cohérence terminologique ou un détail de sens. Le lecteur peut toujours comprendre correctement la scène et les faits qui comptent dans le passage. |
+| Erreur majeure | La traduction induit une lecture erronée d’une information significative ou empêche de la retrouver dans le contexte. Évaluer notamment qui agit, sur qui, dans quel sens, en quelle quantité et pour quelle raison. |
+
+Annoter chaque écart avec sa catégorie, sa gravité et les fragments russe et français qui motivent la décision. Marquer les cas indécis comme incertains pour les reprendre lors du calibrage. Compter les troncatures dans la couverture. Rapporter les erreurs mineures et majeures par 1 000 mots russes en complément de la proportion de passages touchés. [Grille de gravité du MQM Council](https://www.themqm.org/mqm-pillars/the-mqm-scoring-models/#22-error-annotation-values)
+
 ## Jalons
 
 ### 1. Préparer la configuration et le profil de traduction
@@ -56,7 +86,7 @@ Le jalon est validé quand une exécution hors ligne produit un EPUB et un rappo
 
 ### 6. Évaluer les gains de qualité et le coût réel
 
-- [ ] Figer un échantillon inédit avant de régler les alertes ou de choisir le modèle. Inclure des passages signalés et des passages sans alerte pour mesurer les erreurs qui échappent au filtre.
+- [ ] Calibrer la grille sur un petit lot d’exemples, avec des cas limites. Figer un échantillon inédit avant de régler les alertes ou de choisir le modèle. Inclure des passages signalés et des passages sans alerte pour mesurer les erreurs qui échappent au filtre.
 - [ ] Comparer la première passe, les corrections déterministes et le résultat des deux relectures sur les mêmes passages. Compter les erreurs majeures corrigées et introduites, les alertes pertinentes, les fausses alertes et les erreurs manquées.
 - [ ] Mesurer la part des passages relus à chaque passe, les tokens, la durée et le pic de VRAM. Reporter les résultats et les cas qui restent difficiles dans la feuille de route.
 
