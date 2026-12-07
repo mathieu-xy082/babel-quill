@@ -20,8 +20,8 @@ Sur la RTX 500 Ada, le 7B a terminé les deux passages à 11 couches GPU avec un
 
 ### 2. Détecter les ressources et expliquer le choix
 
-- [ ] Détecter la RAM disponible, les limites de mémoire imposées au processus et la VRAM disponible sur les périphériques reconnus par llama.cpp. Traiter le cas où le GPU ou sa mesure est indisponible.
-- [ ] Estimer l’enveloppe de chaque profil à partir des poids, du contexte et du nombre de créneaux. Garder une marge en RAM et en VRAM pour les autres applications et respecter le plafond configuré. Calibrer les marges sur les mesures du premier jalon.
+- [x] Détecter la RAM disponible sur Linux, les limites mémoire du cgroup v2 et la VRAM disponible sur les GPU NVIDIA visibles. Traiter le cas où le GPU ou sa mesure est indisponible.
+- [x] Estimer l’enveloppe de chaque profil à partir des poids, du contexte et du nombre de créneaux. Garder une marge en RAM et en VRAM pour les autres applications et respecter le plafond configuré. Calibrer les marges sur les mesures du premier jalon.
 - [ ] Afficher le modèle et la répartition proposés, les ressources détectées et la raison du choix. Prévoir un aperçu avant chargement et conserver la possibilité de sélectionner explicitement un modèle et un nombre de couches GPU.
 
 Le jalon est validé quand des configurations fictives avec GPU disponible, VRAM occupée, RAM limitée ou CPU seul donnent des choix vérifiables.
