@@ -13,8 +13,8 @@ def translate(port: int, model: str, max_tokens: int, case: dict[str, Any]) -> d
     glossary = case.get("glossary", {})
     prompt = "Translate the following Russian text into French. Return only the translation."
     if glossary:
-        terms = "\n".join(f"{term} → {french}" for term, french in glossary.items())
-        prompt += f"\nUse these translations when the terms occur:\n{terms}"
+        terms = "\n".join(f"{term} translates to {french}" for term, french in glossary.items())
+        prompt = f"Reference the following translations:\n{terms}\n\n{prompt}"
     prompt += f"\n\n{russian}"
     request = {
         "model": model,

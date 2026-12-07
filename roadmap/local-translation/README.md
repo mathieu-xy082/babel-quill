@@ -28,7 +28,7 @@ Vérifié le 7 décembre 2026 avec `llama-server --offline`. Hy‑MT3 a traduit 
 
 **Jalon atteint** quand un essai est reproductible sans accès Internet et permet de déterminer si la configuration respecte le plafond. En cas de dépassement, mesurer l’effet d’un contexte plus court ou d’un transfert d’une partie des couches vers le CPU.
 
-Le 7 décembre 2026, les 33 couches ont été chargées sur la RTX 500 Ada. Le pic observé de `llama-server` était de **1 520 Mio**, soit **1 594 Mo**. La carte entière a atteint **2 984 Mio**, contre **1 448 Mio** avant le démarrage. `nvidia-smi` a échantillonné toutes les 100 ms. Le débit médian était de **66 tokens générés par seconde** et les quinze réponses se sont terminées normalement. Le passage le plus long comptait 529 tokens en entrée et 457 en sortie.
+Le 7 décembre 2026, les 33 couches ont été chargées sur la RTX 500 Ada. Le pic observé de `llama-server` était de **1 520 Mio**, soit **1 594 Mo**. La carte entière a atteint **2 984 Mio**, contre **1 448 Mio** avant le démarrage. `nvidia-smi` a échantillonné toutes les 100 ms. Avec la version du banc d’essai du commit `d6eb65b`, le débit médian était de **66 tokens générés par seconde** et les quinze réponses se sont terminées normalement. Le passage le plus long comptait 529 tokens en entrée et 457 en sortie.
 
 Pour reproduire le test, démarrer les deux mesures avant de lancer le serveur selon le [guide](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Utiliser le PID du serveur pour lire le pic dans la mesure par processus.
 
@@ -46,11 +46,17 @@ pdm run python benchmarks/local_translation.py benchmarks/fixtures/ru-fr.json \
 
 ### 3. Évaluer la première passe sur un extrait littéraire
 
-- [ ] Sélectionner environ 30 passages déjà traduits de *L’Heure du Taureau*, dont des dialogues, de la narration, des passages riches en termes récurrents et quelques unités longues.
-- [ ] Comparer les résultats à la source russe avec l’aide des traductions existantes. Relever les contresens, omissions et ajouts, la qualité du français, la cohérence du glossaire et le respect de la structure.
-- [ ] Comparer Index‑Translate‑2B et OPUS‑MT ru‑fr si le premier essai laisse une question ouverte sur la qualité, le débit ou le repli CPU. Garder les extraits et résultats dans un espace local ignoré par Git.
+- [x] Sélectionner trente passages déjà traduits des chapitres VI à VIII de *L’Heure du Taureau*. Inclure dialogues, narration, deux strophes, un appel de note et une unité de 220 mots.
+- [x] Comparer les sorties à la source russe et à la traduction existante. Rejouer douze passages pour tester le format de glossaire conseillé par Tencent et une limite de sortie plus haute.
+- [x] Retenir Hy‑MT3 pour la première passe avec relecture éditoriale. Garder Index‑Translate‑2B et OPUS‑MT comme candidats à comparer si les besoins de qualité ou de repli CPU évoluent. Conserver les extraits et résultats dans `.ruslit-work/`.
 
 **Jalon atteint** quand un bilan permet de retenir une configuration de départ ou d’identifier la limite qui empêche son adoption.
+
+Le premier essai a donné 29 arrêts normaux sur 30. Huit réponses recopiaient le glossaire et une réponse pourtant terminée omettait presque tout le paragraphe. Une unité longue a atteint la limite de 512 tokens. Le nouvel essai a placé le glossaire avant la consigne de traduction et relevé la limite à 768 tokens. Les douze réponses se sont terminées normalement, dont la réponse longue à 590 tokens, et la liste de termes et l’omission massive observées au premier essai ne sont pas réapparues. Le pic observé du serveur était de 1 522 Mio dans ce second essai.
+
+Le modèle a conservé plusieurs termes imposés, dont « Grand Anneau », ainsi que les quatre vers de chaque strophe au premier essai. La relecture a relevé des calques, des confusions de sujet et des contresens, notamment la confusion entre films en relief et films stéréophoniques. La première passe doit rester identifiable comme traduction assistée à relire. Le format du glossaire suit la [documentation de Tencent](https://github.com/Tencent-Hunyuan/Hy-MT3#hy-mt3-translation-task-instruction-examples-chinese-english-comparison).
+
+Le [banc d’essai](../../benchmarks/local_translation.py) accepte un corpus JSON local. Chaque entrée comprend un `id`, le texte `russian` et, si nécessaire, un objet `glossary` associant des termes russes à leur traduction française. Utiliser `--max-tokens 768` pour reproduire le réglage retenu.
 
 ### 4. Intégrer le fournisseur local
 
