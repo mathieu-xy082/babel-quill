@@ -10,13 +10,15 @@ L’objectif est de produire une première traduction littéraire du russe vers 
 
 Le mode de traduction locale dépendra de **llama.cpp avec CUDA** pour l’inférence et du **fichier GGUF Hy‑MT3‑1.8B `Q4_K_M`** pour la traduction. Le guide d’installation du projet couvrira ces deux dépendances d’exécution. PDM continuera de gérer l’environnement Python.
 
-- [ ] Vérifier les versions de Python, PDM et des dépendances du projet. Appliquer les mises à jour retenues dans `pyproject.toml`, régénérer `pdm.lock` si nécessaire et vérifier la cohérence avec GitHub Actions.
-- [ ] Fixer une version de référence de llama.cpp, vérifier les prérequis NVIDIA/CUDA et documenter l’installation de `llama-server`.
-- [ ] Fixer la révision du dépôt de modèles, le nom exact du fichier GGUF et son empreinte SHA‑256. Documenter le téléchargement initial et stocker les poids dans un emplacement local ignoré par Git.
-- [ ] Préparer un exemple de configuration sans chemin personnel. Indiquer le chemin du GGUF, l’adresse locale du serveur, la taille du contexte et le nombre de couches chargées sur le GPU. Garder les réglages propres à la machine dans l’espace de travail local.
-- [ ] Vérifier `pdm lock --check`, l’installation depuis le lockfile et les contrôles du projet. La CI utilise un fournisseur simulé et s’exécute sans GPU ni téléchargement de poids.
+- [x] Vérifier les versions de Python, PDM et des dépendances du projet. Python 3.12.3 et PDM 2.29.4 ont réinstallé le projet depuis le lockfile existant.
+- [x] Fixer llama.cpp `b12977` et les bibliothèques d’exécution CUDA 12.8. Vérifier la détection de la RTX 500 Ada avec le pilote NVIDIA 615.71.09.
+- [x] Épingler la révision, le fichier GGUF et son SHA‑256 dans le [guide d’installation](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Conserver les poids vérifiés dans `.ruslit-work/`.
+- [x] Ajouter la [configuration d’exemple](llama-server.env.example) pour le chemin du modèle, l’adresse locale et les réglages du serveur.
+- [x] Vérifier `pdm lock --check`, `pdm sync -G dev`, Ruff, mypy et pytest. La CI utilise un fournisseur simulé et s’exécute sans GPU ni téléchargement de poids.
 
 **Jalon atteint** quand l’environnement Python est reproductible depuis le lockfile et que la version documentée de `llama-server` charge les poids vérifiés et traduit une phrase fictive sans accès Internet.
+
+Vérifié le 7 décembre 2026 avec `llama-server --offline`. Hy‑MT3 a traduit la phrase fictive avec un arrêt normal. Pytest a terminé avec 30 tests réussis et le test OCR ignoré faute de Tesseract.
 
 ### 2. Mesurer la faisabilité sur la RTX 500 Ada
 
