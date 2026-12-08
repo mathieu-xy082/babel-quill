@@ -6,8 +6,8 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from ruslit.config import Rules
-from ruslit.extraction.readers import RawBlock, extract, tesseract
+from babel_quill.config import Rules
+from babel_quill.extraction.readers import RawBlock, extract, tesseract
 
 
 def test_native_and_scan_detection_preserve_columns_and_hash(tmp_path: Path) -> None:

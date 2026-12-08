@@ -1,6 +1,6 @@
 mode: auto
-server_path: .ruslit-work/local-translation/runtime/llama-b12977/llama-server
-model_directory: .ruslit-work/local-translation/models
+server_path: .babel-quill-work/local-translation/runtime/llama-b12977/llama-server
+model_directory: .babel-quill-work/local-translation/models
 # 2 500 Mo décimaux, arrondis au Mio inférieur
 vram_limit_mib: 2384
 vram_margin_mib: 256

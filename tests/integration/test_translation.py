@@ -5,11 +5,11 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ruslit.config import GlossaryEntry, Rules
-from ruslit.models.document import PASSES, Bibliography, Book, ProviderMetadata
-from ruslit.pipeline.workflow import BOOK, approve, import_results, translate
-from ruslit.storage.local import Workspace
-from ruslit.translation.budget import (
+from babel_quill.config import GlossaryEntry, Rules
+from babel_quill.models.document import PASSES, Bibliography, Book, ProviderMetadata
+from babel_quill.pipeline.workflow import BOOK, approve, import_results, translate
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.budget import (
     BUDGET_FILE,
     BookBudget,
     BudgetJournal,
@@ -18,8 +18,8 @@ from ruslit.translation.budget import (
     Volume,
     load_budget,
 )
-from ruslit.translation.jobs import Batch, Result, Results, plan, split_text
-from ruslit.translation.providers.openai import Limits, OpenAIProvider, ProviderError
+from babel_quill.translation.jobs import Batch, Result, Results, plan, split_text
+from babel_quill.translation.providers.openai import Limits, OpenAIProvider, ProviderError
 
 
 def answer(batch: Batch) -> tuple[Results, ProviderMetadata]:
@@ -145,7 +145,7 @@ def test_long_paragraph_roundtrip(
     work: Workspace,
     metadata: "Bibliography",
 ) -> None:
-    from ruslit.pipeline.workflow import build_book, clean_source, import_source
+    from babel_quill.pipeline.workflow import build_book, clean_source, import_source
 
     source = tmp_path / "long.txt"
     russian = "Великое море и тишина. " * 110
@@ -184,7 +184,7 @@ def test_openai_transport(
     import json
     from urllib.error import HTTPError
 
-    from ruslit.translation.providers import openai
+    from babel_quill.translation.providers import openai
 
     batch = plan(prepared, Rules(), "faithful").batches[0]
     requests = []
@@ -249,7 +249,7 @@ def test_book_budget_blocks_retries_and_survives_restart(
     work: Workspace,
     prepared: Book,
 ) -> None:
-    from ruslit.translation.providers import openai
+    from babel_quill.translation.providers import openai
 
     batch = plan(prepared, Rules(), "faithful").batches[0]
     requests = []
@@ -295,7 +295,7 @@ def test_openai_resumes_checkpoint_without_resending(
     import io
     import json
 
-    from ruslit.translation.providers import openai
+    from babel_quill.translation.providers import openai
 
     job = plan(prepared, Rules(), "faithful")
     assert len(job.batches) == 2
@@ -355,8 +355,8 @@ def test_api_budget_preflight_has_no_side_effects(
 ) -> None:
     from typer.testing import CliRunner
 
-    from ruslit.cli import app
-    from ruslit.translation.providers import openai
+    from babel_quill.cli import app
+    from babel_quill.translation.providers import openai
 
     def unexpected_transport(*args, **kwargs):
         pytest.fail("Le prévol ne doit ouvrir aucune connexion")
@@ -395,8 +395,8 @@ def test_cli_reuses_book_cap_across_invocations(
 
     from typer.testing import CliRunner
 
-    from ruslit.cli import app
-    from ruslit.translation.providers import openai
+    from babel_quill.cli import app
+    from babel_quill.translation.providers import openai
 
     first = plan(prepared, Rules(), "faithful").batches[0]
     opened = []

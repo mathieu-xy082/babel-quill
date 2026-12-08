@@ -8,9 +8,9 @@ from http.client import HTTPConnection
 from pathlib import Path
 from typing import Any
 
-from ruslit.models.document import digest
-from ruslit.storage.local import Workspace
-from ruslit.translation.providers.llama_cpp import completion_payload
+from babel_quill.models.document import digest
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.providers.llama_cpp import completion_payload
 
 PROFILES = ("baseline", "previous", "literary", "low-temperature")
 

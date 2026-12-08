@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from ruslit.cli import app
-from ruslit.pipeline import workflow
-from ruslit.storage.local import Workspace
-from ruslit.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
-from ruslit.translation.review import REVIEW_REPORT, ReviewReport
-from ruslit.translation.review_alerts import alerts_for, repair_percent
-from ruslit.translation.review_config import ReviewSettings
-from ruslit.translation.review_model import Decision
+from babel_quill.cli import app
+from babel_quill.pipeline import workflow
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.review import REVIEW_REPORT, ReviewReport
+from babel_quill.translation.review_alerts import alerts_for, repair_percent
+from babel_quill.translation.review_config import ReviewSettings
+from babel_quill.translation.review_model import Decision
 
 
 @pytest.mark.parametrize(

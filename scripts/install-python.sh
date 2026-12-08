@@ -3,28 +3,42 @@ set -euo pipefail
 
 echo "Installation des dépendances Python"
 pdm_version=2.29.4
-tools="$PWD/.ruslit-work/tools"
+tools="$PWD/.babel-quill-work/tools"
 launcher="$tools/bin/pdm"
-pdm_path=$(command -v pdm || true)
+pdm_path=
+while IFS= read -r candidate; do
+    if [[ ! "$candidate" -ef "$launcher" &&
+        "$("$candidate" --version 2>/dev/null)" == "PDM, version $pdm_version" ]]; then
+        pdm_path="$candidate"
+        break
+    fi
+done < <(type -aP pdm || true)
 
-if [[ -z "$pdm_path" || "$("$pdm_path" --version 2>/dev/null)" != "PDM, version $pdm_version" ]]; then
+if [[ -z "$pdm_path" ]]; then
     pdm_env="$tools/pdm-$pdm_version"
-    python3.12 -m venv "$pdm_env"
-    "$pdm_env/bin/python" -m pip install "pdm[locked]==$pdm_version"
-    pdm_path="$pdm_env/bin/pdm"
+    if [[ "$("$pdm_env/bin/python" -m pdm --version 2>/dev/null)" != "PDM, version $pdm_version" ]]; then
+        python3.12 -m venv "$pdm_env"
+        "$pdm_env/bin/python" -m pip install "pdm[locked]==$pdm_version"
+    fi
 fi
 
-if [[ "$pdm_path" != "$launcher" ]]; then
-    temporary=$(mktemp "$tools/bin/.pdm.XXXXXX")
-    trap 'rm -f -- "$temporary"' EXIT
-    {
-        printf '#!/usr/bin/env bash\n'
-        printf 'export PATH=%q:"$PATH"\n' "$tools/bin"
+temporary=$(mktemp "$tools/bin/.pdm.XXXXXX")
+trap 'rm -f -- "$temporary"' EXIT
+{
+    cat <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+bin_dir=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+export PATH="$bin_dir:$PATH"
+EOF
+    if [[ -n "$pdm_path" ]]; then
         printf 'exec %q "$@"\n' "$pdm_path"
-    } >"$temporary"
-    chmod +x "$temporary"
-    mv -f -- "$temporary" "$launcher"
-fi
+    else
+        printf 'exec "$bin_dir/../pdm-%s/bin/python" -m pdm "$@"\n' "$pdm_version"
+    fi
+} >"$temporary"
+chmod 755 "$temporary"
+mv -f -- "$temporary" "$launcher"
 
 "$launcher" lock --check
 "$launcher" sync --prod

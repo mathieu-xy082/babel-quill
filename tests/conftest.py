@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from ruslit.config import Rules
-from ruslit.models.document import Bibliography, Book
-from ruslit.pipeline.workflow import build_book, clean_source, import_source
-from ruslit.storage.local import Workspace
+from babel_quill.config import Rules
+from babel_quill.models.document import Bibliography, Book
+from babel_quill.pipeline.workflow import build_book, clean_source, import_source
+from babel_quill.storage.local import Workspace
 
 SOURCE = "Пролог\n\n— Ёж идёт домой & ждёт.\n\nГлава 1\n\nМоре было тихим.\n"
 

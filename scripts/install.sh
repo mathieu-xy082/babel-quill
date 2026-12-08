@@ -5,7 +5,7 @@ usage() {
     cat <<'EOF'
 Usage : ./scripts/install.sh [--demo | --cpu] [--model both|1.8b|7b]
 
-Installe Ruslit sur Ubuntu 24.04 x86-64.
+Installe Babel Quill sur Ubuntu 24.04 x86-64.
 Par défaut, installe les outils d’OCR et d’export, llama.cpp et les deux
 modèles Hy-MT3 (environ 6,5 Go de poids).
 
@@ -42,21 +42,24 @@ if [[ "$mode" == demo && ( "$backend" == cpu || "$model" != both ) ]]; then
 fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-mkdir -p .ruslit-work/tools/bin
-exec 9>.ruslit-work/install.lock
+if [[ -d .ruslit-work && ! -e .babel-quill-work && ! -L .babel-quill-work ]]; then
+    ln -sT -- .ruslit-work .babel-quill-work || [[ .babel-quill-work -ef .ruslit-work ]]
+fi
+mkdir -p .babel-quill-work/tools/bin
+exec 9>.babel-quill-work/install.lock
 if ! flock -n 9; then
-    echo "Une installation Ruslit est déjà en cours." >&2
+    echo "Une installation Babel Quill est déjà en cours." >&2
     exit 1
 fi
-export PATH="$PWD/.ruslit-work/tools/bin:$PATH"
+export PATH="$PWD/.babel-quill-work/tools/bin:$PATH"
 
 bash scripts/install-system.sh "$mode"
 bash scripts/install-python.sh
-pdm=.ruslit-work/tools/bin/pdm
+pdm=.babel-quill-work/tools/bin/pdm
 
 if [[ "$mode" == full ]]; then
-    "$pdm" run python -m ruslit.installation epubcheck
-    "$pdm" run python -m ruslit.installation translation "$backend" "$model"
+    "$pdm" run python -m babel_quill.installation epubcheck
+    "$pdm" run python -m babel_quill.installation translation "$backend" "$model"
 fi
 
 echo

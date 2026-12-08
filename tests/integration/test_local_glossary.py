@@ -1,5 +1,5 @@
-from ruslit.config import GlossaryEntry, Rules
-from ruslit.translation.glossary_build import glossary_candidates
+from babel_quill.config import GlossaryEntry, Rules
+from babel_quill.translation.glossary_build import glossary_candidates
 
 
 def test_glossary_candidates_require_multiple_passages_and_respect_editorial_entries() -> None:
