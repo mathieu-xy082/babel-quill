@@ -106,7 +106,9 @@ Le nettoyage a retiré Qwen3‑4B du profil d’exemple et libéré les 2,50 Go 
 
 ### 7. Tester la retraduction ponctuelle avec le contexte précédent
 
-- [ ] Figer un nouveau lot avant le réglage. Inclure des passages signalés et des témoins, avec des erreurs de sens et de terminologie dès que possible. Réserver les deux cas déjà étudiés pour le calibrage.
-- [ ] Pour un même modèle Hy‑MT3, comparer la première traduction à une retraduction sans contexte et à une retraduction avec le paragraphe russe précédent du même chapitre. Fournir ce paragraphe comme contexte et traduire uniquement le passage cible. Garder le glossaire et les réglages identiques entre les deux retraductions.
-- [ ] Relire les variantes à l’aveugle et relever les erreurs majeures corrigées ou introduites, les reprises accidentelles du paragraphe précédent et le coût par correction utile.
-- [ ] Intégrer la variante si le lot réservé montre un gain net de fidélité. Limiter le nombre de relances, rejouer les contrôles sur chaque proposition et conserver la première traduction quand l’amélioration reste incertaine.
+- [x] Figer un lot inédit de 32 passages, dont 20 signalés et 12 témoins sans alerte.
+- [x] Comparer la première traduction 7B, la relance sans contexte et la relance avec le paragraphe russe précédent. Conserver les réglages et le glossaire dans chaque paire de relances.
+- [x] Relire les variantes à l’aveugle et mesurer les erreurs corrigées ou introduites, les reprises du paragraphe précédent et le coût des relances.
+- [x] Statuer sur l’intégration avec le lot réservé et la simulation du garde-fou. La relance contextuelle reste au banc d’essai.
+
+Le contexte a corrigé une erreur majeure, en a introduit une autre et a réduit le nombre d’erreurs mineures de 21 à 15 par rapport à la relance sans contexte. Les trois variantes comptent quatre passages avec une erreur majeure. [Bilan du jalon 7](context-retranslation.md)
