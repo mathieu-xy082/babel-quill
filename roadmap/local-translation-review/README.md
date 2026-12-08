@@ -1,12 +1,12 @@
 # Relecture automatique des traductions locales
 
-Branche `feat/local-translation-review`, issue de `v0.2.0`.
+Branche `feat/local-translation-review`, basée sur `main` à la version `v0.3.0`.
 
-L’objectif est de produire une édition bilingue avec une première traduction Hy‑MT3 et au plus deux relectures ciblées, entièrement hors ligne. La première passe traduit tous les passages et produit des alertes. Les deux suivantes traitent une fraction du livre. Les mesures de la branche précédente fixent la référence de départ. [Résultats de la traduction locale](../local-translation/README.md) · [Registre des problèmes observés](../local-translation/translation_issues.md)
+L’objectif est de produire une édition bilingue avec une première traduction Hy‑MT3 et au plus deux relectures automatiques ciblées, entièrement hors ligne. Le sélecteur livré en `v0.3.0` privilégie Hy‑MT3‑7B en `Q4_K_M` quand les ressources le permettent et utilise le 1.8B en repli. La première passe traduit tous les passages et produit des alertes. Les relectures traitent les passages signalés, les retouches et les alertes encore ouvertes. Elles utilisent des contrôles déterministes et font appel à un modèle local via llama.cpp lorsque le jugement bilingue le demande. [Mode automatique](../../docs/user_guide.md#choix-automatique-du-modèle-local) · [Registre des problèmes observés](../local-translation/translation_issues.md)
 
 | Passe | Périmètre | Résultat |
 | --- | --- | --- |
-| 1. Traduire et signaler | Tout l’ouvrage | Traduction Hy‑MT3 et alertes motivées par passage |
+| 1. Traduire et signaler | Tout l’ouvrage | Traduction Hy‑MT3 avec profil enregistré et alertes motivées par passage |
 | 2. Corriger | Passages signalés | Corrections ciblées, décisions justifiées et alertes encore ouvertes |
 | 3. Vérifier | Passages modifiés et alertes encore ouvertes | Contrôles rejoués, corrections validées et rapport des incertitudes résiduelles |
 
@@ -14,7 +14,13 @@ Chaque jalon donne lieu à au moins un commit. Découper les changements selon c
 
 ## Mesure de départ sur le corpus de référence
 
-La relecture bilingue élargie réutilise les sorties enregistrées au jalon 7 de la branche précédente. Le tirage a été figé avant relecture avec la graine `20261207` et une allocation proportionnelle par partie. L’assistant a comparé les sorties au russe, avec recours au contexte ou à la référence française pour lever les ambiguïtés.
+Le 7B est la référence principale pour mesurer l’apport des relectures. Sur les mêmes 72 unités relues à l’aveugle, avec un seul créneau par modèle, le 7B présente 6 passages avec au moins une erreur majeure, contre 18 pour le 1.8B. Les taux pondérés par partie et longueur sont de 8,3 % et 25,1 %. Une seule relecture assistée a produit ces annotations.
+
+Sur les 1 808 unités du corpus, les deux modèles ont terminé toutes les générations. Le 7B obtient 61,94 en chrF2 et le 1.8B obtient 58,25. Le chrF2 mesure la proximité à la traduction française de référence. Les annotations bilingues mesurent les écarts de sens et de registre. Pour évaluer une correction, prendre comme point de départ la première traduction du même modèle et du même passage. [Bilan complet du 7B et du 1.8B](../local-translation-model-selection/measurements.md)
+
+### Mesures historiques du 1.8B
+
+La relecture bilingue élargie réutilise les sorties enregistrées au jalon 7 de la branche de traduction locale. Le tirage a été figé avant relecture avec la graine `20261207` et une allocation proportionnelle par partie. L’assistant a comparé les sorties au russe, avec recours au contexte ou à la référence française pour lever les ambiguïtés.
 
 Le relevé historique retient les écarts jugés majeurs par l’assistant. Il compte un passage dès qu’il contient au moins un écart de ce type, puis dénombre séparément les erreurs qu’il contient. Les défauts mineurs de français, de style et de terminologie ont été relevés ponctuellement. Leur fréquence reste inconnue.
 
@@ -46,11 +52,11 @@ Annoter chaque écart avec sa catégorie, sa gravité et les fragments russe et 
 
 ### 1. Préparer la configuration et le profil de traduction
 
-- [ ] Intégrer à `translate-local` et à `run --local-config` le profil évalué avec Hy‑MT3 `Q4_K_M`, 3 072 tokens de contexte et une limite de sortie de 1 200 tokens.
+- [x] Livré en `v0.3.0`. Lancer la première passe avec la sélection automatique via `translate-local` et `run --local-config`, avec un créneau de 3 072 tokens et une limite de 1 200 tokens de sortie. Réutiliser la provenance et les points de reprise du profil choisi.
 - [ ] Centraliser la sélection des entrées du glossaire, de leurs formes fléchies et de leurs sigles. Vérifier que le banc d’essai et les commandes de traduction envoient les mêmes termes.
-- [ ] Définir la configuration des passes locales et déclarer dans PDM les dépendances Python nécessaires. Conserver les versions et empreintes des modèles et du moteur utilisés. Mesurer la mémoire utilisée dans l’enveloppe de 2 500 Mo de VRAM du projet, en chargeant les modèles successivement si nécessaire.
+- [ ] Définir la configuration des deux relectures locales à partir du mode de traduction existant et déclarer dans PDM les éventuelles dépendances Python supplémentaires. Conserver les versions et empreintes des modèles et du moteur utilisés. Mesurer la consommation des relectures dans l’enveloppe de 2 500 Mo de VRAM du projet, en chargeant les modèles successivement si nécessaire.
 
-Le jalon est validé quand la commande habituelle traite un passage long, réutilise ses points de reprise et applique les variantes déclarées dans le glossaire.
+Le jalon est validé quand la configuration des relectures est définie et que la commande habituelle traite un passage long, réutilise ses points de reprise et applique les mêmes variantes de glossaire que le banc d’essai.
 
 ### 2. Construire un glossaire par ouvrage
 
@@ -63,8 +69,8 @@ Le jalon est validé quand un ouvrage sans glossaire initial obtient un glossair
 ### 3. Produire des alertes dès la première passe
 
 - [ ] Comparer les quantités, fractions, pourcentages, ordinaux et dates du russe et du français, y compris les nombres écrits en lettres. Tester les formulations équivalentes et les confusions relevées dans le registre.
-- [ ] Signaler les écarts de noms et de glossaire, les sorties anormalement courtes et les écarts de structure. Étudier des signaux ciblés pour les omissions et les inversions de relations à partir des cas documentés.
-- [ ] Associer chaque alerte à l’identifiant du passage, à la révision examinée et aux fragments utiles. Préserver la distinction entre une erreur de génération et un doute sur le sens d’une sortie complète.
+- [ ] Signaler les écarts de noms et de glossaire, les sorties anormalement courtes et les écarts de structure. Utiliser les cas annotés des deux modèles pour tester des signaux d’omission et d’inversion des rôles dans une action.
+- [ ] Associer chaque alerte à l’identifiant du passage, à la révision examinée et aux fragments utiles. Indiquer si elle porte sur un échec de génération ou sur un doute concernant le sens d’une sortie complète.
 
 Le jalon est validé quand une première traduction produit un rapport structuré et une liste de passages à relire, avec des tests sur les erreurs détectées et sur les formulations correctes.
 
@@ -86,8 +92,8 @@ Le jalon est validé quand une exécution hors ligne produit un EPUB et un rappo
 
 ### 6. Évaluer les gains de qualité et le coût réel
 
-- [ ] Calibrer la grille sur un petit lot d’exemples, avec des cas limites. Figer un échantillon inédit avant de régler les alertes ou de choisir le modèle. Inclure des passages signalés et des passages sans alerte pour mesurer les erreurs qui échappent au filtre.
-- [ ] Comparer la première passe, les corrections déterministes et le résultat des deux relectures sur les mêmes passages. Compter les erreurs majeures corrigées et introduites, les alertes pertinentes, les fausses alertes et les erreurs manquées.
-- [ ] Mesurer la part des passages relus à chaque passe, les tokens, la durée et le pic de VRAM. Reporter les résultats et les cas qui restent difficiles dans la feuille de route.
+- [ ] Utiliser les 72 paires déjà annotées et leurs cas limites pour calibrer la grille et les alertes. Réserver un échantillon inédit avant les ajustements. À l’évaluation, relire des passages signalés et des passages sans alerte pour estimer les erreurs qui échappent au filtre.
+- [ ] Pour chaque modèle de première passe, évaluer les mêmes passages avant correction, après les corrections déterministes et après chacune des deux relectures. Compter les erreurs majeures corrigées, introduites et manquées, ainsi que les alertes pertinentes et les fausses alertes. Appliquer la même grille de gravité à toutes les étapes.
+- [ ] Mesurer le volume envoyé à chaque relecture, les tokens, la durée et les pics de RAM et de VRAM. Rapporter le coût de chaque passe en plus du coût de la première traduction et documenter les cas qui restent difficiles.
 
 Le jalon est validé quand le bilan permet de décider quelle stratégie améliore la fidélité tout en limitant le volume envoyé aux deux relectures.
