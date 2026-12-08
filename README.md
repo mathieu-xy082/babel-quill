@@ -43,7 +43,17 @@ Vous pouvez aussi importer une traduction existante sous forme de réponses JSON
 
 Le parcours actuel prend en charge le **russe vers le français**. Le projet a été éprouvé sur *L’Heure du Taureau* d’Ivan Efremov. Le PDF, les traductions de travail et les EPUB générés sont conservés dans les dossiers locaux. [Comparaison des modèles sur 1 808 passages](roadmap/local-translation-model-selection/measurements.md)
 
-L’espagnol, l’allemand, le japonais et le chinois sont des pistes d’extension. Un catalogue d’exemples pourrait pointer vers des éditions du domaine public vérifiées à mesure que chaque langue est prise en charge.
+Les passages fictifs suivants illustrent cinq couples de langues envisagés, avec l’anglais comme langue de lecture.
+
+| Langue source | Texte original | English translation |
+| --- | --- | --- |
+| Allemand | Als der Regen nachließ, ging Anna zum Hafen. Am Kai roch es nach nassem Holz. | When the rain eased, Anna walked to the harbor. The quay smelled of wet wood. |
+| Chinois simplifié | 安娜在老灯塔旁打开了笔记本。她画了一艘正驶回港口的小船。 | By the old lighthouse, Anna opened her notebook. She drew a small boat heading back to the harbor. |
+| Japonais | 霧が晴れると、沖に小さな島が見えた。波の音だけが聞こえた。 | When the fog lifted, a small island came into view offshore. The only sound was the waves. |
+| Hindi | अन्ना ने अपने भाई को चित्र दिखाया। फिर दोनों देर तक समुद्र के बारे में बातें करते रहे। | Anna showed her brother the drawing. Then the two of them talked about the sea for a long time. |
+| Français | Au crépuscule, le phare s’est allumé. Une barque a traversé son faisceau. | At dusk, the lighthouse lit up. A small boat passed through its beam. |
+
+L’espagnol reste une piste d’extension. Un futur catalogue pourrait pointer vers des éditions du domaine public vérifiées à mesure que chaque langue est prise en charge.
 
 ## Documentation
 
