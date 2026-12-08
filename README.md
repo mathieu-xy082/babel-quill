@@ -10,11 +10,11 @@ Transformez un PDF ou un texte russe en EPUB bilingue russe–français. Sur vot
 
 ## Créer votre premier EPUB
 
-Depuis la racine du dépôt, sur Linux avec Python 3.12 ou plus récent et PDM, lancez ces deux commandes.
+Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez ces deux commandes.
 
 ```bash
-pdm sync --prod
-pdm run python examples/demo.py
+./scripts/install.sh --demo
+.ruslit-work/tools/bin/pdm run python examples/demo.py
 ```
 
 Ouvrez l’un des EPUB indiqués par la commande dans votre application de lecture. Le dossier `.ruslit-work/demo-…/` contient deux éditions du même court récit fictif.
@@ -26,13 +26,14 @@ La traduction de la démo est fournie. Après l’installation Python, cet aper�
 
 ## Traduire votre propre texte
 
-1. Préparez un PDF ou un TXT russe en UTF-8. Reprenez le [modèle de métadonnées](books/efremov/hour-of-the-bull/metadata.yaml) et renseignez l’identifiant, les titres et l’auteur de votre ouvrage. Pour un PDF scanné, ajoutez `--ocr` après avoir installé Tesseract et les données de langue russe. [Préparation d’un ouvrage](docs/user_guide.md#installer-et-préparer-un-ouvrage)
-2. Installez `llama-server` et les poids GGUF de Hy‑MT3. Le profil automatique privilégie le 7B quand la mémoire disponible le permet et peut utiliser le 1.8B en repli. Il peut répartir le modèle entre le CPU et un GPU NVIDIA ou travailler sur CPU. [Installation du moteur](docs/user_guide.md#installer-le-moteur-de-traduction-locale) · [Sélection automatique](docs/user_guide.md#choix-automatique-du-modèle-local)
-3. Lancez la traduction et la création de l’aperçu en remplaçant les chemins vers le texte et les métadonnées.
+1. Préparez un PDF ou un TXT russe en UTF-8. Reprenez le modèle de métadonnées et renseignez l’identifiant, les titres et l’auteur de votre ouvrage. [Modèle de métadonnées](books/efremov/hour-of-the-bull/metadata.yaml)
+2. Lancez `./scripts/install.sh` pour installer l’OCR, EPUBCheck, llama.cpp et les poids Hy‑MT3. L’installateur prépare le profil automatique, qui choisit le 7B ou le 1.8B d’après les ressources disponibles. Pour un téléchargement plus léger, utilisez `./scripts/install.sh --model 1.8b`. [Options d’installation](docs/user_guide.md#installer-et-préparer-un-ouvrage)
+3. Créez l’aperçu en remplaçant les chemins vers le texte et les métadonnées. Ajoutez `--ocr` pour un PDF scanné.
 
    ```bash
-   pdm run ruslit --workspace .ruslit-work/mon-livre run mon-livre.txt metadata.yaml --preview \
-     --local-config roadmap/local-translation-model-selection/llama-auto.yaml
+   .ruslit-work/tools/bin/pdm run ruslit --workspace .ruslit-work/mon-livre \
+     run mon-livre.txt metadata.yaml --preview \
+     --local-config .ruslit-work/local-translation/installed-auto.yaml
    ```
 
 Relancez la même commande dans le même espace de travail pour reprendre les unités en attente. Hy‑MT3 utilise le glossaire de l’ouvrage s’il est fourni. Le rapport `local-alerts.json` signale certains écarts à relire, notamment sur les nombres et les termes du glossaire. Le profil de relecture d’exemple permet d’appliquer des retouches déterministes en option. [Glossaire et relecture](docs/user_guide.md#glossaire-et-relectures-locales)
