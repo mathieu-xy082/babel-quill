@@ -162,6 +162,20 @@ Le budget GPU par défaut est de 2 500 Mo (2 384 Mio). Le sélecteur tient c
 
 Le mode automatique ouvre un serveur sur la boucle locale et l’arrête en fin de commande. Les révisions et points de reprise conservent les poids, la version du moteur, le backend et le nombre de couches GPU chargées. Si une interruption survient pendant une génération, relancer la commande pour reprendre les unités en attente avec les ressources disponibles à ce moment-là. Avec un serveur lancé manuellement et des réglages GPU ou de contexte personnalisés, utiliser le fichier de configuration explicite décrit ci-dessus.
 
+### Glossaire et relectures locales
+
+Installer les poids GGUF officiels de Qwen3‑4B dans le répertoire des modèles locaux pour utiliser le profil de relecture d’exemple. La configuration épingle le fichier, le SHA‑256 et la version de llama.cpp. Régler `gpu_layers` et le budget de VRAM pour la machine utilisée. Le profil de relecture se charge après la fermeture du traducteur. [Poids officiels](https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b) · [Configuration de relecture](../roadmap/local-translation-review/llama-review.yaml)
+
+```bash
+pdm run ruslit --workspace .ruslit-work/mon-livre run source.txt metadata.yaml --preview \
+  --local-config roadmap/local-translation-model-selection/llama-auto.yaml \
+  --local-review roadmap/local-translation-review/llama-review.yaml
+```
+
+Donner une valeur positive à `glossary_limit` pour construire automatiquement le glossaire à partir d’occurrences répétées. Le fichier `generated-glossary.json` conserve les formes observées, les équivalents proposés et les cas incertains. Les règles éditoriales fournies gardent la priorité. La commande `glossary-local CONFIG` peut aussi construire ce fichier à partir de l’ouvrage déjà segmenté.
+
+La première traduction écrit `local-alerts.json`. La commande `review-local CONFIG` peut ensuite relire un ouvrage traduit, en limitant ses appels aux passages signalés et aux retouches à vérifier. Le rapport `local-review.json` contient les alertes, les décisions et les modifications. Les relectures validées sont enregistrées dans les révisions du livre. Les réponses déjà enregistrées sont réutilisées si le texte, les alertes et le profil de relecture sont identiques.
+
 ### Première passe avec un budget OpenAI
 
 Travailler dans l’espace local de l’ouvrage. Choisir un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), et renseigner ses tarifs standard en USD par million de tokens. Commencer par une estimation ciblée. Les variables de l’exemple représentent le modèle, le plafond **total** de l’ouvrage et les deux tarifs.

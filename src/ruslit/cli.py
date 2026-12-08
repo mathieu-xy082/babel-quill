@@ -23,6 +23,12 @@ from ruslit.translation.budget import (
     Volume,
     load_budget,
 )
+from ruslit.translation.glossary_build import (
+    GLOSSARY_FILE,
+    GeneratedGlossary,
+    build_glossary,
+    with_generated_glossary,
+)
 from ruslit.translation.jobs import Job, Results, plan
 from ruslit.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
 from ruslit.translation.providers.llama_hardware import detect_hardware
@@ -30,6 +36,10 @@ from ruslit.translation.providers.llama_runtime import managed_provider
 from ruslit.translation.providers.llama_selection import AutoSettings, select
 from ruslit.translation.providers.local import SyntheticProvider
 from ruslit.translation.providers.openai import Limits, OpenAIProvider, request_fingerprint
+from ruslit.translation.review import REVIEW_REPORT, review_book
+from ruslit.translation.review_alerts import scan_book
+from ruslit.translation.review_config import ReviewSettings
+from ruslit.translation.review_model import review_provider
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 
@@ -96,9 +106,13 @@ def translation_job(
     batch_size: int,
     force: bool,
     chapter: list[str] | None,
+    *,
+    local_glossary: bool = False,
 ) -> tuple[Workspace, Book, Job]:
     work, rules = state(ctx)
     book = workflow.current_book(work)
+    if local_glossary:
+        rules = with_generated_glossary(work, book, rules)
     return (
         work,
         book,
@@ -276,6 +290,21 @@ def translate(
 
 
 @app.command()
+def glossary_local(
+    ctx: typer.Context, config: Path, limit: Annotated[int, typer.Option(min=1)] = 40
+) -> None:
+    """Construire le glossaire de l’ouvrage avec un modèle local."""
+    settings = ReviewSettings.model_validate(yaml_data(config))
+    work, rules = state(ctx)
+    book = workflow.current_book(work)
+    with review_provider(work, settings) as provider:
+        if provider is None:
+            raise ValueError("Indiquer un modèle local pour fabriquer le glossaire")
+        generated = build_glossary(work, book, rules, provider, limit)
+    typer.echo(f"{len(generated.entries)} terme(s) · {len(generated.unresolved)} incertain(s)")
+
+
+@app.command()
 def translate_local(
     ctx: typer.Context,
     config: Path,
@@ -304,16 +333,40 @@ def translate_local(
         else:
             typer.echo(f"Profil configuré · {settings.model} · {settings.model_path}")
         return
-    work, book, job = translation_job(ctx, "faithful", limit, 1, force, chapter)
-    if job.batches:
-        server = (
-            managed_provider(work, settings, typer.echo)
-            if isinstance(settings, AutoSettings)
-            else nullcontext(LlamaCppProvider(work, settings))
-        )
-        with server as provider:
-            workflow.translate(work, book, job, provider)
+    work, book, job = translation_job(
+        ctx, "faithful", limit, 1, force, chapter, local_glossary=True
+    )
+    try:
+        if job.batches:
+            server = (
+                managed_provider(work, settings, typer.echo)
+                if isinstance(settings, AutoSettings)
+                else nullcontext(LlamaCppProvider(work, settings))
+            )
+            with server as provider:
+                workflow.translate(work, book, job, provider)
+    finally:
+        current = workflow.current_book(work)
+        _, rules = state(ctx)
+        report = scan_book(current, with_generated_glossary(work, current, rules), chapter or [])
+        work.save("local-alerts.json", report)
     typer.echo(f"{len(job.batches)} lot(s) de traduction locale traité(s)")
+
+
+@app.command()
+def review_local(
+    ctx: typer.Context, config: Path, chapter: Annotated[list[str] | None, typer.Option()] = None
+) -> None:
+    """Relire les passages signalés avec des contrôles et un modèle local."""
+    settings = ReviewSettings.model_validate(yaml_data(config))
+    work, rules = state(ctx)
+    before = workflow.current_book(work)
+    book, report = review_book(work, before, rules, settings, chapter or [])
+    work.save(REVIEW_REPORT, report)
+    if book != before:
+        work.save(workflow.BOOK, book)
+    changed = sum(row.final != row.initial for row in report.passages)
+    typer.echo(f"{changed} passage(s) retouché(s) · {work.path(REVIEW_REPORT)}")
 
 
 @app.command()
@@ -384,6 +437,7 @@ def run(
     input_per_million: str | None = None,
     output_per_million: str | None = None,
     local_config: Path | None = None,
+    local_review: Path | None = None,
 ) -> None:
     """Enchaîner import, normalisation, segmentation, validation et export."""
     if (model and not allow_network) or (synthetic and allow_network):
@@ -392,6 +446,8 @@ def run(
         raise ValueError("--synthetic nécessite --preview")
     if local_config and (synthetic or allow_network):
         raise ValueError("--local-config sélectionne à lui seul le fournisseur de traduction")
+    if local_review and not local_config:
+        raise ValueError("--local-review nécessite --local-config")
     work, rules = state(ctx)
     meta = bibliography(metadata)
     if (
@@ -402,11 +458,20 @@ def run(
     workflow.import_source(work, source, rules, ocr)
     workflow.clean_source(work, rules)
     book = workflow.build_book(work, meta, rules)
+    if local_review:
+        review_settings = ReviewSettings.model_validate(yaml_data(local_review))
+        if review_settings.glossary_limit and (
+            not work.path(GLOSSARY_FILE).exists()
+            or work.read(GLOSSARY_FILE, GeneratedGlossary).source_id != book.source_id
+        ):
+            glossary_local(ctx, local_review, review_settings.glossary_limit)
     if synthetic:
         job = plan(book, rules, "faithful", chapters=set(chapter or []), include_synthetic=True)
         workflow.translate(work, book, job, SyntheticProvider())
     if local_config:
         translate_local(ctx, local_config, chapter=chapter)
+    if local_review:
+        review_local(ctx, local_review, chapter=chapter)
     if allow_network:
         translate(
             ctx,
