@@ -1,4 +1,5 @@
 import os
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -24,6 +25,9 @@ from ruslit.translation.budget import (
 )
 from ruslit.translation.jobs import Job, Results, plan
 from ruslit.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from ruslit.translation.providers.llama_hardware import detect_hardware
+from ruslit.translation.providers.llama_runtime import managed_provider
+from ruslit.translation.providers.llama_selection import AutoSettings, select
 from ruslit.translation.providers.local import SyntheticProvider
 from ruslit.translation.providers.openai import Limits, OpenAIProvider, request_fingerprint
 
@@ -278,12 +282,37 @@ def translate_local(
     chapter: Annotated[list[str] | None, typer.Option()] = None,
     limit: int = 12_000,
     force: bool = False,
+    dry_run: bool = False,
 ) -> None:
     """Exécuter la première passe avec llama-server sur cette machine."""
-    settings = LlamaSettings.model_validate(yaml_data(config))
+    data = yaml_data(config)
+    settings: LlamaSettings | AutoSettings
+    if isinstance(data, dict) and data.get("mode") == "auto":
+        settings = AutoSettings.model_validate(data)
+    else:
+        settings = LlamaSettings.model_validate(data)
+    if dry_run:
+        if isinstance(settings, AutoSettings):
+            selection = select(settings, detect_hardware())
+            for reason in selection.reasons:
+                typer.echo(reason)
+            if not selection.candidates:
+                raise ValueError(
+                    "Aucun profil Hy‑MT3 utilisable avec les ressources et les poids locaux"
+                )
+            typer.echo(f"Profil prévu · {selection.candidates[0].describe()}")
+        else:
+            typer.echo(f"Profil configuré · {settings.model} · {settings.model_path}")
+        return
     work, book, job = translation_job(ctx, "faithful", limit, 1, force, chapter)
     if job.batches:
-        workflow.translate(work, book, job, LlamaCppProvider(work, settings))
+        server = (
+            managed_provider(work, settings, typer.echo)
+            if isinstance(settings, AutoSettings)
+            else nullcontext(LlamaCppProvider(work, settings))
+        )
+        with server as provider:
+            workflow.translate(work, book, job, provider)
     typer.echo(f"{len(job.batches)} lot(s) de traduction locale traité(s)")
 
 
