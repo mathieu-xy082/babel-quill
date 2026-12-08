@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-08 - Merge branch 'feat/local-translation-review' into main
 
 ### Added
 
