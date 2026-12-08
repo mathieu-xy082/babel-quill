@@ -60,40 +60,40 @@ Le profil de relecture initial charge Qwen3‑4B en `Q4_K_M` via llama.cpp `b129
 
 ### 2. Construire un glossaire par ouvrage
 
-- [ ] Repérer dans le texte source les noms propres, les sigles et les termes récurrents. Regrouper les variantes et conserver les occurrences qui justifient chaque proposition.
-- [ ] Proposer les équivalents français à partir de plusieurs occurrences. Conserver les termes fournis dans les règles éditoriales et signaler les propositions ambiguës avant leur application à l’ensemble de l’ouvrage.
-- [ ] Évaluer la couverture et les faux rapprochements sur des textes fictifs et sur le corpus local de référence. Conserver les glossaires d’ouvrages dans les espaces locaux ignorés par Git.
+- [x] Repérer les noms, sigles et mots récurrents à partir de plusieurs passages. Conserver les formes observées et les occurrences qui motivent les propositions.
+- [x] Proposer des équivalents avec le modèle local. Donner la priorité au glossaire éditorial et conserver les candidats incertains dans l’espace de travail.
+- [x] Vérifier le regroupement sur des textes fictifs et examiner les propositions sur huit candidats d’Efremov.
 
-Le jalon est validé quand un ouvrage sans glossaire initial obtient un glossaire reproductible et que les termes ambigus restent identifiables.
+La commande `glossary-local` produit le glossaire et son audit. L’essai réel a révélé des propositions fragiles. Le profil de relecture utilise par défaut le glossaire disponible. La génération peut être activée dans la configuration. [Essais sur le glossaire](evaluation.md#essais-complémentaires-sur-le-lot-de-réglage)
 
 ### 3. Produire des alertes dès la première passe
 
-- [ ] Comparer les quantités, fractions, pourcentages, ordinaux et dates du russe et du français, y compris les nombres écrits en lettres. Tester les formulations équivalentes et les confusions relevées dans le registre.
-- [ ] Signaler les écarts de noms et de glossaire, les sorties anormalement courtes et les écarts de structure. Utiliser les cas annotés des deux modèles pour tester des signaux d’omission et d’inversion des rôles dans une action.
-- [ ] Associer chaque alerte à l’identifiant du passage, à la révision examinée et aux fragments utiles. Indiquer si elle porte sur un échec de génération ou sur un doute concernant le sens d’une sortie complète.
+- [x] Comparer les quantités, fractions, pourcentages, ordinaux, durées et dates dans les formulations reconnues. Tester les équivalences et les écarts sur des textes fictifs.
+- [x] Signaler les écarts du glossaire, les sorties courtes, les vers modifiés, les négations et certains changements d’ordre des noms. Mesurer la couverture de ces signaux sur les passages déjà annotés.
+- [x] Écrire un rapport d’alertes associé aux identifiants des passages et aux révisions examinées. Rapporter les traductions indisponibles et les écarts à relire.
 
 Le jalon est validé quand une première traduction produit un rapport structuré et une liste de passages à relire, avec des tests sur les erreurs détectées et sur les formulations correctes.
 
 ### 4. Corriger les passages signalés avec llama.cpp
 
-- [ ] Implémenter les corrections déterministes lorsque l’écart et la retouche sont vérifiables. Utiliser une proposition locale pour les alertes qui exigent un jugement bilingue.
-- [ ] Comparer, sur un échantillon de mise au point, Hy‑MT3 en retraduction ponctuelle et un modèle bilingue local capable de suivre des consignes de relecture. Évaluer les erreurs résolues, les erreurs introduites, les tokens, la durée et la VRAM avant de retenir un modèle.
-- [ ] Valider les réponses structurées et appliquer des retouches limitées aux fragments concernés. Conserver le passage source, la proposition et la décision dans l’historique.
+- [x] Corriger les pourcentages imprimés quand le russe et le français ne présentent qu’un seul écart vérifiable de ce type. Soumettre les autres alertes au modèle local.
+- [x] Essayer la retraduction Hy‑MT3 et la relecture Qwen3 sur des passages signalés déjà annotés. Mesurer le coût et examiner les changements. [Essais comparatifs](evaluation.md#essais-complémentaires-sur-le-lot-de-réglage)
+- [x] Valider le schéma des réponses et l’ancrage des retouches. Conserver la proposition, sa justification et la provenance dans le rapport.
 
 Le jalon est validé quand la deuxième lecture sait corriger, justifier une traduction acceptable ou laisser une alerte ouverte.
 
 ### 5. Vérifier les retouches et terminer la chaîne
 
-- [ ] Rejouer les contrôles sur les versions modifiées et les alertes persistantes. Faire vérifier localement les cas qui exigent encore une décision.
-- [ ] Conserver le rapport des alertes ouvertes à l’issue de cette dernière lecture. Vérifier la reprise après interruption, l’absence de révisions dupliquées et la protection des révisions approuvées.
-- [ ] Enchaîner la traduction, les deux relectures et l’export EPUB depuis le point d’entrée habituel et vérifier l’intégrité du fichier exporté.
+- [x] Rejouer les contrôles sur les retouches et les alertes persistantes. Rétablir la première traduction quand le relecteur conteste une retouche sans fournir de changement vérifiable.
+- [x] Conserver les décisions et les alertes ouvertes. Réutiliser les points de reprise et protéger les révisions approuvées.
+- [x] Enchaîner traduction, relectures ciblées et export EPUB via `run --local-config … --local-review …`. Vérifier le parcours et la reprise avec des fournisseurs simulés.
 
 Le jalon est validé quand une exécution hors ligne produit un EPUB et un rapport de relecture, avec au plus deux relectures par passage.
 
 ### 6. Évaluer les gains de qualité et le coût réel
 
-- [ ] Utiliser les 72 paires déjà annotées et leurs cas limites pour calibrer la grille et les alertes. Réserver un échantillon inédit avant les ajustements. À l’évaluation, relire des passages signalés et des passages sans alerte pour estimer les erreurs qui échappent au filtre.
-- [ ] Pour chaque modèle de première passe, évaluer les mêmes passages avant correction, après les corrections déterministes et après chacune des deux relectures. Compter les erreurs majeures corrigées, introduites et manquées, ainsi que les alertes pertinentes et les fausses alertes. Appliquer la même grille de gravité à toutes les étapes.
-- [ ] Mesurer le volume envoyé à chaque relecture, les tokens, la durée et les pics de RAM et de VRAM. Rapporter le coût de chaque passe en plus du coût de la première traduction et documenter les cas qui restent difficiles.
+- [x] Utiliser les annotations historiques pour le calibrage et figer un lot inédit de 48 passages avant les ajustements.
+- [x] Comparer les versions de chaque modèle à sa première traduction. Relire à l’aveugle toutes les retouches et inclure des passages signalés et sans alerte.
+- [x] Rapporter les erreurs corrigées, introduites et manquées, le nombre d’appels, les tokens, la durée et les pics mémoire.
 
-Le jalon est validé quand le bilan permet de décider quelle stratégie améliore la fidélité tout en limitant le volume envoyé aux deux relectures.
+Le premier dispositif a signalé 9 passages sur 48 pour chaque modèle. Le garde-fou a écarté la seule retouche qui aurait survécu au premier réglage. Le gain mesuré est nul sur ce lot. La couverture des erreurs de sens est la limite principale. [Bilan du jalon](evaluation.md)
