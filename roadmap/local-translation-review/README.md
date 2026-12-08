@@ -56,7 +56,7 @@ Annoter chaque écart avec sa catégorie, sa gravité et les fragments russe et 
 - [x] Partager la sélection du glossaire et de ses formes russes entre la CLI et le banc d’essai. Déclarer les formes fléchies et les sigles dans le champ `forms`.
 - [x] Définir la configuration locale des relectures. Vérifier le chargement du candidat bilingue et son budget VRAM sur une phrase fictive. Conserver les empreintes des poids et la version du moteur. La configuration utilise les dépendances Python existantes.
 
-Le profil de relecture initial charge Qwen3‑4B en `Q4_K_M` via llama.cpp `b12977` avec 24 couches GPU. La vérification locale a produit une retouche structurée avec un pic de 2 112 Mio de VRAM sur une phrase fictive. Le choix du modèle de relecture dépend de l’évaluation du jalon 4. [Configuration du candidat](llama-review.yaml) · [Poids et révision officiels](https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b)
+Le profil expérimental charge Qwen3‑4B en `Q4_K_M` via llama.cpp `b12977` avec 24 couches GPU. La vérification locale a produit une retouche structurée avec un pic de 2 112 Mio de VRAM sur une phrase fictive. [Configuration du candidat](llama-review.yaml) · [Poids et révision officiels](https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b)
 
 ### 2. Construire un glossaire par ouvrage
 
@@ -97,3 +97,16 @@ Le jalon est validé quand une exécution hors ligne produit un EPUB et un rappo
 - [x] Rapporter les erreurs corrigées, introduites et manquées, le nombre d’appels, les tokens, la durée et les pics mémoire.
 
 Le premier dispositif a signalé 9 passages sur 48 pour chaque modèle. Le garde-fou a écarté la seule retouche qui aurait survécu au premier réglage. Le gain mesuré est nul sur ce lot. La couverture des erreurs de sens est la limite principale. [Bilan du jalon](evaluation.md)
+
+## Suite après l’évaluation
+
+Conserver le glossaire éditorial partagé, les alertes déterministes comme indices de relecture et les mécanismes de reprise, d’audit et de protection des révisions approuvées. Le 7B reste le modèle de première traduction privilégié, avec le 1.8B en repli.
+
+Réserver Qwen3‑4B et le glossaire généré aux essais activés explicitement. Qwen a validé le fonctionnement technique des réponses structurées et a contesté la retouche qui dégradait une durée. Sur le lot réservé, ses deux passes ont apporté un gain net nul avec le garde-fou final. [Résultats et limites](evaluation.md)
+
+### 7. Tester la retraduction ponctuelle avec le contexte précédent
+
+- [ ] Figer un nouveau lot avant le réglage. Inclure des passages signalés et des témoins, avec des erreurs de sens et de terminologie dès que possible. Réserver les deux cas déjà étudiés pour le calibrage.
+- [ ] Pour un même modèle Hy‑MT3, comparer la première traduction à une retraduction sans contexte et à une retraduction avec le paragraphe russe précédent du même chapitre. Fournir ce paragraphe comme contexte et traduire uniquement le passage cible. Garder le glossaire et les réglages identiques entre les deux retraductions.
+- [ ] Relire les variantes à l’aveugle et relever les erreurs majeures corrigées ou introduites, les reprises accidentelles du paragraphe précédent et le coût par correction utile.
+- [ ] Intégrer la variante si le lot réservé montre un gain net de fidélité. Limiter le nombre de relances, rejouer les contrôles sur chaque proposition et conserver la première traduction quand l’amélioration reste incertaine.

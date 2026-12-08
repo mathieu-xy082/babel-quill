@@ -2,7 +2,9 @@
 
 ## Installer et préparer un ouvrage
 
-Exécuter `pdm sync -G dev` dans le dépôt. Pour l’OCR, installer les paquets Ubuntu `tesseract-ocr` et `tesseract-ocr-rus`. Pour l’export complet, installer Java et [EPUBCheck](https://github.com/w3c/epubcheck/releases/tag/v5.3.0). La commande `epubcheck` doit être dans le PATH et accepter un chemin EPUB comme argument. Une distribution JAR peut être appelée par un script exécutable avec `exec java -jar /chemin/epubcheck.jar "$@"`.
+Exécuter `pdm sync -G dev` dans le dépôt. Sur Ubuntu, installer `tesseract-ocr` et `tesseract-ocr-rus` pour l’OCR. Le test d’OCR utilise aussi la police DejaVu Sans du paquet `fonts-dejavu-core`.
+
+Pour l’export complet, utiliser Java et EPUBCheck 5.3.0, la version de référence de la CI. Placer un lanceur `epubcheck` dans le PATH. Avec la distribution JAR, le lanceur peut exécuter `exec java -jar /chemin/epubcheck.jar "$@"`. Vérifier les deux dépendances avec `pdm run epubcheck --version` et `pdm run tesseract --list-langs`. La liste de Tesseract doit contenir `rus`. [Distribution EPUBCheck de référence](https://github.com/w3c/epubcheck/releases/tag/v5.3.0)
 
 Configurer les métadonnées à partir de `books/efremov/hour-of-the-bull/metadata.yaml`. Utiliser un espace de travail par ouvrage. `--workspace` et `--rules` sont des options globales placées avant la sous-commande. `RUSLIT_WORKSPACE` permet aussi de définir le dossier. Dans le dépôt, placer l’espace sous `.ruslit-work/`. On peut également choisir un répertoire personnel hors dépôt.
 
