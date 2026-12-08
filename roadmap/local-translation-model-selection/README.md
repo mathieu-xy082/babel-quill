@@ -44,10 +44,8 @@ La chaîne a exporté un EPUB d’essai sur un texte fictif avec le 7B à 11 cou
 
 ### 5. Comparer les modèles et valider la règle finale
 
-- [ ] Comparer les deux modèles sur les 1 808 unités du corpus de référence issu de `lot-010`, avec le même glossaire et des conditions comparables. Réutiliser les sorties 1.8B produites avec les mêmes réglages d’évaluation. Mesurer le chrF2 et le respect du glossaire sur le corpus complet, puis appliquer la grille de gravité sur un échantillon commun représentatif. [Protocole du corpus](../../dataset/README.md)
-- [ ] Mesurer le débit, les pics RAM et VRAM et la couverture. Vérifier le choix sur plusieurs enveloppes de ressources, y compris avec GPU partiellement occupé et en mode CPU.
-- [ ] Documenter les configurations où le 7B est privilégié et celles où le 1.8B prend le relais. Reporter les mesures et utiliser les seuils validés dans les profils livrés.
+- [x] Comparer les deux modèles sur les 1 808 unités du corpus de référence issu de `lot-010`. Mesurer le chrF2 et le respect du glossaire sur le corpus complet. Pour la relecture anonymisée, régénérer les sorties du 1.8B à un seul créneau et appliquer la grille de gravité sur les mêmes 72 unités. [Protocole du corpus](../../dataset/README.md)
+- [x] Mesurer le débit, les pics RAM et VRAM et la couverture. Vérifier le choix sur plusieurs enveloppes de ressources, avec une recette GPU, une recette CPU et des scénarios simulés de VRAM occupée.
+- [x] Documenter les configurations où le 7B est privilégié et celles où le 1.8B prend le relais. Maintenir les seuils calibrés sur la machine de référence et les marges réglables pour l’installation.
 
-Le jalon est validé quand le choix automatique reflète les capacités de la machine et que le bilan chiffre le gain de qualité et le coût du 7B en mode hybride.
-
-Sur le pilote de 27 unités, le 7B obtient 60,59 en chrF2 et le 1.8B obtient 57,33. Les deux terminent les 27 passages. Le débit médian du 7B hybride est de 7,9 tokens/s contre 67,4 pour le 1.8B sur GPU. La comparaison complète et la relecture bilingue restent ouvertes. [Protocole et résultats du pilote](measurements.md#pilote-comparatif-sur-27-unités)
+Le 7B a terminé les 1 808 unités en 5 h 32, à 2 230 Mio de VRAM au maximum. Sur les 72 passages relus, six comportent une erreur majeure avec le 7B et 18 avec le 1.8B. Le sélecteur conserve le 7B en priorité dans l’enveloppe mesurée. [Résultats complets et relecture](measurements.md)

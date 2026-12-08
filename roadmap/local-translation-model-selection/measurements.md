@@ -59,4 +59,41 @@ L’échantillon couvre le prologue et les huit chapitres du corpus v1, soit 688
 | Pic de RSS du processus (Mio) | 1 675 | 5 322 |
 | Pic de VRAM du processus (Mio) | 1 584 | 2 222 |
 
-Le 7B gagne 3,26 points de chrF2 sur ce pilote. La mesure porte sur la proximité textuelle à la référence. La relecture bilingue sur une sélection représentative et la comparaison sur les 1 808 unités restent à faire pour évaluer la fidélité à l’échelle de l’ouvrage. Le pilote exclut les unités de plus de 69 mots. L’extrapolation par nombre de mots donne environ 6 h 30 pour le 7B sur cette machine, à débit comparable. Les rapports par unité et le bilan `pilot-comparison.json` restent dans `.ruslit-work/local-translation/model-selection/`. [Protocole du corpus](../../dataset/README.md)
+Le 7B gagne 3,26 points de chrF2 sur ce pilote. Le pilote exclut les unités de plus de 69 mots. L’extrapolation initiale par nombre de mots donnait environ 6 h 30 pour le 7B sur cette machine. Les rapports par unité et le bilan `pilot-comparison.json` restent dans `.ruslit-work/local-translation/model-selection/`. [Protocole du corpus](../../dataset/README.md)
+
+## Comparaison sur les 1 808 unités
+
+Le run 7B du 8 décembre 2026 a terminé en 5 h 32 min 24 s, chargement compris, à 11 couches GPU et un créneau de 3 072 tokens. Les sorties 1.8B du run antérieur utilisaient les mêmes entrées, le même glossaire enrichi et le même budget de 1 200 tokens en sortie. Ce run utilisait trois créneaux de 3 072 tokens. Le pilote à un seul créneau par modèle fournit la comparaison directe des débits.
+
+| Mesure | 1.8B | 7B hybride |
+| --- | ---: | ---: |
+| Générations complètes | 1 808/1 808 | 1 808/1 808 |
+| Troncatures, sorties vides, erreurs HTTP | 0 | 0 |
+| chrF2 sur les références communes | 58,25 | 61,94 |
+| Termes prescrits retrouvés automatiquement | 1 490/1 523 | 1 493/1 523 |
+| Passages versifiés conservant le nombre de lignes | 5/5 | 5/5 |
+
+Le 7B a généré 170 883 tokens, avec un débit médian de 9,5 tokens/s. Son pic a atteint 5 322 Mio de RSS au chargement et 2 230 Mio de VRAM en génération. Les sorties, les traces et le rapport de comparaison restent sous `.ruslit-work/local-translation/model-selection/`.
+
+## Relecture bilingue appariée de 72 unités
+
+Le tirage couvre 2 404 mots russes, sur 42 dialogues et 30 paragraphes narratifs. Il répartit les 1 808 unités en 18 strates, une par partie et tranche de longueur, avec un seuil de 25 mots. La graine `20261208` et les effectifs, avec au moins deux unités par strate, ont été fixés avant la relecture. Le tirage n’inclut aucun vers, titre ou appel de note évalué séparément.
+
+Les variantes ont été mélangées par passage et relues contre le russe, avec recours au voisinage et, ponctuellement, à la référence française. Le 1.8B a été régénéré sur les 72 unités avec un seul créneau, comme le 7B et avec les mêmes consignes, le même glossaire et les mêmes limites. Sur ces 72 passages, 24 sorties du 1.8B étaient identiques à celles du run à trois créneaux. La relecture porte sur les sorties à un créneau.
+
+| Mesure | 1.8B | 7B hybride |
+| --- | ---: | ---: |
+| Passages avec au moins une erreur majeure | 18/72 | 6/72 |
+| Erreurs majeures relevées | 24 | 8 |
+| Erreurs mineures relevées | 67 | 34 |
+| Taux estimé de passages avec erreur majeure, pondéré par strate | 25,1 % | 8,3 % |
+| Erreurs majeures estimées pour 1 000 mots russes | 9,0 | 3,0 |
+| Erreurs mineures estimées pour 1 000 mots russes | 25,3 | 13,1 |
+| chrF2 sur les 72 unités relues | 57,40 | 60,86 |
+| Débit médian en génération (tokens/s) | 67,4 | 9,5 |
+
+Parmi les paires, 14 comportent une erreur majeure uniquement avec le 1.8B, deux uniquement avec le 7B, quatre avec les deux modèles et 52 avec aucun. L’écart pondéré est de −16,8 points pour le 7B, avec un intervalle d’échantillonnage approximatif à 95 % de −27,7 à −5,9 points. Cet intervalle intègre l’appariement et la correction de population finie. Il est calculé d’après les jugements d’une seule relecture assistée. Un point incertain a été relevé et écarté du décompte d’erreurs confirmées.
+
+Le 7B préserve plusieurs éléments que le 1.8B altère, comme l’identité d’un membre de l’équipage et la distinction entre la réflexion et la réfraction d’un rayon. Une erreur propre au 7B donne à l’eau visible au loin le rôle de ce qui perçoit. Les deux modèles confondent aussi une concession que fait un personnage avec une victime. Les verdicts et leurs justifications sont conservés dans `.ruslit-work/local-translation/model-selection/paired-review-v1/annotations.json`. Le tirage, les annotations avant levée de l’anonymat et le bilan complet se trouvent dans le même dossier.
+
+La baisse des erreurs majeures soutient la priorité au 7B lorsque la RAM et la VRAM permettent un profil vérifié. Le modèle a couvert tout le corpus dans la limite de VRAM sur la RTX 500 Ada. Les essais CPU et les scénarios de ressources simulés couvrent le repli vers le 1.8B. [Configuration et seuils du sélecteur](llama-auto.yaml)
