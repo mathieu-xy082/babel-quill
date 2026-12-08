@@ -1,4 +1,4 @@
-# ruslit-bilingual
+# babel-quill
 
 Transformez un PDF ou un texte russe en EPUB bilingue russe–français. Sur votre liseuse, chaque passage russe est suivi de sa traduction française sur fond bleu pâle. Vous pouvez lire le texte original, vérifier un mot ou une tournure en français, puis reprendre la lecture au même endroit.
 
@@ -14,10 +14,10 @@ Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez ces deux commandes.
 
 ```bash
 ./scripts/install.sh --demo
-.ruslit-work/tools/bin/pdm run python examples/demo.py
+.babel-quill-work/tools/bin/pdm run python examples/demo.py
 ```
 
-Ouvrez l’un des EPUB indiqués par la commande dans votre application de lecture. Le dossier `.ruslit-work/demo-…/` contient deux éditions du même court récit fictif.
+Ouvrez l’un des EPUB indiqués par la commande dans votre application de lecture. Le dossier `.babel-quill-work/demo-…/` contient deux éditions du même court récit fictif.
 
 - `le-vieux-phare-segments-preview.epub` alterne de courts passages russes et français.
 - `le-vieux-phare-segments-cases-preview.epub` ajoute cinq couleurs grammaticales sur les mots russes annotés, avec une légende au début. Le nominatif garde la couleur de lecture.
@@ -31,9 +31,9 @@ La traduction de la démo est fournie. Après l’installation Python, cet aper�
 3. Créez l’aperçu en remplaçant les chemins vers le texte et les métadonnées. Ajoutez `--ocr` pour un PDF scanné.
 
    ```bash
-   .ruslit-work/tools/bin/pdm run ruslit --workspace .ruslit-work/mon-livre \
+   .babel-quill-work/tools/bin/pdm run babel-quill --workspace .babel-quill-work/mon-livre \
      run mon-livre.txt metadata.yaml --preview \
-     --local-config .ruslit-work/local-translation/installed-auto.yaml
+     --local-config .babel-quill-work/local-translation/installed-auto.yaml
    ```
 
 Relancez la même commande dans le même espace de travail pour reprendre les unités en attente. Hy‑MT3 utilise le glossaire de l’ouvrage s’il est fourni. Le rapport `local-alerts.json` signale certains écarts à relire, notamment sur les nombres et les termes du glossaire. Le profil de relecture d’exemple permet d’appliquer des retouches déterministes en option. [Glossaire et relecture](docs/user_guide.md#glossaire-et-relectures-locales)

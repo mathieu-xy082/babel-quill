@@ -1,33 +1,33 @@
 # Corpus de référence pour l’évaluation
 
-La version [`efremov/v1`](efremov/v1/manifest.json) couvre les 1 808 paires du prologue au chapitre VIII de *L’Heure du Taureau*. Les références françaises proviennent de la première passe réalisée dans le projet. Le manifeste enregistre les empreintes des fichiers et les paramètres de sélection. Les textes, le glossaire et les révisions sont dans `.ruslit-work/dataset/efremov/v1/corpus.json`. Les listes d’identifiants se trouvent dans `splits.json` au même emplacement.
+La version [`efremov/v1`](efremov/v1/manifest.json) couvre les 1 808 paires du prologue au chapitre VIII de *L’Heure du Taureau*. Les références françaises proviennent de la première passe réalisée dans le projet. Le manifeste enregistre les empreintes des fichiers et les paramètres de sélection. Les textes, le glossaire et les révisions sont dans `.babel-quill-work/dataset/efremov/v1/corpus.json`. Les listes d’identifiants se trouvent dans `splits.json` au même emplacement.
 
 ## Vérifier ou reconstruire
 
 Depuis la racine du dépôt, vérifier l’instantané local.
 
 ```bash
-pdm run python -m ruslit.translation.reference_dataset verify \
-  --workspace .ruslit-work/dataset/efremov/v1 \
+pdm run python -m babel_quill.translation.reference_dataset verify \
+  --workspace .babel-quill-work/dataset/efremov/v1 \
   --manifest dataset/efremov/v1/manifest.json
 ```
 
 Avec le livre canonique, les règles éditoriales et l’EPUB de l’édition de référence disponibles localement, reconstruire l’instantané. Le manifeste donne la graine, les identifiants déjà vus et la taille du jeu réservé.
 
 ```bash
-mkdir -p .ruslit-work/dataset/efremov
-jq '.previously_seen' dataset/efremov/v1/manifest.json > .ruslit-work/dataset/efremov/seen-v1.json
-pdm run python -m ruslit.translation.reference_dataset freeze \
-  --book .ruslit-work/efremov/book.json \
-  --epub .ruslit-work/efremov/lot-010/hour-of-the-bull-prologue-chapitres-I-VIII.epub \
-  --rules .ruslit-work/efremov/editorial-rules.yaml \
-  --seen .ruslit-work/dataset/efremov/seen-v1.json \
-  --workspace .ruslit-work/dataset/efremov/v1 \
+mkdir -p .babel-quill-work/dataset/efremov
+jq '.previously_seen' dataset/efremov/v1/manifest.json > .babel-quill-work/dataset/efremov/seen-v1.json
+pdm run python -m babel_quill.translation.reference_dataset freeze \
+  --book .babel-quill-work/efremov/book.json \
+  --epub .babel-quill-work/efremov/lot-010/hour-of-the-bull-prologue-chapitres-I-VIII.epub \
+  --rules .babel-quill-work/efremov/editorial-rules.yaml \
+  --seen .babel-quill-work/dataset/efremov/seen-v1.json \
+  --workspace .babel-quill-work/dataset/efremov/v1 \
   --manifest dataset/efremov/v1/manifest.json \
   --version v1 --size 240 --seed 42
 ```
 
-Le gel vérifie l’ordre, les identifiants et les deux textes des unités dans l’EPUB. Si un fichier existant diffère du contenu reconstruit, créer une nouvelle version. Conserver les fichiers littéraires et les résultats sous `.ruslit-work/`.
+Le gel vérifie l’ordre, les identifiants et les deux textes des unités dans l’EPUB. Si un fichier existant diffère du contenu reconstruit, créer une nouvelle version. Conserver les fichiers littéraires et les résultats sous `.babel-quill-work/`.
 
 ## Protocole d’évaluation
 
@@ -53,22 +53,22 @@ pdm run sacrebleu reference.txt -i hypotheses.txt -m chrf
 
 ### Comparer deux réglages de Hy‑MT3
 
-Démarrer `llama-server` avec la [configuration de référence](../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Générer les entrées avec le manifeste et conserver les résultats sous `.ruslit-work/`. Le fichier d’entrée contient le russe, les termes du glossaire et le paragraphe précédent disponible dans le chapitre.
+Démarrer `llama-server` avec la [configuration de référence](../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Générer les entrées avec le manifeste et conserver les résultats sous `.babel-quill-work/`. Le fichier d’entrée contient le russe, les termes du glossaire et le paragraphe précédent disponible dans le chapitre.
 
 ```bash
-ruslit_eval=.ruslit-work/local-translation/jalon-7
-ruslit_dataset=.ruslit-work/dataset/efremov/v1
-ruslit_manifest=dataset/efremov/v1/manifest.json
-pdm run python -m ruslit.translation.evaluation prepare \
-  --workspace "$ruslit_dataset" --manifest "$ruslit_manifest" --split tuning \
-  --out "$ruslit_eval/tuning-v1.json"
+babel_quill_eval=.babel-quill-work/local-translation/jalon-7
+babel_quill_dataset=.babel-quill-work/dataset/efremov/v1
+babel_quill_manifest=dataset/efremov/v1/manifest.json
+pdm run python -m babel_quill.translation.evaluation prepare \
+  --workspace "$babel_quill_dataset" --manifest "$babel_quill_manifest" --split tuning \
+  --out "$babel_quill_eval/tuning-v1.json"
 pdm run python benchmarks/local_translation.py \
-  "$ruslit_eval/tuning-v1.json" "$ruslit_eval/baseline.jsonl" --max-tokens 768
+  "$babel_quill_eval/tuning-v1.json" "$babel_quill_eval/baseline.jsonl" --max-tokens 768
 pdm run python benchmarks/local_translation.py \
-  "$ruslit_eval/tuning-v1.json" "$ruslit_eval/previous.jsonl" --max-tokens 768 --profile previous
-pdm run python -m ruslit.translation.evaluation compare \
-  --workspace "$ruslit_dataset" --manifest "$ruslit_manifest" --split tuning \
-  "$ruslit_eval/baseline.jsonl" "$ruslit_eval/previous.jsonl"
+  "$babel_quill_eval/tuning-v1.json" "$babel_quill_eval/previous.jsonl" --max-tokens 768 --profile previous
+pdm run python -m babel_quill.translation.evaluation compare \
+  --workspace "$babel_quill_dataset" --manifest "$babel_quill_manifest" --split tuning \
+  "$babel_quill_eval/baseline.jsonl" "$babel_quill_eval/previous.jsonl"
 ```
 
 Le profil `previous` ajoute uniquement un paragraphe de contexte délimité. Les profils `literary` et `low-temperature` servent à isoler une consigne de style et une température de 0,2. Pour reprendre un essai interrompu, relancer la même commande avec `--resume` sur le même serveur et avec les mêmes poids. Le banc d’essai vérifie l’empreinte des requêtes déjà enregistrées.

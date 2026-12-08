@@ -33,7 +33,7 @@ La retouche a transformé une demi-heure correctement traduite en une heure. La 
 
 Dans les 18 passages relus, les alertes couvrent un des trois passages avec erreur majeure du 7B et un des six du 1.8B. Les erreurs manquées comprennent une confusion sur l’identité des personnes qui agissent et un contresens sur un objet. Ces effectifs décrivent le sous-échantillon relu.
 
-Le gain mesuré avec le garde-fou final est nul. Le rappel des alertes limite le nombre d’erreurs que les deux relectures peuvent corriger. Les rapports par passage, les décisions anonymisées et les mesures brutes restent dans `.ruslit-work/local-translation/review-v1/`.
+Le gain mesuré avec le garde-fou final est nul. Le rappel des alertes limite le nombre d’erreurs que les deux relectures peuvent corriger. Les rapports par passage, les décisions anonymisées et les mesures brutes restent dans `.babel-quill-work/local-translation/review-v1/`.
 
 ## Essais complémentaires sur le lot de réglage
 

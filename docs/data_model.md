@@ -1,6 +1,6 @@
 # Modèle de données
 
-Les instantanés sont des objets JSON en UTF-8, avec texte en NFC et `schema_version: 1`. Les schémas sont générables à partir des modèles Pydantic dans `src/ruslit/models/document.py`, `src/ruslit/translation/jobs.py` et `src/ruslit/translation/budget.py`.
+Les instantanés sont des objets JSON en UTF-8, avec texte en NFC et `schema_version: 1`. Les schémas sont générables à partir des modèles Pydantic dans `src/babel_quill/models/document.py`, `src/babel_quill/translation/jobs.py` et `src/babel_quill/translation/budget.py`.
 
 | Fichier | Contenu |
 | --- | --- |

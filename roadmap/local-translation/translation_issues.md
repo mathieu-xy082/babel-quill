@@ -1,6 +1,6 @@
 # Problèmes observés dans la traduction Hy‑MT3
 
-Les observations viennent de l’évaluation de `efremov/v1`. Les solutions sont classées de la plus simple à essayer à la plus coûteuse à appliquer. Les extraits et les rapports détaillés restent sous `.ruslit-work/local-translation/jalon-7/`.
+Les observations viennent de l’évaluation de `efremov/v1`. Les solutions sont classées de la plus simple à essayer à la plus coûteuse à appliquer. Les extraits et les rapports détaillés restent sous `.babel-quill-work/local-translation/jalon-7/`.
 
 | Problème observé | Solutions à essayer |
 | --- | --- |

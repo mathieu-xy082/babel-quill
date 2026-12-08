@@ -6,7 +6,7 @@ Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez l’installateur.
 
 ```bash
 ./scripts/install.sh
-export PATH="$PWD/.ruslit-work/tools/bin:$PATH"
+export PATH="$PWD/.babel-quill-work/tools/bin:$PATH"
 ```
 
 Le script installe les paquets Ubuntu manquants via apt, puis configure Python, PDM, Tesseract avec le russe, Java, EPUBCheck et la traduction hors ligne. Il peut demander le mot de passe sudo pour les paquets système. Exécutez la ligne `export` depuis la racine du dépôt dans chaque terminal où vous souhaitez utiliser les commandes du guide.
@@ -15,21 +15,23 @@ Le script installe les paquets Ubuntu manquants via apt, puis configure Python, 
 - `./scripts/install.sh --model 1.8b` télécharge environ 1,35 Go de poids. `--model 7b` télécharge environ 5,15 Go. L’installation complète télécharge les deux modèles pour environ 6,5 Go.
 - `./scripts/install.sh --cpu` choisit l’édition CPU de llama.cpp. Par défaut, le script prend l’édition CUDA lorsqu’un GPU NVIDIA est détecté avec un pilote opérationnel.
 
-Vous pouvez relancer l’installation après une interruption. Le script réutilise les dépendances disponibles et vérifie les empreintes des fichiers téléchargés. Le moteur, les modèles, EPUBCheck et le profil de traduction restent dans `.ruslit-work/`.
+Vous pouvez relancer l’installation après une interruption. Le script réutilise les dépendances disponibles et vérifie les empreintes des fichiers téléchargés. Le moteur, les modèles, EPUBCheck et le profil de traduction restent dans `.babel-quill-work/`.
+
+Dans un clone existant, relancez l’installateur pour reprendre les données locales. Si seul `.ruslit-work/` existe, le script crée `.babel-quill-work` comme lien symbolique vers ce dossier. Les deux chemins donnent alors accès aux mêmes ouvrages, poids et points de reprise.
 
 Sur une autre distribution Linux, la démo peut aussi se lancer avec Python 3.12 ou plus récent et PDM. Exécutez `pdm sync --prod` puis `pdm run python examples/demo.py`.
 
 ### Préparer un ouvrage
 
-Configurer les métadonnées à partir de `books/efremov/hour-of-the-bull/metadata.yaml`. Utiliser un espace de travail par ouvrage. `--workspace` et `--rules` sont des options globales placées avant la sous-commande. `RUSLIT_WORKSPACE` permet aussi de définir le dossier. Dans le dépôt, placer l’espace sous `.ruslit-work/`. On peut également choisir un répertoire personnel hors dépôt.
+Configurer les métadonnées à partir de `books/efremov/hour-of-the-bull/metadata.yaml`. Utiliser un espace de travail par ouvrage. `--workspace` et `--rules` sont des options globales placées avant la sous-commande. `BABEL_QUILL_WORKSPACE` permet aussi de définir le dossier. Dans le dépôt, placer l’espace sous `.babel-quill-work/`. On peut également choisir un répertoire personnel hors dépôt.
 
 ```bash
-export RUSLIT_WORKSPACE=.ruslit-work/mon-livre
-pdm run ruslit extract mon-livre.pdf --ocr
-pdm run ruslit normalize
-pdm run ruslit segment metadata.yaml
-pdm run ruslit chapters
-pdm run ruslit export --preview --check-preview
+export BABEL_QUILL_WORKSPACE=.babel-quill-work/mon-livre
+pdm run babel-quill extract mon-livre.pdf --ocr
+pdm run babel-quill normalize
+pdm run babel-quill segment metadata.yaml
+pdm run babel-quill chapters
+pdm run babel-quill export --preview --check-preview
 ```
 
 Avec une source TXT, déposer un fichier UTF-8 et séparer les paragraphes par des lignes vides. Dans `extracted.json`, la numérotation commence à 1. Consulter `normalized.json` pour voir les corrections et leurs localisations, puis `validation.json` pour les points à revoir.
@@ -76,13 +78,13 @@ Le champ facultatif `forms` associe des formes fléchies ou des sigles russes à
 
 ## Installer le moteur de traduction locale
 
-L’installation complète prépare llama.cpp `b12977`, les bibliothèques CUDA 12.8 si nécessaire, et les poids GGUF Hy‑MT3 `Q4_K_M`. Le profil créé dans `.ruslit-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. Son lanceur charge les bibliothèques requises. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
+L’installation complète prépare llama.cpp `b12977`, les bibliothèques CUDA 12.8 si nécessaire, et les poids GGUF Hy‑MT3 `Q4_K_M`. Le profil créé dans `.babel-quill-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. Son lanceur charge les bibliothèques requises. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
 
 ## Traduire et réviser
 
 ```bash
-pdm run ruslit tasks --stage faithful
-pdm run ruslit import-results .ruslit-work/mon-livre/results.json 'Révision éditoriale'
+pdm run babel-quill tasks --stage faithful
+pdm run babel-quill import-results .babel-quill-work/mon-livre/results.json 'Révision éditoriale'
 ```
 
 Le fichier `tasks.json` liste les lots et sépare le contexte des unités à traduire. La réponse attend un seul objet pour chaque `items[].id` de tous les lots. Exemple de forme avec un identifiant fictif.
@@ -98,10 +100,10 @@ Ajouter `--ai-assisted` à l’import si un modèle a produit ou révisé le tex
 Avec le serveur local en marche, utiliser la [configuration de référence](../roadmap/local-translation/llama-provider.yaml). Ses chemins relatifs partent du répertoire courant. Le port, l’alias du modèle et la taille de contexte doivent correspondre à la configuration du serveur.
 
 ```bash
-pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
+pdm run babel-quill --workspace .babel-quill-work/mon-livre --rules regles.yaml \
   translate-local roadmap/local-translation/llama-provider.yaml --chapter CHAPITRE
 
-pdm run ruslit --workspace .ruslit-work/mon-livre --rules regles.yaml \
+pdm run babel-quill --workspace .babel-quill-work/mon-livre --rules regles.yaml \
   run mon-livre.txt metadata.yaml --local-config roadmap/local-translation/llama-provider.yaml
 ```
 
@@ -114,10 +116,10 @@ Si une génération atteint la limite ou renvoie un texte vide, la commande s’
 Utiliser le profil produit par `./scripts/install.sh` pour estimer les ressources puis traduire. Pour personnaliser les limites de RAM, de VRAM ou le nombre de fils CPU, modifier une copie du profil généré.
 
 ```bash
-pdm run ruslit --workspace .ruslit-work/mon-livre translate-local \
-  .ruslit-work/local-translation/installed-auto.yaml --dry-run
-pdm run ruslit --workspace .ruslit-work/mon-livre translate-local \
-  .ruslit-work/local-translation/installed-auto.yaml --chapter CHAPITRE
+pdm run babel-quill --workspace .babel-quill-work/mon-livre translate-local \
+  .babel-quill-work/local-translation/installed-auto.yaml --dry-run
+pdm run babel-quill --workspace .babel-quill-work/mon-livre translate-local \
+  .babel-quill-work/local-translation/installed-auto.yaml --chapter CHAPITRE
 ```
 
 Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. Sans GPU NVIDIA mesurable, la décision s’appuie sur la RAM et les profils CPU.
@@ -131,8 +133,8 @@ Le mode automatique ouvre un serveur sur la boucle locale et l’arrête en fin 
 Le profil d’exemple applique les contrôles et les retouches déterministes. Il utilise le glossaire disponible et consigne les alertes à examiner dans le rapport. [Configuration de relecture](../roadmap/local-translation-review/llama-review.yaml)
 
 ```bash
-pdm run ruslit --workspace .ruslit-work/mon-livre run source.txt metadata.yaml --preview \
-  --local-config .ruslit-work/local-translation/installed-auto.yaml \
+pdm run babel-quill --workspace .babel-quill-work/mon-livre run source.txt metadata.yaml --preview \
+  --local-config .babel-quill-work/local-translation/installed-auto.yaml \
   --local-review roadmap/local-translation-review/llama-review.yaml
 ```
 
@@ -145,14 +147,14 @@ La première traduction écrit `local-alerts.json`. La commande `review-local CO
 Travailler dans l’espace local de l’ouvrage. Choisir un modèle compatible avec le mode JSON de [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), et renseigner ses tarifs standard en USD par million de tokens. Commencer par une estimation ciblée. Les variables de l’exemple représentent le modèle, le plafond **total** de l’ouvrage et les deux tarifs.
 
 ```bash
-pdm run ruslit translate --stage faithful --chapter CHAPITRE --dry-run \
-  --model "$RUSLIT_OPENAI_MODEL" --budget "$PLAFOND_USD" \
+pdm run babel-quill translate --stage faithful --chapter CHAPITRE --dry-run \
+  --model "$BABEL_QUILL_OPENAI_MODEL" --budget "$PLAFOND_USD" \
   --input-per-million "$TARIF_ENTREE_USD" --output-per-million "$TARIF_SORTIE_USD"
 ```
 
 Le mode `--dry-run` affiche le volume en attente, l’estimation au tarif saisi et le solde de l’ouvrage. Il fonctionne sans clé et ne modifie ni le budget ni la traduction. Pour engager un petit essai, configurer `OPENAI_API_KEY` dans le shell, remplacer `--dry-run` par `--allow-network --max-requests 1` et conserver les autres options. Cette commande envoie le texte et son contexte à l’API.
 
-Une fois le budget enregistré, relancer `ruslit translate --stage faithful --chapter CHAPITRE --allow-network` dans le même espace. Le modèle, les tarifs et le solde enregistrés sont réutilisés. `--budget` peut remplacer le plafond total sans effacer l’historique. Pour changer de modèle, indiquer explicitement ses deux tarifs. `--max-requests` et `--total-tokens` limitent toujours chaque invocation, tentatives comprises.
+Une fois le budget enregistré, relancer `babel-quill translate --stage faithful --chapter CHAPITRE --allow-network` dans le même espace. Le modèle, les tarifs et le solde enregistrés sont réutilisés. `--budget` peut remplacer le plafond total sans effacer l’historique. Pour changer de modèle, indiquer explicitement ses deux tarifs. `--max-requests` et `--total-tokens` limitent toujours chaque invocation, tentatives comprises.
 
 Le journal `openai-budget.json` réserve le coût de chaque tentative avant l’envoi. Le coût est ensuite recalculé à partir de la consommation rapportée, même si une réponse inutilisable doit être retentée. Sans données de consommation, la réserve est conservée. Si une nouvelle tentative dépasse le solde, la commande s’arrête avec un diagnostic. Les lots déjà reçus et enregistrés sont réutilisés à paramètres identiques, y compris les sous-segments d’un paragraphe long.
 
@@ -161,9 +163,9 @@ Ce plafond s’applique aux appels faits depuis cet espace de travail. Utiliser 
 ## Générer l’EPUB
 
 ```bash
-pdm run ruslit validate
-pdm run ruslit export
-pdm run ruslit export --preview --chapter CHAPITRE
+pdm run babel-quill validate
+pdm run babel-quill export
+pdm run babel-quill export --preview --chapter CHAPITRE
 ```
 
 La commande `run SOURCE METADATA` enchaîne les étapes et réemploie les traductions déjà enregistrées. Avec `--allow-network`, elle peut aussi exécuter la première passe avec le même budget par ouvrage et les mêmes limites par invocation. Le mode strict exige que tous les lots nécessaires soient achevés. `run … --preview --synthetic` fait fonctionner la chaîne hors ligne avec des résultats de test explicitement signalés. L’export accepte une couverture PNG ou JPEG locale via `--cover`. La page de titre reste typographique par défaut.
