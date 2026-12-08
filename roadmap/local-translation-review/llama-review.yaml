@@ -1,6 +1,7 @@
 server_path: .ruslit-work/local-translation/runtime/llama-b12977/llama-server
 gpu_layers: 24
 vram_mib: 2300
+glossary_limit: 0
 reviewer:
   model: qwen3-4b-q4-k-m
   model_path: .ruslit-work/local-translation/models/Qwen3-4B-Q4_K_M.gguf
