@@ -4,6 +4,8 @@ Date : 8 décembre 2026
 Branche : `roadmap/international-product`  
 Base : `main` (b5dc15c9487f681817682f15facb5db02f092558)
 
+**Étude complémentaire :** [Analyse concurrentielle et stratégie produit — les neuf sections](market-analysis.md), incluant le comparatif fonctionnel, les offres commerciales, les mesures matérielles, les segments de marché et les pistes de nom.
+
 ## Vision et positionnement
 
 Faire évoluer ruslit-bilingual vers un atelier d’édition bilingue multilingue, autonome, confidentiel et pédagogique, optimisé pour des ordinateurs personnels ordinaires. Le format de référence reste l’EPUB 3 reflowable : passage original suivi immédiatement de sa traduction, avec séparation visuelle et métadonnées linguistiques. La traduction locale est le chemin privilégié ; les services distants restent facultatifs et soumis à autorisation explicite.
