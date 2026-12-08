@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import importlib
 import json
-import re
 import statistics
 from pathlib import Path
 from typing import Annotated
@@ -13,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, TypeAd
 
 from ruslit.models.document import Identifier, Model, clean_text
 from ruslit.storage.local import Workspace, atomic_bytes
+from ruslit.translation.glossary import select_terms
 from ruslit.translation.reference_dataset import CORPUS, SPLITS, Corpus, Manifest, Splits, verse
 
 GlossaryForm = Annotated[
@@ -70,10 +70,6 @@ def cases_for(
     corpus: Corpus, identifiers: list[str], aliases: dict[str, str] | None = None
 ) -> list[BenchmarkCase]:
     selected = set(identifiers)
-    patterns = [
-        (term, translation, re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE))
-        for term, translation in (aliases or {}).items()
-    ]
     cases = []
     previous = ""
     chapter = ""
@@ -81,22 +77,11 @@ def cases_for(
         if unit.chapter_id != chapter:
             previous = ""
         if unit.id in selected:
-            source = unit.russian.casefold()
-            glossary = {
-                term.russian: term.preferred
-                for term in corpus.glossary
-                if term.russian.strip() and term.russian.casefold() in source
-            }
-            additional = {
-                term: translation
-                for term, translation, pattern in patterns
-                if translation not in glossary.values() and pattern.search(unit.russian)
-            }
             cases.append(
                 BenchmarkCase(
                     id=unit.id,
                     russian=unit.russian,
-                    glossary={**glossary, **additional},
+                    glossary=select_terms(unit.russian, corpus.glossary, aliases),
                     previous=previous,
                 )
             )

@@ -2,7 +2,24 @@
 
 ## Installer et préparer un ouvrage
 
-Exécuter `pdm sync -G dev` dans le dépôt. Pour l’OCR, installer les paquets Ubuntu `tesseract-ocr` et `tesseract-ocr-rus`. Pour l’export complet, installer Java et [EPUBCheck](https://github.com/w3c/epubcheck/releases/tag/v5.3.0). La commande `epubcheck` doit être dans le PATH et accepter un chemin EPUB comme argument. Une distribution JAR peut être appelée par un script exécutable avec `exec java -jar /chemin/epubcheck.jar "$@"`.
+Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez l’installateur.
+
+```bash
+./scripts/install.sh
+export PATH="$PWD/.ruslit-work/tools/bin:$PATH"
+```
+
+Le script installe les paquets Ubuntu manquants via apt, puis configure Python, PDM, Tesseract avec le russe, Java, EPUBCheck et la traduction hors ligne. Il peut demander le mot de passe sudo pour les paquets système. Exécutez la ligne `export` depuis la racine du dépôt dans chaque terminal où vous souhaitez utiliser les commandes du guide.
+
+- `./scripts/install.sh --demo` prépare uniquement l’environnement Python pour la démo.
+- `./scripts/install.sh --model 1.8b` télécharge environ 1,35 Go de poids. `--model 7b` télécharge environ 5,15 Go. L’installation complète télécharge les deux modèles pour environ 6,5 Go.
+- `./scripts/install.sh --cpu` choisit l’édition CPU de llama.cpp. Par défaut, le script prend l’édition CUDA lorsqu’un GPU NVIDIA est détecté avec un pilote opérationnel.
+
+Vous pouvez relancer l’installation après une interruption. Le script réutilise les dépendances disponibles et vérifie les empreintes des fichiers téléchargés. Le moteur, les modèles, EPUBCheck et le profil de traduction restent dans `.ruslit-work/`.
+
+Sur une autre distribution Linux, la démo peut aussi se lancer avec Python 3.12 ou plus récent et PDM. Exécutez `pdm sync --prod` puis `pdm run python examples/demo.py`.
+
+### Préparer un ouvrage
 
 Configurer les métadonnées à partir de `books/efremov/hour-of-the-bull/metadata.yaml`. Utiliser un espace de travail par ouvrage. `--workspace` et `--rules` sont des options globales placées avant la sous-commande. `RUSLIT_WORKSPACE` permet aussi de définir le dossier. Dans le dépôt, placer l’espace sous `.ruslit-work/`. On peut également choisir un répertoire personnel hors dépôt.
 
@@ -42,6 +59,7 @@ dehyphenations:
 glossary:
   - russian: 'Общество'
     preferred: 'Société'
+    forms: ['Общества', 'Обществу']
     category: 'concept'
     variants: []
 summary: 'Résumé éditorial fourni par le lecteur.'
@@ -54,62 +72,11 @@ Utiliser `continue_from` pour indiquer qu’un bloc poursuit un paragraphe d’u
 
 Pour rétablir l’ordre de lecture des blocs d’une page, ajouter par exemple `block_order: {8: [1, 3, 2]}` si la page 8 comporte ces trois blocs. L’ordre doit citer chaque bloc de la page une fois, y compris les blocs de marge. Les numéros utilisés par les corrections et les notes restent ceux de l’extraction. Le changement d’ordre figure dans l’audit.
 
+Le champ facultatif `forms` associe des formes fléchies ou des sigles russes à la traduction `preferred`. La traduction locale et le banc d’essai utilisent les mêmes règles pour sélectionner ces formes dans le passage.
+
 ## Installer le moteur de traduction locale
 
-La configuration de référence utilise Ubuntu x86-64, un pilote NVIDIA fonctionnel, llama.cpp `b12977` avec les bibliothèques d’exécution CUDA 12.8 et Hy‑MT3‑1.8B en GGUF `Q4_K_M`. Les binaires précompilés permettent de lancer le serveur avec le pilote NVIDIA. L’installation Python se fait avec `pdm sync -G dev`. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Poids Tencent et empreinte](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf)
-
-Depuis la racine du dépôt, télécharger et vérifier les fichiers. Le répertoire `.ruslit-work/` est ignoré par Git.
-
-```bash
-nvidia-smi
-
-ruslit_local=.ruslit-work/local-translation
-ruslit_llama_url=https://github.com/ggml-org/llama.cpp/releases/download/b12977
-ruslit_llama_archive=llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz
-ruslit_model=Hy-MT3-1.8B-Q4_K_M.gguf
-ruslit_model_url=https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862
-
-mkdir -p "$ruslit_local"/{downloads,models,runtime}
-(
-  set -e
-  cd "$ruslit_local/downloads"
-  curl -fLO "$ruslit_llama_url/$ruslit_llama_archive"
-  curl -fLO "$ruslit_llama_url/cudart-$ruslit_llama_archive"
-  curl -fLO "$ruslit_model_url/$ruslit_model"
-
-  sha256sum --check <<'EOF'
-894a5a682bf6dd95782b2f3225da8eb042ec99dc1d934b0d6d8ac1088a2b9ef9  llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz
-55bdcd57443b431f9397a7256dc9d292ceb9b001e452405be0d72662bc948964  cudart-llama-b12977-bin-ubuntu-cuda-12.8-x64.tar.gz
-bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942  Hy-MT3-1.8B-Q4_K_M.gguf
-EOF
-  tar -xzf "$ruslit_llama_archive" -C ../runtime
-  tar -xzf "cudart-$ruslit_llama_archive" -C ../runtime
-  mv "$ruslit_model" ../models/
-)
-```
-
-Charger la [configuration d’exemple](../roadmap/local-translation/llama-server.env.example) depuis la racine du dépôt. Pour changer le port, le chemin du modèle ou les réglages GPU, adapter une copie dans `.ruslit-work/local-translation/`.
-
-```bash
-source roadmap/local-translation/llama-server.env.example
-ruslit_runtime=.ruslit-work/local-translation/runtime
-ruslit_server=$(find "$ruslit_runtime" -name llama-server -type f -print -quit)
-ruslit_libraries=$(find "$ruslit_runtime" -name 'libcudart.so*' -type f -printf '%h\n' -quit)
-LD_LIBRARY_PATH="${ruslit_libraries}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" "$ruslit_server" --offline
-```
-
-Une fois le serveur prêt, envoyer une phrase fictive depuis un second terminal. La requête reste sur la machine. [API de llama-server](https://github.com/ggml-org/llama.cpp/blob/b12977/tools/server/README.md)
-
-```bash
-curl --noproxy '*' --fail-with-body --silent --show-error \
-  http://127.0.0.1:8080/v1/chat/completions \
-  --json '{
-    "model": "hy-mt3-1.8b-q4-k-m",
-    "messages": [{"role":"user","content":"Translate into French. Return only the translation.\n\nУтром Лена открыла окно и услышала дождь."}],
-    "max_tokens": 64,
-    "temperature": 0
-  }'
-```
+L’installation complète prépare llama.cpp `b12977`, les bibliothèques CUDA 12.8 si nécessaire, et les poids GGUF Hy‑MT3 `Q4_K_M`. Le profil créé dans `.ruslit-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. Son lanceur charge les bibliothèques requises. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
 
 ## Traduire et réviser
 
@@ -144,13 +111,13 @@ Si une génération atteint la limite ou renvoie un texte vide, la commande s’
 
 ### Choix automatique du modèle local
 
-Sur Linux, utiliser le fichier `llama-auto.yaml` avec le moteur déjà installé. Placer les deux fichiers GGUF de Tencent dans le répertoire `model_directory`. Pour le GPU NVIDIA, préparer `LD_LIBRARY_PATH` comme dans la section d’installation si le moteur utilise les bibliothèques CUDA fournies séparément. [Configuration d’exemple](../roadmap/local-translation-model-selection/llama-auto.yaml) · [Installation et empreintes des modèles](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
+Utiliser le profil produit par `./scripts/install.sh` pour estimer les ressources puis traduire. Pour personnaliser les limites de RAM, de VRAM ou le nombre de fils CPU, modifier une copie du profil généré.
 
 ```bash
 pdm run ruslit --workspace .ruslit-work/mon-livre translate-local \
-  roadmap/local-translation-model-selection/llama-auto.yaml --dry-run
+  .ruslit-work/local-translation/installed-auto.yaml --dry-run
 pdm run ruslit --workspace .ruslit-work/mon-livre translate-local \
-  roadmap/local-translation-model-selection/llama-auto.yaml --chapter CHAPITRE
+  .ruslit-work/local-translation/installed-auto.yaml --chapter CHAPITRE
 ```
 
 Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. Sans GPU NVIDIA mesurable, la décision s’appuie sur la RAM et les profils CPU.
@@ -158,6 +125,20 @@ Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L�
 Le budget GPU par défaut est de 2 500 Mo (2 384 Mio). Le sélecteur tient compte de la VRAM libre et conserve une marge pour le reste du système. La répartition s’appuie sur des estimations mesurées avec un créneau de 3 072 tokens, 1 200 tokens en sortie et des lots de calcul de 128 tokens. Le budget filtre les profils avant chargement. L’occupation instantanée peut évoluer pendant l’exécution.
 
 Le mode automatique ouvre un serveur sur la boucle locale et l’arrête en fin de commande. Les révisions et points de reprise conservent les poids, la version du moteur, le backend et le nombre de couches GPU chargées. Si une interruption survient pendant une génération, relancer la commande pour reprendre les unités en attente avec les ressources disponibles à ce moment-là. Avec un serveur lancé manuellement et des réglages GPU ou de contexte personnalisés, utiliser le fichier de configuration explicite décrit ci-dessus.
+
+### Glossaire et relectures locales
+
+Le profil d’exemple applique les contrôles et les retouches déterministes. Il utilise le glossaire disponible et consigne les alertes à examiner dans le rapport. [Configuration de relecture](../roadmap/local-translation-review/llama-review.yaml)
+
+```bash
+pdm run ruslit --workspace .ruslit-work/mon-livre run source.txt metadata.yaml --preview \
+  --local-config .ruslit-work/local-translation/installed-auto.yaml \
+  --local-review roadmap/local-translation-review/llama-review.yaml
+```
+
+Pour essayer un modèle de relecture, renseigner `reviewer` dans une configuration locale avec le fichier GGUF, son SHA‑256 et la version de llama.cpp. En ajoutant `server_path`, la commande lance le relecteur après la fermeture du traducteur. Avec un modèle configuré, donner une valeur positive à `glossary_limit` ou lancer `glossary-local CONFIG` pour proposer des entrées à partir d’occurrences répétées. Le fichier `generated-glossary.json` conserve les formes observées, les équivalents proposés et les cas incertains. Les règles éditoriales fournies gardent la priorité.
+
+La première traduction écrit `local-alerts.json`. La commande `review-local CONFIG` peut ensuite relire un ouvrage traduit, en limitant ses appels aux passages signalés et aux retouches à vérifier. Le rapport `local-review.json` contient les alertes, les décisions et les modifications. Les relectures validées sont enregistrées dans les révisions du livre. Les réponses déjà enregistrées sont réutilisées si le texte, les alertes et le profil de relecture sont identiques.
 
 ### Première passe avec un budget OpenAI
 

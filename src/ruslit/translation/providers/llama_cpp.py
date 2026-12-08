@@ -5,8 +5,10 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, model_validator
 
+from ruslit.config import GlossaryEntry
 from ruslit.models.document import Hash, Identifier, Model, NonEmpty, ProviderMetadata, digest
 from ruslit.storage.local import Workspace
+from ruslit.translation.glossary import select_terms
 from ruslit.translation.jobs import Batch, Result, Results, match
 
 PROMPT_VERSION = "hy-mt3-faithful-1"
@@ -84,14 +86,12 @@ def completion_payload(
 
 
 def matching_terms(batch: Batch, russian: str) -> dict[str, str]:
-    found = {}
-    source = russian.casefold()
-    for entry in batch.context.glossary:
-        term, preferred = entry.get("russian"), entry.get("preferred")
-        if isinstance(term, str) and term.strip() and isinstance(preferred, str):
-            if term.casefold() in source:
-                found[term] = preferred
-    return found
+    entries = (
+        GlossaryEntry.model_validate(entry)
+        for entry in batch.context.glossary
+        if isinstance(entry.get("russian"), str) and isinstance(entry.get("preferred"), str)
+    )
+    return select_terms(russian, entries)
 
 
 def verify_weights(settings: LlamaSettings) -> None:

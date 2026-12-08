@@ -2,7 +2,13 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import Field, PositiveInt, model_validator
+from pydantic import (
+    Field,
+    PositiveInt,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from ruslit.models.document import Kind, Model, Text
 
@@ -10,8 +16,16 @@ from ruslit.models.document import Kind, Model, Text
 class GlossaryEntry(Model):
     russian: Text = Field(min_length=1)
     preferred: Text = Field(min_length=1)
+    forms: list[Text] = Field(default_factory=list)
     variants: list[Text] = Field(default_factory=list)
     category: Text = ""
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
+        data: dict[str, object] = handler(self)
+        if not self.forms:
+            data.pop("forms", None)
+        return data
 
 
 class BlockAddress(Model):

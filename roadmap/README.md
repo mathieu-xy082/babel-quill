@@ -6,5 +6,6 @@ Chaque branche de travail dispose d’un dossier dont le nom reprend la branche 
 | --- | --- |
 | `feat/local-translation` | [Traduction locale russe–français](local-translation/README.md) |
 | `feat/local-translation-model-selection` | [Choix automatique du modèle de traduction locale](local-translation-model-selection/README.md) |
+| `feat/local-translation-review` | [Relecture automatique des traductions locales](local-translation-review/README.md) |
 
 La [feuille de route générale](../docs/roadmap.md) suit l’évolution du projet au-delà de chaque branche.

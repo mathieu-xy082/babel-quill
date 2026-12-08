@@ -8,7 +8,8 @@ import pytest
 from ruslit.config import GlossaryEntry
 from ruslit.models.document import ProviderMetadata, Revision, digest
 from ruslit.translation.evaluation import ReportRow, Usage, cases_for, compare, load_report
-from ruslit.translation.providers.llama_cpp import completion_payload
+from ruslit.translation.jobs import Batch, Context, Item
+from ruslit.translation.providers.llama_cpp import completion_payload, matching_terms
 from ruslit.translation.reference_dataset import CHR_F, Corpus, ReferenceUnit
 
 
@@ -67,6 +68,37 @@ def test_evaluation_glossary_aliases_match_word_boundaries(corpus: Corpus) -> No
     cases = cases_for(corpus, ["p-1", "p-2"], aliases)
     assert cases[0].glossary == {"Лена": "Léna"}
     assert cases[1].glossary == {"поезд": "train"}
+
+
+def test_local_provider_and_benchmark_select_the_same_glossary_forms(corpus: Corpus) -> None:
+    entries = [
+        GlossaryEntry(russian="Ленин", preferred="Lénine", forms=["Ленина"]),
+        GlossaryEntry(russian="поезда", preferred="train", forms=["поезд", "ПЗ"]),
+    ]
+    unit = corpus.units[2]
+    source = unit.russian
+    corpus = corpus.model_copy(update={"glossary": entries})
+    batch = Batch(
+        stage="faithful",
+        context=Context(glossary=[entry.model_dump() for entry in entries]),
+        items=[
+            Item(
+                id=unit.id,
+                paragraph_id=unit.id,
+                source_hash=digest(source),
+                history_hash=digest(""),
+                part=1,
+                parts=1,
+                russian=source,
+            )
+        ],
+    )
+    assert (
+        matching_terms(batch, source)
+        == cases_for(corpus, [unit.id])[0].glossary
+        == {"поезд": "train"}
+    )
+    assert "forms" not in GlossaryEntry(russian="Лена", preferred="Léna").model_dump()
 
 
 def test_comparison_scores_common_complete_units_only(corpus: Corpus) -> None:

@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Write `local-alerts.json` after local translation with passages flagged for number, terminology, and structural discrepancies.
+- Add `review-local` and `run --local-review` for targeted, resumable review. Correct unambiguous percentage discrepancies with deterministic rules, support optional model-based editing and verification, and record decisions in `local-review.json`. Preserve approved translations.
+- Support inflected glossary forms and optional glossary suggestions based on repeated terms in a book.
+- Add a one-command installer for Ubuntu 24.04 x86-64 that sets up Python dependencies, Russian OCR, EPUBCheck, llama.cpp, and Hy‑MT3. Choose CPU or CUDA automatically and verify the checksums of downloaded artifacts.
+- Add an offline Russian–French EPUB demo with short alternating passages and a version with grammatical case highlighting. The demo uses a supplied translation and runs without model weights.
+
+### Changed
+
+- Document the review trials and their quality limits. The sample review profile enables deterministic checks. Model-based review is opt-in, and context-aware retranslation remains a benchmark experiment.
+- Center the README and user guide on the demo and the installer. Add illustrative English translations from five proposed source languages.
+
 ## [0.3.0] - 2026-12-08 - Merge branch 'feat/local-translation-model-selection' into main
 
 ### Added
@@ -31,7 +46,3 @@ Initial release of the local pipeline for producing bilingual Russian–French e
 
 - Preserve paragraphs that continue across page breaks, including when a footnote interrupts the text.
 - Pin PDM and its installation dependencies in GitHub Actions to fix the `hishel` startup error.
-
-[Unreleased]: https://github.com/mathieu-xy082/ruslit-bilingual/compare/v0.2.0...main
-[0.2.0]: https://github.com/mathieu-xy082/ruslit-bilingual/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/mathieu-xy082/ruslit-bilingual/releases/tag/v0.1.0
