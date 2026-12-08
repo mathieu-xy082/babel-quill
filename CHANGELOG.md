@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Select a Hy‑MT3 `Q4_K_M` model automatically on Linux through `translate-local` or `run --local-config`. Prefer the 7B model when it fits the available memory budget and fall back to the 1.8B model when resources are limited or the 7B cannot load.
+- Start and stop llama.cpp for the automatic profile. Split model layers between CPU and NVIDIA GPU, support CPU-only inference, and preview the selection with `translate-local --dry-run`.
+- Record the selected model, backend, and GPU layer count in translation revisions and checkpoints.
+- Add configurable benchmark request timeouts and document the comparison on 1,808 reference units, including a blinded bilingual review of 72 paired translations.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added
