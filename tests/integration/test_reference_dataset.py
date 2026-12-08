@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from ruslit.config import Rules
-from ruslit.export.epub import export
-from ruslit.models.document import Bibliography
-from ruslit.pipeline import workflow
-from ruslit.storage.local import Workspace
-from ruslit.translation.jobs import Result, Results, plan
-from ruslit.translation.reference_dataset import (
+from babel_quill.config import Rules
+from babel_quill.export.epub import export
+from babel_quill.models.document import Bibliography
+from babel_quill.pipeline import workflow
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.jobs import Result, Results, plan
+from babel_quill.translation.reference_dataset import (
     CORPUS,
     SPLITS,
     Corpus,

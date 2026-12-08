@@ -12,7 +12,7 @@ Le mode de traduction locale dépendra de **llama.cpp avec CUDA** pour l’infé
 
 - [x] Vérifier les versions de Python, PDM et des dépendances du projet. Python 3.12.3 et PDM 2.29.4 ont réinstallé le projet depuis le lockfile existant.
 - [x] Fixer llama.cpp `b12977` et les bibliothèques d’exécution CUDA 12.8. Vérifier la détection de la RTX 500 Ada avec le pilote NVIDIA 615.71.09.
-- [x] Épingler la révision, le fichier GGUF et son SHA‑256 dans le [guide d’installation](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Conserver les poids vérifiés dans `.ruslit-work/`.
+- [x] Épingler la révision, le fichier GGUF et son SHA‑256 dans le [guide d’installation](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale). Conserver les poids vérifiés dans `.babel-quill-work/`.
 - [x] Ajouter la [configuration d’exemple](llama-server.env.example) pour le chemin du modèle, l’adresse locale et les réglages du serveur.
 - [x] Vérifier `pdm lock --check`, `pdm sync -G dev`, Ruff, mypy et pytest. La CI utilise un fournisseur simulé et s’exécute sans GPU ni téléchargement de poids.
 
@@ -41,14 +41,14 @@ Avec le serveur en fonctionnement, exécuter trois fois la commande en changeant
 
 ```bash
 pdm run python benchmarks/local_translation.py benchmarks/fixtures/ru-fr.json \
-  .ruslit-work/local-translation/mesure-1.jsonl
+  .babel-quill-work/local-translation/mesure-1.jsonl
 ```
 
 ### 3. Évaluer la première passe sur un extrait littéraire
 
 - [x] Sélectionner trente passages déjà traduits des chapitres VI à VIII de *L’Heure du Taureau*. Inclure dialogues, narration, deux strophes, un appel de note et une unité de 220 mots.
 - [x] Comparer les sorties à la source russe et à la traduction existante. Rejouer douze passages pour tester le format de glossaire conseillé par Tencent et une limite de sortie plus haute.
-- [x] Retenir Hy‑MT3 pour la première passe avec relecture éditoriale. Conserver les extraits et résultats dans `.ruslit-work/`.
+- [x] Retenir Hy‑MT3 pour la première passe avec relecture éditoriale. Conserver les extraits et résultats dans `.babel-quill-work/`.
 
 **Jalon atteint** quand un bilan permet de retenir une configuration de départ ou d’identifier la limite qui empêche son adoption.
 
@@ -60,7 +60,7 @@ Le [banc d’essai](../../benchmarks/local_translation.py) accepte un corpus JSO
 
 ### 4. Intégrer le fournisseur local
 
-- [x] Brancher llama.cpp sur l’[interface de traduction existante](../../src/ruslit/translation/jobs.py). Reconstituer `Results` et `ProviderMetadata` côté Python.
+- [x] Brancher llama.cpp sur l’[interface de traduction existante](../../src/babel_quill/translation/jobs.py). Reconstituer `Results` et `ProviderMetadata` côté Python.
 - [x] Ajouter `translate-local` et `run --local-config`, avec la [configuration de référence](llama-provider.yaml) et le glossaire de l’ouvrage.
 - [x] Détecter les sorties vides et tronquées. Éprouver la reprise après une interruption simulée et vérifier le redémarrage en mode CPU sur un texte fictif.
 - [x] Tester les correspondances par identifiant, la réutilisation des réponses et la protection des révisions approuvées avec un serveur simulé.
@@ -79,15 +79,15 @@ Le 7 décembre 2026, `translate-local` a traité le prologue d’un texte fictif
 
 La recette du 7 décembre 2026 a traduit **34 unités**, soit 1 170 mots russes, sur une configuration à 2 048 tokens de contexte et 768 tokens au maximum par réponse. Le pic observé de `llama-server` était de **1 520 Mio** et le débit médian de **65,8 tokens générés par seconde**. Les 34 générations se sont terminées normalement.
 
-L’EPUB alterne les deux langues pour les 34 unités. EPUBCheck 5.3.0 a terminé sans erreur ni avertissement. Une nouvelle exécution de `translate-local` a trouvé zéro unité à traiter. L’extrait, les traductions, les mesures et l’EPUB sont conservés dans `.ruslit-work/local-translation/`.
+L’EPUB alterne les deux langues pour les 34 unités. EPUBCheck 5.3.0 a terminé sans erreur ni avertissement. Une nouvelle exécution de `translate-local` a trouvé zéro unité à traiter. L’extrait, les traductions, les mesures et l’EPUB sont conservés dans `.babel-quill-work/local-translation/`.
 
 Les contrôles Python ont donné 36 tests réussis et un test OCR ignoré faute de Tesseract. Les exigences `FR-LOC-001` à `FR-LOC-012` et leurs vérifications figurent dans la [matrice de traçabilité](../../docs/requirements_traceability.md).
 
 ### 6. Versionner le corpus bilingue et préparer l’évaluation
 
-L’édition locale du prologue au chapitre VIII, exportée dans `.ruslit-work/efremov/lot-010/`, contient **1 808 paires russe–français** et **67 216 mots russes**, sur les pages 11 à 261 du PDF source. Les paires ont été vérifiées par identifiant et par contenu contre `.ruslit-work/efremov/book.json`. Les traductions de référence sont toutes au stade de première passe. Utiliser les unités canoniques de `book.json` pour les mesures et l’EPUB pour la relecture dans le contexte du roman.
+L’édition locale du prologue au chapitre VIII, exportée dans `.babel-quill-work/efremov/lot-010/`, contient **1 808 paires russe–français** et **67 216 mots russes**, sur les pages 11 à 261 du PDF source. Les paires ont été vérifiées par identifiant et par contenu contre `.babel-quill-work/efremov/book.json`. Les traductions de référence sont toutes au stade de première passe. Utiliser les unités canoniques de `book.json` pour les mesures et l’EPUB pour la relecture dans le contexte du roman.
 
-- [x] Figer le corpus dans `.ruslit-work/dataset/efremov/v1/`. L’instantané conserve les paires, leur identifiant, leur ordre et leur révision de référence. L’empreinte de l’EPUB permet de retrouver l’édition de `lot-010`.
+- [x] Figer le corpus dans `.babel-quill-work/dataset/efremov/v1/`. L’instantané conserve les paires, leur identifiant, leur ordre et leur révision de référence. L’empreinte de l’EPUB permet de retrouver l’édition de `lot-010`.
 - [x] Versionner le périmètre, les effectifs, la provenance et les empreintes SHA‑256 dans le [manifeste](../../dataset/efremov/v1/manifest.json). Les textes et l’EPUB restent dans l’espace local ignoré par Git. Une modification du corpus ou de la sélection donnera lieu à une nouvelle version.
 - [x] Fixer 120 unités de mise au point et 240 unités réservées. Les 62 unités déjà vues et leurs voisines immédiates figurent dans la mise au point.
 - [x] Documenter la grille, les critères de choix et la signature de SacreBLEU 2.6.0 dans le [protocole d’évaluation](../../dataset/README.md#protocole-dévaluation).
@@ -124,7 +124,7 @@ Essais du 7 décembre 2026 sur Hy‑MT3 `Q4_K_M`, llama.cpp `b12977` et la RTX 5
 | Débit médian en tokens générés par seconde | 65,2 | 63,8 |
 | Pic de VRAM du processus en Mio | 1 522 | 1 522 |
 
-La relecture exploratoire par l’assistant a comparé 18 paires de sorties sans afficher le nom des variantes. Une inversion de sens est commune aux deux profils. Le profil avec contexte a en plus remplacé un passage par la traduction du paragraphe précédent, malgré un arrêt normal du serveur. Le réglage initial reste la référence. Le jeu de mise au point est surtout composé des chapitres VI à VIII et le jeu réservé est réparti sur les neuf parties de l’édition. Les sorties et annotations restent dans `.ruslit-work/local-translation/jalon-7/`.
+La relecture exploratoire par l’assistant a comparé 18 paires de sorties sans afficher le nom des variantes. Une inversion de sens est commune aux deux profils. Le profil avec contexte a en plus remplacé un passage par la traduction du paragraphe précédent, malgré un arrêt normal du serveur. Le réglage initial reste la référence. Le jeu de mise au point est surtout composé des chapitres VI à VIII et le jeu réservé est réparti sur les neuf parties de l’édition. Les sorties et annotations restent dans `.babel-quill-work/local-translation/jalon-7/`.
 
 #### Consigne de style et température
 
@@ -149,7 +149,7 @@ L’essai ajoute à la requête les formes russes présentes dans le passage lor
 | chrF2 sur les 12 passages concernés | 59,74 | 60,99 |
 | chrF2 sur les 120 unités de mise au point | 58,98 | 59,23 |
 
-La mesure sur 120 unités intègre les 12 nouvelles générations et les 108 réponses dont la requête est identique. Ce réglage conserve le décodage initial et a été fixé avant l’essai sur le jeu réservé. Le glossaire local est dans `glossary-aliases.json` et les scores dans `comparison-glossary-120.json`, sous `.ruslit-work/local-translation/jalon-7/`. L’empreinte SHA‑256 du fichier de formes est `e0a959663d71bd41720d257856d3f3ca2ecd6e4d33300d67aa2b9de03ba90f58`.
+La mesure sur 120 unités intègre les 12 nouvelles générations et les 108 réponses dont la requête est identique. Ce réglage conserve le décodage initial et a été fixé avant l’essai sur le jeu réservé. Le glossaire local est dans `glossary-aliases.json` et les scores dans `comparison-glossary-120.json`, sous `.babel-quill-work/local-translation/jalon-7/`. L’empreinte SHA‑256 du fichier de formes est `e0a959663d71bd41720d257856d3f3ca2ecd6e4d33300d67aa2b9de03ba90f58`.
 
 #### Validation sur le jeu réservé
 
@@ -172,11 +172,11 @@ Le pic de VRAM observé pour les deux profils dans la même exécution est de 1�
 
 Le glossaire enrichi est retenu pour harmoniser les termes. Sur ce sous-ensemble relu, le nombre d’unités avec une erreur majeure reste identique et les contresens sur les quantités, les gestes ou les relations entre personnages exigent une relecture. Le chiffre de 13 sur 32 décrit un échantillon ciblé et ne mesure pas le taux d’erreur sur l’édition. Les deux troncatures atteignent le plafond de 768 tokens sur des sources de 271 et 354 mots russes.
 
-Les rapports et le dépouillement sont dans `evaluation-PxK9sD/comparison.json` et `evaluation-PxK9sD/review-summary.json`, sous `.ruslit-work/local-translation/jalon-7/`.
+Les rapports et le dépouillement sont dans `evaluation-PxK9sD/comparison.json` et `evaluation-PxK9sD/review-summary.json`, sous `.babel-quill-work/local-translation/jalon-7/`.
 
 #### Reprise des passages tronqués
 
-Avec le même Q4, le glossaire enrichi, une fenêtre de 3 072 tokens et une limite de sortie de 1 200, les deux passages ont terminé normalement. Celui de 354 mots a demandé 914 tokens de sortie et celui de 271 mots en a demandé 794. Le pic observé du serveur était de 1 584 Mio. La relecture confirme la présence des dernières phrases dans les deux sorties. Elle relève aussi un point de sortie devenu point d’entrée et le remplacement d’un sigle de machines par un nom de population. La couverture du jeu réservé dans l’essai d’origine reste celle rapportée ci-dessus. La relance et ses mesures sont dans `recovery-yNOqdo/` sous `.ruslit-work/local-translation/jalon-7/`.
+Avec le même Q4, le glossaire enrichi, une fenêtre de 3 072 tokens et une limite de sortie de 1 200, les deux passages ont terminé normalement. Celui de 354 mots a demandé 914 tokens de sortie et celui de 271 mots en a demandé 794. Le pic observé du serveur était de 1 584 Mio. La relecture confirme la présence des dernières phrases dans les deux sorties. Elle relève aussi un point de sortie devenu point d’entrée et le remplacement d’un sigle de machines par un nom de population. La couverture du jeu réservé dans l’essai d’origine reste celle rapportée ci-dessus. La relance et ses mesures sont dans `recovery-yNOqdo/` sous `.babel-quill-work/local-translation/jalon-7/`.
 
 #### Contrôle automatique des 1 808 paires
 
@@ -193,7 +193,7 @@ Le corpus complet `efremov/v1` a été traité avec Q4, le glossaire enrichi, 1�
 | Notes avec traduction complète | 3/3 |
 | Pic de VRAM du processus en Mio | 1 970 |
 
-L’exécution a duré environ 22 minutes. Lors du pilote de 30 passages, seules 11 sorties étaient identiques caractère pour caractère à celles du réglage initial en séquentiel. Le score du corpus complet décrit ce profil et inclut les deux jeux déjà analysés. La comparaison de quantification utilise un seul créneau. Le rapport du corpus complet, ventilé par partie, est dans `full-G14k0t/comparison.json` sous `.ruslit-work/local-translation/jalon-7/`.
+L’exécution a duré environ 22 minutes. Lors du pilote de 30 passages, seules 11 sorties étaient identiques caractère pour caractère à celles du réglage initial en séquentiel. Le score du corpus complet décrit ce profil et inclut les deux jeux déjà analysés. La comparaison de quantification utilise un seul créneau. Le rapport du corpus complet, ventilé par partie, est dans `full-G14k0t/comparison.json` sous `.babel-quill-work/local-translation/jalon-7/`.
 
 #### Comparaison de Q4 et Q8
 
@@ -208,7 +208,7 @@ L’essai compare les mêmes 120 unités de mise au point avec llama.cpp `b12977
 | Débit médian en tokens générés par seconde | 65,2 | 45,6 |
 | Pic de VRAM du processus en Mio | 1 522 | 2 056 |
 
-L’écart Q8 moins Q4 vaut −0,09 point de chrF2. L’intervalle exploratoire à 95 %, calculé sur 2 000 rééchantillonnages appariés des unités avec la graine 42, va de −0,65 à +0,46. Sur les 18 passages relus avec les étiquettes des variantes masquées, les deux profils inversent une comparaison. Q8 remplace en plus le nom de l’interlocuteur par celui de la personne qui parle. Les mesures et la relecture sont dans `quantization-Unn0H4/` sous `.ruslit-work/local-translation/jalon-7/`.
+L’écart Q8 moins Q4 vaut −0,09 point de chrF2. L’intervalle exploratoire à 95 %, calculé sur 2 000 rééchantillonnages appariés des unités avec la graine 42, va de −0,65 à +0,46. Sur les 18 passages relus avec les étiquettes des variantes masquées, les deux profils inversent une comparaison. Q8 remplace en plus le nom de l’interlocuteur par celui de la personne qui parle. Les mesures et la relecture sont dans `quantization-Unn0H4/` sous `.babel-quill-work/local-translation/jalon-7/`.
 
 Sur cinq passages du jeu réservé choisis pour leurs erreurs connues, Q8 rétablit notamment la distinction entre la planète filmée et la Terre préhistorique et restitue les champs cultivés. Le point de sortie reste traduit par un point d’entrée et un vingtième de la population reste rendu par 20 %. Ces observations ciblées figurent dans `diagnostic-review.json` et les cinq passages sont exclus des mesures du tableau.
 

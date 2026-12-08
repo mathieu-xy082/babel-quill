@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Rename the distribution and command to `babel-quill` and the Python package to `babel_quill`. Run the new command with `pdm run babel-quill`.
+- Use `.babel-quill-work/` as the default local workspace. Rerun the installer to reuse an existing `.ruslit-work/` through a compatibility link and refresh local launchers. Existing books, model weights, and checkpoints can also be moved together to the new directory before rerunning the installer.
+- Use `BABEL_QUILL_WORKSPACE` and `BABEL_QUILL_OPENAI_MODEL` in new configurations. Accept the previous names as aliases.
+
 ## [0.4.0] - 2026-12-08 - Merge branch 'feat/local-translation-review' into main
 
 ### Added

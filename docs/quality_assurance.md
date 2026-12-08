@@ -7,7 +7,7 @@ pdm lock --check
 pdm run ruff check .
 pdm run ruff format --check .
 pdm run mypy src
-pdm run pytest -ra --cov=ruslit --cov-report=term-missing
+pdm run pytest -ra --cov=babel_quill --cov-report=term-missing
 ```
 
 Appliquer la [matrice de traçabilité](requirements_traceability.md) aux changements fonctionnels. Pour les données d’un ouvrage, vérifier d’abord `normalized.json`, puis `validation.json` et le journal EPUBCheck. Conserver et examiner les avertissements. La conformité contrôlée par EPUBCheck reste distincte d’une approbation éditoriale.

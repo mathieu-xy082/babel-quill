@@ -6,11 +6,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from ruslit.config import BlockAddress, Boundary, Rules
-from ruslit.extraction.readers import extract
-from ruslit.models.document import Bibliography, Block, Book, Extracted, Location, Page, digest
-from ruslit.preprocessing.normalize import normalize, normalize_text
-from ruslit.segmentation.segment import segment
+from babel_quill.config import BlockAddress, Boundary, Rules
+from babel_quill.extraction.readers import extract
+from babel_quill.models.document import Bibliography, Block, Book, Extracted, Location, Page, digest
+from babel_quill.preprocessing.normalize import normalize, normalize_text
+from babel_quill.segmentation.segment import segment
 
 SOURCE = digest("exemple")
 

@@ -3,14 +3,14 @@
 from pathlib import Path
 from tempfile import mkdtemp
 
-from ruslit.config import Rules
-from ruslit.export.cases import CaseAnnotations, CaseWord
-from ruslit.export.epub import export
-from ruslit.export.segments import ReadingAlignment, ReadingPair
-from ruslit.models.document import Bibliography
-from ruslit.pipeline import workflow
-from ruslit.storage.local import Workspace
-from ruslit.translation.jobs import Result, Results, plan
+from babel_quill.config import Rules
+from babel_quill.export.cases import CaseAnnotations, CaseWord
+from babel_quill.export.epub import export
+from babel_quill.export.segments import ReadingAlignment, ReadingPair
+from babel_quill.models.document import Bibliography
+from babel_quill.pipeline import workflow
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.jobs import Result, Results, plan
 
 
 def main() -> None:
@@ -32,10 +32,10 @@ def main() -> None:
         book_id="le-vieux-phare",
         title_ru="У старого маяка",
         title_fr="Près du vieux phare",
-        author="Ruslit · récit de démonstration",
+        author="Babel Quill · récit de démonstration",
     )
     rules = Rules()
-    root = Path(".ruslit-work")
+    root = Path(".babel-quill-work")
     root.mkdir(exist_ok=True)
     work = Workspace(Path(mkdtemp(prefix="demo-", dir=root)))
 

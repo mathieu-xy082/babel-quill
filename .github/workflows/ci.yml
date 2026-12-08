@@ -40,4 +40,4 @@ jobs:
           pdm run ruff check .
           pdm run ruff format --check .
           pdm run mypy src
-          pdm run pytest -ra --cov=ruslit --cov-report=term-missing
+          pdm run pytest -ra --cov=babel_quill --cov-report=term-missing

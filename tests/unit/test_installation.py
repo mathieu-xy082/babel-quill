@@ -1,13 +1,40 @@
 import hashlib
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from ruslit import installation
-from ruslit.config import yaml_data
-from ruslit.translation.providers.llama_profiles import HY_MT3_1_8B
-from ruslit.translation.providers.llama_selection import AutoSettings
+from babel_quill import installation
+from babel_quill.config import yaml_data
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.providers.llama_profiles import HY_MT3_1_8B
+from babel_quill.translation.providers.llama_selection import AutoSettings
+
+
+@pytest.mark.parametrize("existing_workspace", [False, True])
+def test_installer_preserves_legacy_workspace(tmp_path: Path, existing_workspace: bool) -> None:
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copyfile(Path("scripts/install.sh"), scripts / "install.sh")
+    for helper in ("install-system.sh", "install-python.sh"):
+        (scripts / helper).write_text("exit 0\n", encoding="utf-8")
+    (tmp_path / ".git").touch()
+    legacy = tmp_path / ".ruslit-work"
+    legacy.mkdir()
+    original = legacy / "book.json"
+    original.write_bytes(b"existing data")
+    current = tmp_path / ".babel-quill-work"
+    if existing_workspace:
+        current.mkdir()
+
+    for _ in range(2):
+        subprocess.run(["bash", scripts / "install.sh", "--demo"], cwd=tmp_path, check=True)
+
+    assert original.read_bytes() == b"existing data"
+    assert current.is_symlink() is not existing_workspace
+    expected_root = current if existing_workspace else legacy
+    assert Workspace(current).root == expected_root.resolve()
 
 
 def test_installation_rejects_bad_download_and_reuses_verified_file(

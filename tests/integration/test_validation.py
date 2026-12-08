@@ -4,14 +4,21 @@ from zipfile import ZipFile
 
 import pytest
 
-from ruslit.export.cases import CaseAnnotations, CaseWord
-from ruslit.export.epub import XHTML, export
-from ruslit.export.segments import ReadingAlignment, ReadingPair
-from ruslit.models.document import Annotation, Book, Normalized, ProviderMetadata, Revision, digest
-from ruslit.pipeline.workflow import NORMALIZED
-from ruslit.storage.local import Workspace
-from ruslit.translation.jobs import replace_paragraphs
-from ruslit.validation.check import check
+from babel_quill.export.cases import CaseAnnotations, CaseWord
+from babel_quill.export.epub import XHTML, export
+from babel_quill.export.segments import ReadingAlignment, ReadingPair
+from babel_quill.models.document import (
+    Annotation,
+    Book,
+    Normalized,
+    ProviderMetadata,
+    Revision,
+    digest,
+)
+from babel_quill.pipeline.workflow import NORMALIZED
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.jobs import replace_paragraphs
+from babel_quill.validation.check import check
 
 
 def test_block_invalid_alignment(prepared: Book, work: Workspace) -> None:

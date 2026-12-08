@@ -36,7 +36,7 @@ Le tirage du corpus complet couvre neuf parties, 3 702 mots russes et 34 erreu
 
 Pour la comparaison sur le jeu réservé, la relecture couvre 72 des 215 unités complètes à requête identique et toutes les 23 paires complètes à requête modifiée. Les annotations des 23 paires proviennent de la relecture précédente. Les poids restituent la proportion réelle de ces groupes dans les 238 sorties complètes. On estime 9,2 erreurs majeures pour 1 000 mots russes avec le réglage initial et 9,1 avec le glossaire enrichi. Deux passages tronqués figurent séparément dans le bilan de couverture.
 
-Les intervalles approximatifs reflètent l’incertitude du tirage stratifié, avec correction de population finie. La notation provient d’une seule relecture assistée. Le recalcul de chrF2 retrouve 58,25 sur les 1 808 unités et, sur les 238 sorties complètes communes du jeu réservé, 59,31 pour Q4 initial et 59,21 avec le glossaire enrichi. Les identifiants tirés, les annotations et les résultats détaillés sont conservés dans `.ruslit-work/local-translation/representative-review-v1/`.
+Les intervalles approximatifs reflètent l’incertitude du tirage stratifié, avec correction de population finie. La notation provient d’une seule relecture assistée. Le recalcul de chrF2 retrouve 58,25 sur les 1 808 unités et, sur les 238 sorties complètes communes du jeu réservé, 59,31 pour Q4 initial et 59,21 avec le glossaire enrichi. Les identifiants tirés, les annotations et les résultats détaillés sont conservés dans `.babel-quill-work/local-translation/representative-review-v1/`.
 
 ### Grille pour les prochaines évaluations
 

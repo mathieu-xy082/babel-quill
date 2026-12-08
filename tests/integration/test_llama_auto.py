@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from ruslit.cli import app
-from ruslit.pipeline import workflow
-from ruslit.storage.local import Workspace
-from ruslit.translation.providers import llama_hardware, llama_runtime, llama_selection
-from ruslit.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
-from ruslit.translation.providers.llama_hardware import GPU, Hardware, available_ram
-from ruslit.translation.providers.llama_selection import AutoSettings, Candidate, select
+from babel_quill.cli import app
+from babel_quill.pipeline import workflow
+from babel_quill.storage.local import Workspace
+from babel_quill.translation.providers import llama_hardware, llama_runtime, llama_selection
+from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.llama_hardware import GPU, Hardware, available_ram
+from babel_quill.translation.providers.llama_selection import AutoSettings, Candidate, select
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ def test_preview_tolerates_missing_weight_without_starting_server(
     (auto.model_directory / llama_selection.HY_MT3_7B.filename).unlink()
     config = work.path("local.yaml")
     config.write_text(auto.model_dump_json())
-    monkeypatch.setattr("ruslit.cli.detect_hardware", lambda: Hardware(7000))
+    monkeypatch.setattr("babel_quill.cli.detect_hardware", lambda: Hardware(7000))
     result = CliRunner().invoke(
         app, ["--workspace", str(work.root), "translate-local", str(config), "--dry-run"]
     )

@@ -9,9 +9,9 @@ from zipfile import ZIP_STORED, ZipFile
 import pymupdf
 import pytest
 
-from ruslit.export.epub import XHTML
-from ruslit.models.document import Book
-from ruslit.pipeline.workflow import BOOK
+from babel_quill.export.epub import XHTML
+from babel_quill.models.document import Book
+from babel_quill.pipeline.workflow import BOOK
 
 NS = {"x": XHTML}
 
@@ -19,7 +19,7 @@ NS = {"x": XHTML}
 def cli(
     work: Path, *args: str, ok: bool = True, rules: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
-    command = [sys.executable, "-m", "ruslit.cli", "--workspace", str(work)]
+    command = [sys.executable, "-m", "babel_quill.cli", "--workspace", str(work)]
     if rules:
         command.extend(["--rules", str(rules)])
     result = subprocess.run(

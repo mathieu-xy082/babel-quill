@@ -20,7 +20,8 @@ library/
 
 # Local workspace and Python tools
 !/.env.example
-/.ruslit-work/
+/.babel-quill-work
+/.ruslit-work
 .venv/
 .pdm-python
 __pycache__/

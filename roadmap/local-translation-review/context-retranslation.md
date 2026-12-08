@@ -6,7 +6,7 @@ Sur le corpus Efremov v1, le tirage a écarté les anciens lots de réglage, les
 
 La comparaison utilise la sortie d’origine du Hy‑MT3‑7B en `Q4_K_M`, une relance avec la requête d’origine et une relance avec le paragraphe russe précédent dans un bloc de contexte. Les deux relances ont la même graine de génération, les mêmes termes du glossaire, un créneau de 3 072 tokens et une limite de 1 200 tokens en sortie avec llama.cpp `b12977`. L’ordre des requêtes est tiré dans chaque paire. La première session a produit 18 paires à 11 couches GPU. À la reprise, la mémoire libre sur la RTX 500 Ada a conduit à utiliser huit couches pour chacune des deux relances des 14 paires restantes. [Protocole du corpus](../../dataset/README.md) · [Mesures de la première traduction 7B](../local-translation-model-selection/measurements.md)
 
-Les variantes ont été anonymisées par passage. Les sorties identiques ont été relues une seule fois. La relecture vérifie la fidélité au russe selon la grille de gravité du projet et relève les informations reprises du paragraphe précédent. Les identifiants, les traductions, les annotations et les mesures brutes restent dans `.ruslit-work/local-translation/review-v2-context/`. [Grille de relecture](README.md#grille-pour-les-prochaines-évaluations)
+Les variantes ont été anonymisées par passage. Les sorties identiques ont été relues une seule fois. La relecture vérifie la fidélité au russe selon la grille de gravité du projet et relève les informations reprises du paragraphe précédent. Les identifiants, les traductions, les annotations et les mesures brutes restent dans `.babel-quill-work/local-translation/review-v2-context/`. [Grille de relecture](README.md#grille-pour-les-prochaines-évaluations)
 
 ## Résultats
 
