@@ -12,7 +12,7 @@ from ruslit.translation.providers.llama_hardware import available_gpus
 from ruslit.translation.providers.llama_runtime import launch_provider, local_port
 from ruslit.translation.review_config import ReviewSettings
 
-REVIEW_PROMPT = "ru-fr-edit-2"
+REVIEW_PROMPT = "ru-fr-edit-3"
 
 
 class InvalidReview(ValueError):
@@ -118,7 +118,6 @@ def structured_review[T: Model](
         "temperature": 0.0,
         "seed": 42,
         "cache_prompt": False,
-        "chat_template_kwargs": {"enable_thinking": False},
         "response_format": {"type": "json_object", "schema": output.model_json_schema()},
         "messages": [
             {"role": "system", "content": instructions},

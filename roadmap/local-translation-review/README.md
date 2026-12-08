@@ -56,7 +56,7 @@ Annoter chaque écart avec sa catégorie, sa gravité et les fragments russe et 
 - [x] Partager la sélection du glossaire et de ses formes russes entre la CLI et le banc d’essai. Déclarer les formes fléchies et les sigles dans le champ `forms`.
 - [x] Définir la configuration locale des relectures. Vérifier le chargement du candidat bilingue et son budget VRAM sur une phrase fictive. Conserver les empreintes des poids et la version du moteur. La configuration utilise les dépendances Python existantes.
 
-Le profil expérimental charge Qwen3‑4B en `Q4_K_M` via llama.cpp `b12977` avec 24 couches GPU. La vérification locale a produit une retouche structurée avec un pic de 2 112 Mio de VRAM sur une phrase fictive. [Configuration du candidat](llama-review.yaml) · [Poids et révision officiels](https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b)
+L’essai avec Qwen3‑4B en `Q4_K_M`, llama.cpp `b12977` et 24 couches GPU a produit une retouche structurée sur une phrase fictive, avec un pic de 2 112 Mio de VRAM. [Bilan de l’essai](evaluation.md)
 
 ### 2. Construire un glossaire par ouvrage
 
@@ -102,7 +102,7 @@ Le premier dispositif a signalé 9 passages sur 48 pour chaque modèle. Le garde
 
 Conserver le glossaire éditorial partagé, les alertes déterministes comme indices de relecture et les mécanismes de reprise, d’audit et de protection des révisions approuvées. Le 7B reste le modèle de première traduction privilégié, avec le 1.8B en repli.
 
-Réserver Qwen3‑4B et le glossaire généré aux essais activés explicitement. Qwen a validé le fonctionnement technique des réponses structurées et a contesté la retouche qui dégradait une durée. Sur le lot réservé, ses deux passes ont apporté un gain net nul avec le garde-fou final. [Résultats et limites](evaluation.md)
+Le nettoyage a retiré Qwen3‑4B du profil d’exemple et libéré les 2,50 Go de poids installés pour l’essai. Le profil utilise les contrôles déterministes et le glossaire disponible. L’essai du glossaire généré requiert une configuration locale explicite. [Profil actuel](llama-review.yaml) · [Résultats et limites](evaluation.md)
 
 ### 7. Tester la retraduction ponctuelle avec le contexte précédent
 
