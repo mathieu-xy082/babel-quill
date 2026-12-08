@@ -12,9 +12,9 @@ from tempfile import TemporaryDirectory
 
 from ruslit.storage.local import Workspace
 from ruslit.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings, verify_weights
-from ruslit.translation.providers.llama_hardware import detect_hardware
+from ruslit.translation.providers.llama_hardware import GPU, detect_hardware
 from ruslit.translation.providers.llama_profiles import CONTEXT_TOKENS, OUTPUT_TOKENS, RUNTIME_BUILD
-from ruslit.translation.providers.llama_selection import AutoSettings, Candidate, select
+from ruslit.translation.providers.llama_selection import AutoSettings, Candidate, Layers, select
 
 BATCH_TOKENS = 128
 
@@ -50,14 +50,10 @@ def wait_for_load(process: subprocess.Popen[bytes], port: int, timeout: float, l
     raise ValueError(f"llama-server indisponible après {timeout:g} s")
 
 
-def check_layers(log: Path, candidate: Candidate) -> int:
+def check_layers(log: Path, requested: Layers) -> int:
     layers = re.search(r"offloaded (\d+)/(\d+) layers to GPU", log.read_text(errors="replace"))
     actual = int(layers[1]) if layers else 0
-    requested = (
-        int(layers[2])
-        if layers and candidate.placement.layers == "all"
-        else candidate.placement.layers
-    )
+    requested = int(layers[2]) if layers and requested == "all" else requested
     if actual != requested:
         raise ValueError(
             f"Répartition effective inattendue · {actual} couche(s) GPU, {requested} demandée(s)"
@@ -79,15 +75,40 @@ def stop(process: subprocess.Popen[bytes]) -> None:
 def launch(
     work: Workspace, auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
 ) -> Iterator[LlamaCppProvider]:
+    with launch_provider(
+        work,
+        settings,
+        server_path=auto.server_path,
+        threads=auto.threads,
+        startup_timeout=auto.startup_timeout,
+        layers=candidate.placement.layers,
+        gpu=candidate.gpu,
+        quantization="Q4_K_M",
+    ) as provider:
+        yield provider
+
+
+@contextmanager
+def launch_provider(
+    work: Workspace,
+    settings: LlamaSettings,
+    *,
+    server_path: Path,
+    threads: int,
+    startup_timeout: float,
+    layers: Layers,
+    gpu: GPU | None,
+    quantization: str | None = None,
+) -> Iterator[LlamaCppProvider]:
     api_key = secrets.token_urlsafe(24)
     environment = {
         key: value
         for key, value in os.environ.items()
         if not (key.startswith("LLAMA_ARG_") or key == "LLAMA_API_KEY")
     }
-    environment["CUDA_VISIBLE_DEVICES"] = candidate.gpu.uuid if candidate.gpu else ""
+    environment["CUDA_VISIBLE_DEVICES"] = gpu.uuid if gpu else ""
     command = [
-        str(auto.server_path.expanduser().resolve()),
+        str(server_path.expanduser().resolve()),
         "--offline",
         "--no-webui",
         "--host",
@@ -103,13 +124,13 @@ def launch(
         "--parallel",
         "1",
         "--gpu-layers",
-        str(candidate.placement.layers),
+        str(layers),
         "--device",
-        "CUDA0" if candidate.gpu else "none",
+        "CUDA0" if gpu else "none",
         "--threads",
-        str(auto.threads),
+        str(threads),
         "--threads-batch",
-        str(auto.threads),
+        str(threads),
         "--batch-size",
         str(BATCH_TOKENS),
         "--ubatch-size",
@@ -137,17 +158,17 @@ def launch(
                 stderr=subprocess.STDOUT,
             )
         try:
-            wait_for_load(process, settings.port, auto.startup_timeout, log)
-            actual_layers = check_layers(log, candidate)
+            wait_for_load(process, settings.port, startup_timeout, log)
+            actual_layers = check_layers(log, layers)
             yield LlamaCppProvider(
                 work,
                 settings,
                 api_key=api_key,
                 verified_placement={
-                    "quantization": "Q4_K_M",
-                    "backend": "cuda" if candidate.gpu else "cpu",
+                    **({"quantization": quantization} if quantization else {}),
+                    "backend": "cuda" if gpu else "cpu",
                     "gpu_layers": actual_layers,
-                    "threads": auto.threads,
+                    "threads": threads,
                     "parallel": 1,
                     "batch_tokens": BATCH_TOKENS,
                 },

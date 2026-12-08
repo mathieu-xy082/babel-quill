@@ -42,6 +42,7 @@ dehyphenations:
 glossary:
   - russian: 'Общество'
     preferred: 'Société'
+    forms: ['Общества', 'Обществу']
     category: 'concept'
     variants: []
 summary: 'Résumé éditorial fourni par le lecteur.'
@@ -53,6 +54,8 @@ style: 'Conserver le registre littéraire et le rythme des dialogues.'
 Utiliser `continue_from` pour indiquer qu’un bloc poursuit un paragraphe d’une page précédente, même si une note s’intercale. La fusion conserve la note et les deux localisations. `keep_together` permet de conserver un tiret incident à l’intérieur du même bloc. Pour une césure de fin de page, fournir la forme corrigée dans `dehyphenations` si le trait d’union est artificiel.
 
 Pour rétablir l’ordre de lecture des blocs d’une page, ajouter par exemple `block_order: {8: [1, 3, 2]}` si la page 8 comporte ces trois blocs. L’ordre doit citer chaque bloc de la page une fois, y compris les blocs de marge. Les numéros utilisés par les corrections et les notes restent ceux de l’extraction. Le changement d’ordre figure dans l’audit.
+
+Le champ facultatif `forms` associe des formes fléchies ou des sigles russes à la traduction `preferred`. La traduction locale et le banc d’essai utilisent les mêmes règles pour sélectionner ces formes dans le passage.
 
 ## Installer le moteur de traduction locale
 

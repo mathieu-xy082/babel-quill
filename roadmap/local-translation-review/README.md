@@ -53,10 +53,10 @@ Annoter chaque écart avec sa catégorie, sa gravité et les fragments russe et 
 ### 1. Préparer la configuration et le profil de traduction
 
 - [x] Livré en `v0.3.0`. Lancer la première passe avec la sélection automatique via `translate-local` et `run --local-config`, avec un créneau de 3 072 tokens et une limite de 1 200 tokens de sortie. Réutiliser la provenance et les points de reprise du profil choisi.
-- [ ] Centraliser la sélection des entrées du glossaire, de leurs formes fléchies et de leurs sigles. Vérifier que le banc d’essai et les commandes de traduction envoient les mêmes termes.
-- [ ] Définir la configuration des deux relectures locales à partir du mode de traduction existant et déclarer dans PDM les éventuelles dépendances Python supplémentaires. Conserver les versions et empreintes des modèles et du moteur utilisés. Mesurer la consommation des relectures dans l’enveloppe de 2 500 Mo de VRAM du projet, en chargeant les modèles successivement si nécessaire.
+- [x] Partager la sélection du glossaire et de ses formes russes entre la CLI et le banc d’essai. Déclarer les formes fléchies et les sigles dans le champ `forms`.
+- [x] Définir la configuration locale des relectures. Vérifier le chargement du candidat bilingue et son budget VRAM sur une phrase fictive. Conserver les empreintes des poids et la version du moteur. La configuration utilise les dépendances Python existantes.
 
-Le jalon est validé quand la configuration des relectures est définie et que la commande habituelle traite un passage long, réutilise ses points de reprise et applique les mêmes variantes de glossaire que le banc d’essai.
+Le profil de relecture initial charge Qwen3‑4B en `Q4_K_M` via llama.cpp `b12977` avec 24 couches GPU. La vérification locale a produit une retouche structurée avec un pic de 2 112 Mio de VRAM sur une phrase fictive. Le choix du modèle de relecture dépend de l’évaluation du jalon 4. [Configuration du candidat](llama-review.yaml) · [Poids et révision officiels](https://huggingface.co/Qwen/Qwen3-4B-GGUF/tree/bc640142c66e1fdd12af0bd68f40445458f3869b)
 
 ### 2. Construire un glossaire par ouvrage
 

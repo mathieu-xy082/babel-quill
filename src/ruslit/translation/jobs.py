@@ -138,6 +138,7 @@ def context_for(book: Book, rules: Rules, group: list[Paragraph], start: int, en
                 "preferred": g.preferred,
                 "variants": g.variants,
                 "category": g.category,
+                **({"forms": g.forms} if g.forms else {}),
             }
             for g in rules.glossary
         ],

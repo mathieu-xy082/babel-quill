@@ -1,0 +1,11 @@
+server_path: .ruslit-work/local-translation/runtime/llama-b12977/llama-server
+gpu_layers: 24
+vram_mib: 2300
+reviewer:
+  model: qwen3-4b-q4-k-m
+  model_path: .ruslit-work/local-translation/models/Qwen3-4B-Q4_K_M.gguf
+  model_sha256: 7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5
+  runtime_build: b12977
+  context_tokens: 4096
+  output_tokens: 512
+  timeout: 180
