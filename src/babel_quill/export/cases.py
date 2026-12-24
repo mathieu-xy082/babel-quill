@@ -7,6 +7,7 @@ from typing import Literal
 from markupsafe import Markup, escape
 from pydantic import Field
 
+from babel_quill.language_profiles import RUSSIAN, profile_for
 from babel_quill.models.document import Book, Identifier, Model, Text
 
 RussianCase = Literal["gen", "acc", "dat", "ins", "prep"]
@@ -31,6 +32,8 @@ class CaseAnnotations(Model):
     paragraphs: dict[Identifier, list[CaseWord]] = Field(min_length=1)
 
     def verify(self, book: Book) -> None:
+        if profile_for(book.metadata.source_language) != RUSSIAN:
+            raise ValueError("Les couleurs grammaticales sont disponibles pour le texte russe")
         originals = {p.paragraph_id: p.source_text for p in book.paragraphs()}
         for identifier, annotations in self.paragraphs.items():
             if identifier not in originals:

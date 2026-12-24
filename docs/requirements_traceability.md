@@ -98,3 +98,7 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-PIP-001 | Exécuter import, nettoyage, segmentation, traduction et export séparément | `test_import_then_strict_epubcheck` | Couvert |
 | FR-PIP-002 | Générer un EPUB avec la commande `run` | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
 | FR-PIP-003 | Reprendre après un arrêt sans renvoyer les paragraphes achevés ni les réponses déjà enregistrées | `test_resumption_and_passes`, `test_openai_resumes_checkpoint_without_resending` | Couvert en local, réseau simulé |
+| FR-LNG-001 | Valider les tags BCP 47, conserver le couple dès l’import et refuser son changement avant l’écriture | `test_language_tags_preserve_subtags`, `test_invalid_language_tags`, `test_pipeline_binds_languages_before_writing` | Couvert |
+| FR-LNG-002 | Reprendre un espace v0.5.0 avec ses identifiants, approbations, révisions et réponse locale en cache | `test_v050_workspace_resumes_existing_local_response` | Couvert sur un espace v1 fictif |
+| FR-LNG-003 | Sélectionner la segmentation et le modèle OCR par langue source, et signaler un modèle absent | `test_source_profile_and_editorial_rules`, `test_ocr_uses_source_profile`, `test_tesseract_russian` | OCR russe réel, allemand et japonais simulés |
+| FR-LNG-004 | Exporter les paires allemand–anglais et japonais–anglais avec segments et langues OPF, XHTML et sommaire | `test_multilingual_input_to_strict_epub` | Traductions fournies, export vérifié par EPUBCheck |

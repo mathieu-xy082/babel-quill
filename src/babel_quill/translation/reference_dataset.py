@@ -14,7 +14,17 @@ from pydantic import Field, TypeAdapter
 
 from babel_quill.config import GlossaryEntry, Rules, yaml_data
 from babel_quill.export.epub import XHTML
-from babel_quill.models.document import Book, Hash, Identifier, Kind, Model, Revision, Text, digest
+from babel_quill.models.document import (
+    LEGACY_PAIR,
+    Book,
+    Hash,
+    Identifier,
+    Kind,
+    Model,
+    Revision,
+    Text,
+    digest,
+)
 from babel_quill.storage.local import Workspace, atomic_bytes
 
 CORPUS = "corpus.json"
@@ -70,6 +80,8 @@ class Manifest(Model):
 
 
 def load_corpus(book: Book, epub: Path, rules: Rules) -> tuple[Corpus, list[str]]:
+    if book.metadata.pair != LEGACY_PAIR:
+        raise ValueError("Le corpus de référence v1 est réservé au couple russe–français")
     ns = {"x": XHTML}
     chapters = {chapter.chapter_id + ".xhtml": chapter for chapter in book.chapters}
     units = []
@@ -99,11 +111,15 @@ def load_corpus(book: Book, epub: Path, rules: Rules) -> tuple[Corpus, list[str]
                     or revision.provider_metadata.synthetic
                 ):
                     raise ValueError(f"Référence manquante : {paragraph.paragraph_id}")
-                for lang, text in (("ru", paragraph.source_text), ("fr", revision.text)):
+                for lang, role, text in (
+                    ("ru", "source", paragraph.source_text),
+                    ("fr", "translation", revision.text),
+                ):
                     words = " ".join(
                         "".join(child.itertext())
                         for child in node
-                        if child.get("lang") == lang and lang in child.get("class", "").split()
+                        if child.get("lang") == lang
+                        and {lang, role}.intersection(child.get("class", "").split())
                     ).split()
                     if words != text.split():
                         raise ValueError(f"Différence de texte {lang} : {paragraph.paragraph_id}")

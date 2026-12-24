@@ -39,8 +39,8 @@ def main() -> None:
     root.mkdir(exist_ok=True)
     work = Workspace(Path(mkdtemp(prefix="demo-", dir=root)))
 
-    russian = " ".join(pair.ru for pair in pairs)
-    french = " ".join(pair.fr for pair in pairs)
+    russian = " ".join(pair.source_text for pair in pairs)
+    french = " ".join(pair.translation_text for pair in pairs)
     source = work.path("source.txt")
     source.write_text(russian + "\n", encoding="utf-8")
     workflow.import_source(work, source, rules, ocr=False)
