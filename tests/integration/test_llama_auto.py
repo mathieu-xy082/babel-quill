@@ -87,7 +87,7 @@ def test_preview_tolerates_missing_weight_without_starting_server(
     (auto.model_directory / llama_selection.HY_MT3_7B.filename).unlink()
     config = work.path("local.yaml")
     config.write_text(auto.model_dump_json())
-    monkeypatch.setattr("babel_quill.cli.detect_hardware", lambda: Hardware(7000))
+    monkeypatch.setattr("babel_quill.pipeline.application.detect_hardware", lambda: Hardware(7000))
     result = CliRunner().invoke(
         app, ["--workspace", str(work.root), "translate-local", str(config), "--dry-run"]
     )
