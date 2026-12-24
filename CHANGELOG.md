@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Translate books offline with Hy‑MT3 through `translate-local` or `run --local-config`. Choose between the 102 languages and script variants shared by the 7B and 1.8B model catalogs, use a supplied glossary, and resume with checkpoints keyed to the full language pair.
+- Add a reproducible 7B and 1.8B comparison on 15 fictional passages across Russian–French, Japanese–English, and Spanish–Traditional Chinese. Record model placement, performance, and EPUBCheck results.
+
+### Changed
+
+- Use generic extraction and normalization for native PDFs and TXT files in languages without a dedicated text profile. Let EPUB readers infer text direction for each source and translation passage.
+- Expose the book workflow as a Python API and share the llama.cpp client between translation and review. Preserve existing translation checkpoints.
+
 ## [0.7.0] - 2026-12-24 - Merge branch 'feat/epub-import' into main
 
 ### Added
