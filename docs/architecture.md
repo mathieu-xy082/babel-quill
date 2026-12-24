@@ -16,4 +16,4 @@ flowchart LR
 
 L’export produit directement un conteneur EPUB, avec des modèles Jinja2 embarqués dans le paquet. Les dates, l’ordre des entrées et les horodatages ZIP sont stables à paramètres identiques. EPUBCheck valide le fichier temporaire avant son remplacement. Voir la [décision EPUB](decisions/001-epub.md).
 
-Les outils d’extraction et de traduction sont injectables. Le pipeline d’édition ne dispose d’aucun interpréteur de commandes pour le texte. Seuls les programmes locaux prédéterminés Tesseract et EPUBCheck sont invoqués.
+Les outils d’extraction et de traduction sont injectables. Le pipeline appelle Tesseract, EPUBCheck et le serveur llama.cpp avec des arguments construits par le code. Le texte à traduire est envoyé à llama.cpp comme donnée via la boucle locale. Les empreintes des lots intègrent le couple de langues pour les tâches multilingues. Les réponses et révisions du parcours historique russe–français restent compatibles avec les espaces v1.

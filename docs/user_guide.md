@@ -66,7 +66,7 @@ target_language: en-GB
 
 Le couple est associé à l’espace de travail. Utilisez un autre espace pour un changement de langue cible. Pour un PDF scanné, Tesseract utilise le modèle `rus`, `deu` ou `jpn` selon la source. Vérifiez sa présence avec `tesseract --list-langs`. Le japonais utilise les conventions de ponctuation et de titres du profil, sans jointure automatique entre pages. Les règles éditoriales explicites peuvent corriger les frontières.
 
-Pour l’allemand–anglais et le japonais–anglais, exportez les tâches, importez le texte traduit et lancez `export`. Hy‑MT3, la génération automatique du glossaire et la relecture locale restent disponibles pour le russe–français. [Import de traductions](#traduire-et-réviser)
+Les couples `ru` → `fr`, `de` → `en` et `ja` → `en` utilisent le même parcours Hy‑MT3. La génération automatique du glossaire et la relecture locale sont réservées au russe–français. [Première passe locale](#première-passe-avec-hymt3)
 
 On peut corriger une frontière, conserver des vers ou documenter une césure dans un fichier de règles YAML. Passer `--rules regles.yaml` aux étapes concernées, puis relancer à partir de l’extraction si les seuils ou la disposition PDF changent.
 
@@ -129,6 +129,8 @@ Ajouter `--ai-assisted` à l’import si un modèle a produit ou révisé le tex
 
 ### Première passe avec Hy‑MT3
 
+Le moteur reçoit les noms des langues déduits des métadonnées. Par exemple, `ja-Jpan-JP` → `en-GB` demande une traduction du japonais vers l’anglais. Les balises complètes figurent dans les révisions et les points de reprise multilingues. Les sous-balises régionales restent des métadonnées de l’édition. Le prompt demande la langue générale.
+
 Avec le serveur local en marche, utiliser la [configuration de référence](../roadmap/local-translation/llama-provider.yaml). Ses chemins relatifs partent du répertoire courant. Le port, l’alias du modèle et la taille de contexte doivent correspondre à la configuration du serveur.
 
 ```bash
@@ -139,7 +141,7 @@ pdm run babel-quill --workspace .babel-quill-work/mon-livre --rules regles.yaml 
   run mon-livre.txt metadata.yaml --local-config roadmap/local-translation/llama-provider.yaml
 ```
 
-`translate-local` reprend les unités en attente. Omettre `--chapter` pour traiter tout l’ouvrage. Le fournisseur envoie chaque unité au serveur sur `127.0.0.1`, avec les termes du glossaire qui figurent dans son texte. Les révisions gardent la version du moteur, l’empreinte des poids et les tokens déclarés par le serveur. Relire le résultat en regard du russe avant validation éditoriale.
+`translate-local` reprend les unités en attente. Omettre `--chapter` pour traiter tout l’ouvrage. Le fournisseur envoie chaque unité au serveur sur `127.0.0.1`, avec les termes du glossaire qui figurent dans son texte. Les révisions gardent la version du moteur, l’empreinte des poids et les tokens déclarés par le serveur. Relire la traduction en regard du texte original avant validation éditoriale.
 
 Si une génération atteint la limite ou renvoie un texte vide, la commande s’arrête à l’unité concernée. Ajuster `output_tokens` ou diminuer `--limit` pour fractionner une unité longue. `--limit` règle la taille estimée des tâches en octets, tandis que `context_tokens` et `output_tokens` s’expriment en tokens du modèle. Après une erreur GPU, relancer le serveur avec moins de couches sur le GPU ou avec `--device none --n-gpu-layers 0`, puis répéter la commande. Les unités terminées sont déjà dans le livre et les réponses validées restent disponibles dans le point de reprise local.
 
@@ -161,6 +163,8 @@ Le budget GPU par défaut est de 2 500 Mo (2 384 Mio). Le sélecteur tient c
 Le mode automatique ouvre un serveur sur la boucle locale et l’arrête en fin de commande. Les révisions et points de reprise conservent les poids, la version du moteur, le backend et le nombre de couches GPU chargées. Si une interruption survient pendant une génération, relancer la commande pour reprendre les unités en attente avec les ressources disponibles à ce moment-là. Avec un serveur lancé manuellement et des réglages GPU ou de contexte personnalisés, utiliser le fichier de configuration explicite décrit ci-dessus.
 
 ### Glossaire et relectures locales
+
+Le glossaire fourni avec `--rules` fonctionne pour les trois couples. Par exemple, pour fixer la lecture d’un prénom japonais, indiquer `source_term: 澪` et `preferred: Mio` dans une entrée. Après modification du glossaire, `translate-local CONFIG --chapter CHAPITRE --force` relance la première passe sur le chapitre et protège les traductions approuvées.
 
 Le profil d’exemple applique les contrôles et les retouches déterministes. Il utilise le glossaire disponible et consigne les alertes à examiner dans le rapport. [Configuration de relecture](../roadmap/local-translation-review/llama-review.yaml)
 

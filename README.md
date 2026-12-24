@@ -1,6 +1,6 @@
 # babel-quill
 
-Créez un EPUB bilingue depuis un PDF, un TXT ou un EPUB 3 à mise en page adaptable et sans DRM. Sur votre liseuse, chaque passage original est suivi de sa traduction. Babel Quill prend en charge la traduction locale russe–français et l’édition de textes allemand–anglais et japonais–anglais à partir d’une traduction fournie.
+Créez un EPUB bilingue depuis un PDF, un TXT ou un EPUB 3 à mise en page adaptable et sans DRM. Sur votre liseuse, chaque passage original est suivi de sa traduction. Traduisez hors ligne du russe vers le français, ou de l’allemand et du japonais vers l’anglais.
 
 > У старого маяка Анна открыла книгу.\
 > *Près du vieux phare, Anna a ouvert un livre.*
@@ -26,7 +26,7 @@ La traduction de la démo est fournie. Après l’installation Python, cet aper�
 
 ## Traduire votre propre texte
 
-1. Préparez un PDF, un TXT UTF-8 ou un EPUB 3 russe. Renseignez l’identifiant, les titres et l’auteur de votre ouvrage. [Modèle de métadonnées](books/efremov/hour-of-the-bull/metadata.yaml) · [Sources EPUB prises en charge](docs/user_guide.md#importer-un-epub)
+1. Préparez un PDF, un TXT UTF-8 ou un EPUB 3 et renseignez les langues, les titres et l’auteur de votre ouvrage. [Métadonnées](docs/user_guide.md#choisir-les-langues) · [Sources EPUB prises en charge](docs/user_guide.md#importer-un-epub)
 2. Lancez `./scripts/install.sh` pour installer l’OCR, EPUBCheck, llama.cpp et les poids Hy‑MT3. L’installateur prépare le profil automatique, qui choisit le 7B ou le 1.8B d’après les ressources disponibles. Pour un téléchargement plus léger, utilisez `./scripts/install.sh --model 1.8b`. [Options d’installation](docs/user_guide.md#installer-et-préparer-un-ouvrage)
 3. Créez l’aperçu en remplaçant les chemins vers le texte et les métadonnées. Ajoutez `--ocr` pour un PDF scanné.
 
@@ -36,7 +36,7 @@ La traduction de la démo est fournie. Après l’installation Python, cet aper�
      --local-config .babel-quill-work/local-translation/installed-auto.yaml
    ```
 
-Relancez la même commande dans le même espace de travail pour reprendre les unités en attente. Hy‑MT3 utilise le glossaire de l’ouvrage s’il est fourni. Le rapport `local-alerts.json` signale certains écarts à relire, notamment sur les nombres et les termes du glossaire. Le profil de relecture d’exemple permet d’appliquer des retouches déterministes en option. [Glossaire et relecture](docs/user_guide.md#glossaire-et-relectures-locales)
+Relancez la même commande dans le même espace de travail pour reprendre les unités en attente. Hy‑MT3 utilise le glossaire de l’ouvrage s’il est fourni. En russe–français, le rapport `local-alerts.json` signale aussi des écarts sur les nombres et les termes du glossaire. Le profil de relecture d’exemple permet d’appliquer des retouches déterministes en option sur ce couple. [Glossaire et relecture](docs/user_guide.md#glossaire-et-relectures-locales)
 
 Vous pouvez aussi importer une traduction existante sous forme de réponses JSON aux tâches exportées, ou utiliser l’adaptateur OpenAI avec un plafond de dépenses par ouvrage. L’export complet exige toutes les traductions et un contrôle EPUBCheck. Pour vos propres textes, les segments courts et les couleurs grammaticales s’ajoutent à l’export via des annotations fournies à part. [Traduire et réviser](docs/user_guide.md#traduire-et-réviser) · [Options EPUB](docs/user_guide.md#générer-lepub)
 
@@ -44,7 +44,7 @@ Vous pouvez aussi importer une traduction existante sous forme de réponses JSON
 
 La traduction locale **russe–français** a été éprouvée sur *L’Heure du Taureau* d’Ivan Efremov. Le PDF, les traductions de travail et les EPUB générés sont conservés dans les dossiers locaux. [Comparaison des modèles sur 1 808 passages](roadmap/local-translation-model-selection/measurements.md)
 
-Pour l’**allemand–anglais** et le **japonais–anglais**, indiquez les deux langues dans les métadonnées et importez une traduction via `tasks` et `import-results`. Le tableau illustre ces deux parcours et d’autres langues envisagées. [Métadonnées des ouvrages multilingues](docs/user_guide.md#choisir-les-langues)
+L’**allemand–anglais** et le **japonais–anglais** ont été vérifiés avec Hy‑MT3 sur des extraits fictifs jusqu’à l’export EPUB. Le tableau illustre ces couples et d’autres langues envisagées. [Recette de traduction locale multilingue](roadmap/multilingual-local-translation/README.md)
 
 | Langue source | Texte original | English translation |
 | --- | --- | --- |
