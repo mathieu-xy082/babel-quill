@@ -221,7 +221,11 @@ def install_linux_llama(cuda: bool, url: str, folder: str) -> Path:
 def install_translation(backend: str, model: str) -> None:
     cuda = backend == "auto" and platform.system() == "Linux" and bool(available_gpus())
     launcher = install_llama(cuda)
-    config = AutoSettings.model_validate(yaml_data(REFERENCE_CONFIG))
+    config = (
+        AutoSettings.model_validate(yaml_data(REFERENCE_CONFIG))
+        if REFERENCE_CONFIG.is_file()
+        else AutoSettings(server_path=launcher)
+    )
     models = {
         "both": (HY_MT3_7B, HY_MT3_1_8B),
         "1.8b": (HY_MT3_1_8B,),
@@ -239,14 +243,14 @@ def install_translation(backend: str, model: str) -> None:
     print(f"Profil de traduction prêt · {target}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="component", required=True)
     commands.add_parser("epubcheck")
     translation = commands.add_parser("translation")
     translation.add_argument("backend", choices=("auto", "cpu"))
     translation.add_argument("model", choices=("both", "1.8b", "7b"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         with Workspace(TOOLS / ".installation").locked():
             if args.component == "epubcheck":

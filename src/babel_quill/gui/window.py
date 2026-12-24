@@ -1,7 +1,6 @@
 """Desktop library and translation controls."""
 
 import os
-import sys
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -28,6 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from babel_quill.gui.bundle import worker_command
 from babel_quill.gui.library import Edition, Library, Status
 from babel_quill.models.document import LanguagePair
 from babel_quill.translation.providers.hymt_languages import LANGUAGE_NAMES
@@ -356,15 +356,9 @@ class Window(QMainWindow):
             env.insert("PATH", str(tools) + os.pathsep + env.value("PATH"))
         env.insert("PYTHONIOENCODING", "utf-8")
         self.worker.setProcessEnvironment(env)
+        program, *arguments = worker_command()
         self.worker.start(
-            sys.executable,
-            [
-                "-m",
-                "babel_quill.gui.worker",
-                str(self.library.workspace.root),
-                edition_id,
-                str(self.config),
-            ],
+            program, [*arguments, str(self.library.workspace.root), edition_id, str(self.config)]
         )
 
     def started(self) -> None:
