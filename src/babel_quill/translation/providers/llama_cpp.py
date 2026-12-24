@@ -10,17 +10,26 @@ from babel_quill.models.document import (
     LEGACY_PAIR,
     Hash,
     Identifier,
+    LanguagePair,
     Model,
     NonEmpty,
     ProviderMetadata,
     digest,
 )
+from babel_quill.models.language import LANGTAG
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.glossary import select_terms
 from babel_quill.translation.jobs import Batch, Result, Results, match
 
 PROMPT_VERSION = "hy-mt3-faithful-1"
+MULTILINGUAL_PROMPT_VERSION = "hy-mt3-faithful-2"
 SAMPLING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05, "seed": 42}
+SUPPORTED_PAIRS = {
+    ("ru", "fr"): ("Russian", "French"),
+    ("de", "en"): ("German", "English"),
+    ("ja", "en"): ("Japanese", "English"),
+}
+SCRIPTS = {"ru": "cyrl", "fr": "latn", "de": "latn", "en": "latn", "ja": "jpan"}
 
 
 class LlamaSettings(Model):
@@ -76,30 +85,53 @@ class Checkpoint(Model):
     metadata: ProviderMetadata
 
 
+def hymt_languages(pair: LanguagePair) -> tuple[str, str]:
+    source, target = pair.source_language, pair.target_language
+    bases = source.split("-", 1)[0], target.split("-", 1)[0]
+    names = SUPPORTED_PAIRS.get(bases)
+    if names and all(
+        (match := LANGTAG.fullmatch(tag.lower())) and match["script"] in (None, SCRIPTS[base])
+        for tag, base in zip((source, target), bases, strict=True)
+    ):
+        return names
+    supported = ", ".join(f"{src} → {dst}" for src, dst in SUPPORTED_PAIRS)
+    raise ValueError(f"Couple Hy‑MT3 indisponible : {source} → {target} · Couples : {supported}")
+
+
 def completion_payload(
-    model: str, max_tokens: int, russian: str, glossary: dict[str, str]
+    model: str,
+    max_tokens: int,
+    source_text: str,
+    glossary: dict[str, str],
+    *,
+    pair: LanguagePair = LEGACY_PAIR,
 ) -> dict[str, object]:
+    source, target = hymt_languages(pair)
     # Keep glossary instructions before the source, as in Tencent's terminology prompt.
-    prompt = "Translate the following Russian text into French. Return only the translation."
+    prompt = f"Translate the following {source} text into {target}. Return only the translation."
     if glossary:
-        terms = "\n".join(f"{term} translates to {french}" for term, french in glossary.items())
+        terms = "\n".join(
+            f"{term} translates to {translation}" for term, translation in glossary.items()
+        )
         prompt = f"Reference the following translations:\n{terms}\n\n{prompt}"
     return {
         "model": model,
-        "messages": [{"role": "user", "content": f"{prompt}\n\n{russian}"}],
+        "messages": [{"role": "user", "content": f"{prompt}\n\n{source_text}"}],
         "max_tokens": max_tokens,
         **SAMPLING,
         "cache_prompt": False,
     }
 
 
-def matching_terms(batch: Batch, russian: str) -> dict[str, str]:
+def matching_terms(batch: Batch, source_text: str) -> dict[str, str]:
     entries = (
         GlossaryEntry.model_validate(entry)
         for entry in batch.context.glossary
-        if isinstance(entry.get("russian"), str) and isinstance(entry.get("preferred"), str)
+        if isinstance(entry.get("source_term", entry.get("russian")), str)
+        and isinstance(entry.get("preferred"), str)
     )
-    return select_terms(russian, entries)
+    japanese = batch.pair.source_language.split("-", 1)[0] == "ja"
+    return select_terms(source_text, entries, standalone_forms=not japanese)
 
 
 def verify_weights(settings: LlamaSettings) -> None:
@@ -164,15 +196,27 @@ class LlamaCppProvider:
             connection.close()
 
     def translate(self, batch: Batch) -> tuple[Results, ProviderMetadata]:
-        if batch.pair != LEGACY_PAIR:
-            raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
         if batch.stage != "faithful" or len(batch.items) != 1:
             raise ValueError("Le fournisseur local attend une seule unité de première passe")
         item = batch.items[0]
+        pair = batch.pair
+        payload = completion_payload(
+            self.settings.model,
+            self.settings.output_tokens,
+            item.source_text,
+            matching_terms(batch, item.source_text),
+            pair=pair,
+        )
+        prompt_version = PROMPT_VERSION if pair == LEGACY_PAIR else MULTILINGUAL_PROMPT_VERSION
+        configuration = self.configuration
+        if pair != LEGACY_PAIR:
+            configuration = {
+                **configuration,
+                "source_language": pair.source_language,
+                "target_language": pair.target_language,
+            }
         key = digest(
-            json.dumps(
-                [PROMPT_VERSION, batch.fingerprint(), self.settings.model, self.configuration]
-            )
+            json.dumps([prompt_version, batch.fingerprint(), self.settings.model, configuration])
         )
         name = f"request-{key}.json"
         if self.checkpoints.path(name).exists():
@@ -182,12 +226,6 @@ class LlamaCppProvider:
                 raise ValueError("Point de reprise llama.cpp incohérent avec le lot")
             return saved.results, saved.metadata
 
-        payload = completion_payload(
-            self.settings.model,
-            self.settings.output_tokens,
-            item.source_text,
-            matching_terms(batch, item.source_text),
-        )
         try:
             completion = Completion.model_validate(self.request("/v1/chat/completions", payload))
             choice = completion.choices[0]
@@ -203,16 +241,20 @@ class LlamaCppProvider:
 
         issues = []
         words = len(item.source_text.split())
-        if words >= 20 and len(text.split()) * 4 < words:
-            issues.append("Traduction très courte par rapport au russe. Vérifier les omissions.")
+        if (
+            pair.source_language.split("-", 1)[0] != "ja"
+            and words >= 20
+            and len(text.split()) * 4 < words
+        ):
+            issues.append("Traduction très courte par rapport à la source. Vérifier les omissions.")
         results = Results(results=[Result(id=item.id, text=text, issues=issues)])
         metadata = ProviderMetadata(
             provider="llama-cpp",
             model=completion.model,
             ai_assisted=True,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=prompt_version,
             input_hash=batch.fingerprint(),
-            configuration=self.configuration,
+            configuration=configuration,
             request_id=completion.id,
             input_tokens=completion.usage.prompt_tokens if completion.usage else None,
             output_tokens=completion.usage.completion_tokens if completion.usage else None,

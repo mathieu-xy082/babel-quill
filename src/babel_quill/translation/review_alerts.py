@@ -36,7 +36,7 @@ def scan_book(book: Book, rules: Rules, chapters: Iterable[str] = ()) -> AlertRe
     specialized = book.metadata.pair == LEGACY_PAIR
     passages = []
     for paragraph in book.paragraphs():
-        if scope and paragraph.chapter_id not in scope:
+        if not paragraph.translatable or (scope and paragraph.chapter_id not in scope):
             continue
         current = paragraph.current
         russian = paragraph.source_text

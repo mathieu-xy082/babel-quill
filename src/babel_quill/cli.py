@@ -30,7 +30,11 @@ from babel_quill.translation.glossary_build import (
     with_generated_glossary,
 )
 from babel_quill.translation.jobs import Job, Results, plan
-from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.llama_cpp import (
+    LlamaCppProvider,
+    LlamaSettings,
+    hymt_languages,
+)
 from babel_quill.translation.providers.llama_hardware import detect_hardware
 from babel_quill.translation.providers.llama_runtime import managed_provider
 from babel_quill.translation.providers.llama_selection import AutoSettings, select
@@ -119,11 +123,12 @@ def translation_job(
     force: bool,
     chapter: list[str] | None,
     *,
-    local_glossary: bool = False,
+    local: bool = False,
 ) -> tuple[Workspace, Book, Job]:
     work, rules = state(ctx)
     book = workflow.current_book(work)
-    if local_glossary:
+    if local:
+        hymt_languages(book.metadata.pair)
         rules = with_generated_glossary(work, book, rules)
     return (
         work,
@@ -340,11 +345,8 @@ def translate_local(
         settings = LlamaSettings.model_validate(data)
     if dry_run:
         work, _ = state(ctx)
-        if (
-            work.path(workflow.BOOK).exists()
-            and work.read(workflow.BOOK, Book).metadata.pair != LEGACY_PAIR
-        ):
-            raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
+        if work.path(workflow.BOOK).exists():
+            hymt_languages(work.read(workflow.BOOK, Book).metadata.pair)
         if isinstance(settings, AutoSettings):
             selection = select(settings, detect_hardware())
             for reason in selection.reasons:
@@ -357,11 +359,7 @@ def translate_local(
         else:
             typer.echo(f"Profil configuré · {settings.model} · {settings.model_path}")
         return
-    work, book, job = translation_job(
-        ctx, "faithful", limit, 1, force, chapter, local_glossary=True
-    )
-    if book.metadata.pair != LEGACY_PAIR:
-        raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
+    work, book, job = translation_job(ctx, "faithful", limit, 1, force, chapter, local=True)
     try:
         if job.batches:
             server = (
@@ -476,8 +474,10 @@ def run(
         raise ValueError("--local-review nécessite --local-config")
     work, rules = state(ctx)
     meta = bibliography(metadata)
-    if local_config and meta.pair != LEGACY_PAIR:
-        raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
+    if local_config:
+        hymt_languages(meta.pair)
+    if local_review and meta.pair != LEGACY_PAIR:
+        raise ValueError("La relecture locale est réservée au couple russe–français")
     workflow.import_source(work, source, rules, ocr, meta)
     workflow.clean_source(work, rules)
     book = workflow.build_book(work, meta, rules)

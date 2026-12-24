@@ -1,13 +1,16 @@
 import hashlib
 import json
 from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import pytest
 from typer.testing import CliRunner
 
 from babel_quill.cli import app
 from babel_quill.config import Rules
-from babel_quill.models.document import Book, digest
+from babel_quill.export.epub import XHTML
+from babel_quill.models.document import Book, LanguagePair, digest
 from babel_quill.pipeline import workflow
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.jobs import plan
@@ -189,3 +192,198 @@ def test_run_uses_configured_local_provider(
     assert next(workflow.current_book(work).paragraphs()).current.provider_metadata.provider == (
         "llama-cpp"
     )
+
+
+@pytest.mark.parametrize(
+    ("source_language", "language_name", "paragraphs", "term", "form"),
+    [
+        (
+            "de-DE",
+            "German",
+            (
+                "Der Hafen war heute still.",
+                "Am Nordufer flüsterte sie.",
+                "Dann ging sie zurück.",
+            ),
+            "Tannenufer",
+            "Nordufer",
+        ),
+        (
+            "ja-Jpan-JP",
+            "Japanese",
+            (
+                "夜明けの港は静かだった。",
+                "月影に着いたとき雨はやんでいた。",
+                "橋の下には水の音が残っていた。",
+            ),
+            "月影町",
+            "月影",
+        ),
+    ],
+)
+def test_multilingual_local_run_resumes_with_glossary_and_approval(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    work: Workspace,
+    settings: LlamaSettings,
+    source_language: str,
+    language_name: str,
+    paragraphs: tuple[str, str, str],
+    term: str,
+    form: str,
+) -> None:
+    config = tmp_path / "llama.yaml"
+    config.write_text(settings.model_dump_json())
+    source = tmp_path / "passages.txt"
+    source.write_text("\n\n".join(paragraphs), encoding="utf-8")
+    metadata = tmp_path / "book.yaml"
+    metadata.write_text(
+        json.dumps(
+            {
+                "book_id": "harbor",
+                "source_title": paragraphs[0],
+                "target_title": "The harbour",
+                "author": "Fictif",
+                "source_language": source_language,
+                "target_language": "en-GB",
+            }
+        )
+    )
+    rules_data = {
+        "glossary": [
+            {"source_term": term, "preferred": "Riverbank", "forms": [form]},
+            {"source_term": "absent", "preferred": "unrelated"},
+        ]
+    }
+    rules_path = tmp_path / "rules.yaml"
+    rules_path.write_text(json.dumps(rules_data))
+    rules = Rules.model_validate(rules_data)
+    runner = CliRunner()
+    options = ["--workspace", str(work.root), "--rules", str(rules_path)]
+    run = [*options, "run", str(source), str(metadata), "--preview"]
+    prepared = runner.invoke(app, run)
+    assert prepared.exit_code == 0, prepared.exception
+    approved_file = tmp_path / "approved.txt"
+    approved_file.write_text("The harbour was quiet.")
+    first = next(workflow.current_book(work).paragraphs())
+    workflow.approve(work, first.paragraph_id, approved_file)
+    approved = next(workflow.current_book(work).paragraphs())
+    prompts = []
+
+    def request(self, route, payload=None):
+        if route == "/props":
+            return properties(settings)
+        assert route == "/v1/chat/completions"
+        assert "tools" not in payload and len(payload["messages"]) == 1
+        prompt = payload["messages"][0]["content"]
+        prompts.append(prompt)
+        assert f"{language_name} text into English" in prompt
+        assert paragraphs[0] not in prompt
+        if prompt.endswith(paragraphs[1]):
+            assert f"{form} translates to Riverbank" in prompt and "unrelated" not in prompt
+            return response(settings, "She reached Riverbank at dawn.")
+        assert prompt.endswith(paragraphs[2])
+        if len(prompts) == 2:
+            return response(settings, "Incomplete", "length")
+        return response(settings, "The water was still.")
+
+    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    book = workflow.current_book(work)
+    job = plan(book, rules, "faithful", 12000, 1)
+    LlamaCppProvider(work, settings).translate(job.batches[0])
+
+    incomplete = runner.invoke(app, [*run, "--local-config", str(config)])
+    assert "tronquée" in str(incomplete.exception)
+    assert len(prompts) == 2
+    assert [p.translation_status for p in workflow.current_book(work).paragraphs()] == [
+        "approved",
+        "translated",
+        "pending",
+    ]
+    resumed = runner.invoke(app, [*run, "--local-config", str(config)])
+    assert resumed.exit_code == 0, resumed.exception
+    assert len(prompts) == 3 and prompts[1] == prompts[2]
+    book = workflow.current_book(work)
+    final = list(book.paragraphs())
+    assert final[0].translation_revision == approved.translation_revision
+    assert len(final[1].translation_revision) == len(final[2].translation_revision) == 1
+    provenance = final[1].current.provider_metadata
+    assert provenance.configuration["source_language"] == source_language
+    assert provenance.configuration["target_language"] == "en-GB"
+    assert provenance.prompt_version == "hy-mt3-faithful-2"
+    assert runner.invoke(app, [*options, "validate"]).exit_code == 0
+    with ZipFile(work.path("harbor-preview.epub")) as archive:
+        chapter = ET.fromstring(archive.read(f"EPUB/{book.chapters[0].chapter_id}.xhtml"))
+    assert chapter.get("lang") == source_language
+    assert [p.text for p in chapter.findall(f".//{{{XHTML}}}p[@lang='en-GB']")] == [
+        "The harbour was quiet.",
+        "She reached Riverbank at dawn.",
+        "The water was still.",
+    ]
+
+
+def test_multilingual_local_checkpoints_are_separate_for_full_language_pairs(
+    monkeypatch: pytest.MonkeyPatch, prepared: Book, work: Workspace, settings: LlamaSettings
+) -> None:
+    batch = plan(prepared, Rules(), "faithful", batch_size=1).batches[0]
+    calls = []
+
+    def request(self, route, payload=None):
+        if route == "/props":
+            return properties(settings)
+        calls.append(payload["messages"][0]["content"])
+        return response(settings, f"Result {len(calls)}")
+
+    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    provider = LlamaCppProvider(work, settings)
+    german_british = batch.model_copy(
+        update={"languages": LanguagePair(source_language="de", target_language="en-GB")}
+    )
+    german_american = batch.model_copy(
+        update={"languages": LanguagePair(source_language="de", target_language="en-US")}
+    )
+    japanese = batch.model_copy(
+        update={"languages": LanguagePair(source_language="ja", target_language="en-GB")}
+    )
+    british = provider.translate(german_british)
+    assert provider.translate(german_american) != british
+    assert provider.translate(japanese) != british
+    assert provider.translate(german_british) == british
+    assert len(calls) == 3 and calls[0] == calls[1] and calls[2] != calls[0]
+
+
+def test_local_run_rejects_unsupported_pair_and_review_before_extraction(
+    tmp_path: Path, work: Workspace, settings: LlamaSettings
+) -> None:
+    source = tmp_path / "passages.txt"
+    source.write_text("Der Hafen war heute still.")
+    config = tmp_path / "llama.yaml"
+    config.write_text(settings.model_dump_json())
+    metadata = tmp_path / "book.yaml"
+    data = {
+        "book_id": "harbor",
+        "source_title": "Der Hafen",
+        "target_title": "The harbour",
+        "author": "Fictif",
+        "source_language": "de",
+        "target_language": "fr",
+    }
+    runner = CliRunner()
+    run = [
+        "--workspace",
+        str(work.root),
+        "run",
+        str(source),
+        str(metadata),
+        "--local-config",
+        str(config),
+        "--preview",
+    ]
+    metadata.write_text(json.dumps(data))
+    unsupported = runner.invoke(app, run)
+    assert "Couple Hy‑MT3 indisponible : de → fr" in str(unsupported.exception)
+    assert not work.path(workflow.EXTRACTED).exists()
+    metadata.write_text(json.dumps({**data, "target_language": "en"}))
+    unsupported_review = runner.invoke(app, [*run, "--local-review", str(tmp_path / "review.yaml")])
+    assert "relecture locale est réservée" in str(unsupported_review.exception)
+    assert not work.path(workflow.EXTRACTED).exists()
