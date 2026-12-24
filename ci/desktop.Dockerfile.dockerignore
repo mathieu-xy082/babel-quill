@@ -1,0 +1,11 @@
+**
+!README.md
+!pyproject.toml
+!pdm.lock
+!src/
+!src/**
+!tests/
+!tests/**
+!ci/
+!ci/desktop_tests.py
+**/__pycache__/

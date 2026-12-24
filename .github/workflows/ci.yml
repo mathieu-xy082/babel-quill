@@ -52,3 +52,60 @@ jobs:
         run: pdm run mypy src
       - name: Run tests with coverage
         run: pdm run pytest -ra --cov=babel_quill --cov-report=term-missing
+
+  desktop-linux:
+    name: Desktop / ${{ matrix.label }} (Docker)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu
+            label: Ubuntu 24.04
+          - distro: fedora
+            label: Fedora 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the desktop test image
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          docker build --platform linux/amd64 --file ci/desktop.Dockerfile \
+            --build-arg "DISTRO=$DISTRO" --tag "babel-quill-desktop:$DISTRO" .
+      - name: Run desktop acceptance tests
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: docker run --rm --network none "babel-quill-desktop:$DISTRO"
+
+  desktop-native:
+    name: Desktop / ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            label: Windows x64
+            architecture: x64
+          - runner: macos-15
+            label: macOS ARM64
+            architecture: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.architecture }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked Python dependencies
+        run: |
+          python -m pip install 'pdm[locked]==2.29.4'
+          pdm lock --check
+          pdm sync -G dev -G gui
+      - name: Install EPUBCheck
+        run: pdm run python -m babel_quill.installation epubcheck
+      - name: Run desktop acceptance tests
+        run: pdm run python ci/desktop_tests.py

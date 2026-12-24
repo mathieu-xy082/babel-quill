@@ -33,10 +33,20 @@ Les tests rejouent la concurrence entre processus et le cycle de vie du serveur 
 | Système cible | Environnement des tests automatisés |
 | --- | --- |
 | Ubuntu 24.04 x86-64 | Conteneur Docker Ubuntu |
-| Fedora x86-64, version maintenue | Conteneur Docker Fedora |
+| Fedora 45 x86-64 | Conteneur Docker Fedora |
 | Windows x64 | Runner GitHub Actions `windows-2025` |
 | macOS Apple Silicon | Runner GitHub Actions `macos-15` (ARM64) |
 
-Sur chaque pull request, le scénario commun ouvre un ouvrage fictif, lance le processus de traduction, vérifie la progression, l’arrêt et la reprise, puis valide l’EPUB avec EPUBCheck. Il utilise un serveur llama.cpp simulé et s’exécute sans écran. Les jobs Linux peuvent lancer les deux conteneurs depuis GitHub Actions. Les jobs Windows et macOS tournent directement sur leurs runners. [Images des runners GitHub Actions](https://github.com/actions/runner-images#available-images)
+Sur chaque push et pull request, le job Ubuntu de qualité lance la suite complète avec couverture. La matrice de bureau exécute la même recette sur les quatre cibles. Elle ouvre un EPUB fictif, vérifie la progression et la reprise après réouverture, puis contrôle le fichier produit avec EPUBCheck. Elle exerce aussi le verrou entre processus et le nettoyage du serveur llama.cpp simulé. Qt s’exécute hors écran et les conteneurs exécutent les tests avec la boucle locale seule. [Workflow CI](../../.github/workflows/ci.yml) · [Runners GitHub Actions](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+
+On peut rejouer la recette Docker depuis la racine du dépôt avec `DISTRO=ubuntu` ou `DISTRO=fedora`. L’exemple utilise Fedora 45.
+
+```bash
+docker build --platform linux/amd64 --file ci/desktop.Dockerfile \
+  --build-arg DISTRO=fedora --tag babel-quill-desktop:fedora .
+docker run --rm --network none babel-quill-desktop:fedora
+```
+
+Sous Windows et macOS, la CI installe les dépendances verrouillées et EPUBCheck, puis lance `pdm run python ci/desktop_tests.py`. Le test de SIGINT s’applique aux systèmes POSIX. Le test d’annulation et les deux tests de délai s’exécutent aussi sous Windows.
 
 Avant une diffusion, construire le paquet sur chaque système cible et vérifier qu’il produit un EPUB avec une courte traduction réelle sur CPU. Une recette de bureau complète les essais automatisés pour les dialogues de fichiers, l’ouverture de l’EPUB et les accélérateurs CUDA et Metal. Elle inclut Windows 11 pour le paquet Windows x64.
