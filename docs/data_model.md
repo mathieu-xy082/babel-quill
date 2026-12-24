@@ -1,10 +1,10 @@
 # Modèle de données
 
-Les instantanés sont des objets JSON en UTF-8 avec du texte en NFC. Les espaces russe–français utilisent le format v1. Les autres couples utilisent le format v2 pour l’extraction, la normalisation, le livre, les tâches et les segments de lecture. Les schémas sont générables à partir des modèles Pydantic dans `src/babel_quill/models/document.py`, `src/babel_quill/translation/jobs.py` et `src/babel_quill/translation/budget.py`.
+Les instantanés sont des objets JSON en UTF-8 avec du texte en NFC. Les sources PDF et TXT utilisent le format v1 pour le russe–français et v2 pour les autres couples. Les sources EPUB utilisent le format v3 pour l’extraction, les unités normalisées et le livre. Les schémas sont générables à partir des modèles Pydantic dans `src/babel_quill/models/document.py`, `src/babel_quill/translation/jobs.py` et `src/babel_quill/translation/budget.py`.
 
 | Fichier | Contenu |
 | --- | --- |
-| `extracted.json` | SHA-256 du fichier, nom local, pages ordonnées, blocs, coordonnées et diagnostics |
+| `extracted.json` | SHA-256 du fichier, nom local, pages ou documents de lecture structurés, provenance et diagnostics |
 | `normalized.json` | Unités typées dans l’ordre narratif, provenance, modifications et avertissements |
 | `book.json` | Métadonnées, chapitres, sections, paragraphes, révisions et état des vérifications |
 | `tasks.json` | Identifiant du livre, lots, passe, contexte, unités et empreinte de l’état précédent |
@@ -22,3 +22,9 @@ Les identifiants des paragraphes combinent livre, type, empreinte du texte et nu
 Le livre v2 porte `source_title`, `target_title`, `source_language` et `target_language` dans `metadata`. L’extraction, la normalisation, les tâches et les segments portent le couple dans `languages`. Chaque lot reprend ce couple, qui entre dans l’empreinte des nouvelles requêtes. Les unités utilisent `source_text`. Les tâches utilisent aussi `previous_translation`, et les segments de lecture `translation_text`.
 
 Le format v1 lit et écrit les champs historiques `title_ru`, `title_fr`, `source_text_ru`, `russian`, `previous_french` et les paires de segments `ru`/`fr`. Ses empreintes d’extraction et de tâches restent compatibles avec les points de reprise existants. L’export du corpus de référence v1 reste associé au russe–français. Le lecteur rejette les numéros de version inconnus et un espace de travail refuse le changement de paire.
+
+## Provenance EPUB v3
+
+Une unité EPUB porte la méthode `epub`, le chemin XHTML dans le conteneur, le rang du bloc dans ce document, son appartenance au flux linéaire et le SHA-256 du conteneur. Le champ `epub` de l’unité contient les ancres originales et des fragments typés pour le texte, les liens, l’emphase et les illustrations. Le sommaire structuré est conservé dans `epub_toc` lors de la normalisation et de la segmentation.
+
+L’extraction conserve les octets PNG et JPEG en Base64, indexés par empreinte. L’export résout les cibles vers les identifiants bilingues et vérifie l’empreinte des illustrations utilisées. Le planificateur émet des tâches v2 avec le couple de langues explicite. Les blocs purement graphiques participent à la vérification de couverture et restent hors des tâches de traduction.

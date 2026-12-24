@@ -7,11 +7,12 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-EXT-001 | Extraire les blocs attendus d’un PDF natif | `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
 | FR-EXT-002 | Distinguer une page native, une page image et une page blanche | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_tesseract_russian` | Couvert par heuristique |
 | FR-EXT-003 | Lire « Русский текст » par OCR russe, conserver la confiance et signaler un score inférieur à 65 | `test_tesseract_russian`, `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
-| FR-EXT-004 | Conserver SHA-256, page, ordre, boîte et méthode | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_normalization_audit_and_literary_structure` | Couvert |
+| FR-EXT-004 | Conserver SHA-256, provenance paginée ou adresse XHTML, ordre et méthode | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_normalization_audit_and_literary_structure`, `test_native_epub_roundtrip` | Couvert |
 | FR-EXT-005 | Restituer la colonne gauche avant la droite et accepter un ordre manuel des blocs sans omission | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_manual_block_order_preserves_provenance` | Partiel, disposition complexe à vérifier |
-| FR-EXT-006 | Extraire PDF et TXT via la même interface | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_import_then_strict_epubcheck` | PDF/TXT couverts, EPUB/FB2 reportés |
+| FR-EXT-006 | Extraire PDF, TXT et EPUB via la même commande | `test_native_and_scan_detection_preserve_columns_and_hash`, `test_import_then_strict_epubcheck`, `test_native_epub_roundtrip` | PDF, TXT et EPUB 3 couverts, FB2 reporté |
 | FR-EXT-007 | Retrouver le SHA-256 des octets et la source byte pour byte | `test_native_and_scan_detection_preserve_columns_and_hash` | Couvert |
-| FR-EXT-008 | Rejeter avec une erreur explicite les fichiers absents, corrompus, chiffrés ou de format inconnu | `test_invalid_sources` | Couvert |
+| FR-EXT-008 | Rejeter avec une erreur explicite les fichiers absents, corrompus, chiffrés ou de format inconnu | `test_invalid_sources`, `test_epub_import_failure_keeps_previous_extraction` | Couvert |
+| FR-EXT-009 | Restituer l’ordre du spine et les structures EPUB prises en charge dans l’édition bilingue | `test_native_epub_roundtrip`, `test_epub_import_failure_keeps_previous_extraction` | Couvert sur un EPUB synthétique, périmètre détaillé dans le guide |
 | FR-NRM-001 | Encoder en UTF-8 et normaliser les lettres combinées en NFC | `test_nfc_idempotent`, `test_normalization_audit_and_literary_structure` | Couvert |
 | FR-NRM-002 | Retrouver `Й`, `Ё`, `ё` et les tirets dans les unités ou l’EPUB | `test_normalization_audit_and_literary_structure`, `test_import_then_strict_epubcheck` | Couvert |
 | FR-NRM-003 | Supprimer un élément de marge identique constaté sur au moins trois pages, ou une numérotation régulière en marge | `test_normalization_audit_and_literary_structure` | Heuristique |
@@ -86,13 +87,13 @@ Les noms de tests ci-dessous renvoient à `tests/`. « Partiel » indique une ca
 | FR-EPB-003 | Vérifier italique français et contraste hérité du lecteur | `test_preview_is_reproducible_and_selectable`, recette liseuse | Style couvert, contrôle visuel manuel |
 | FR-EPB-004 | N’utiliser ni colonne ni taille fixe pour le texte courant, tester le redimensionnement | `test_preview_is_reproducible_and_selectable`, recette liseuse | Couvert côté CSS, appareil à vérifier |
 | FR-EPB-005 | Déclarer `lang` et `xml:lang` pour chaque texte affiché | `test_preview_is_reproducible_and_selectable` | Couvert |
-| FR-EPB-006 | Résoudre un lien de navigation vers chaque chapitre choisi | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
+| FR-EPB-006 | Résoudre les liens du sommaire généré ou importé dans l’édition produite | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck`, `test_native_epub_roundtrip` | Couvert |
 | FR-EPB-007 | Afficher les titres de chapitres russe puis français après traduction | `test_import_then_strict_epubcheck` | Couvert |
 | FR-EPB-008 | Lire les deux langues, l’identifiant et la mention IA quand applicable | `test_import_then_strict_epubcheck` | Couvert |
 | FR-EPB-009 | Inclure une couverture PNG/JPEG locale dans le manifeste | `test_import_then_strict_epubcheck` | Couvert pour une image fournie |
-| FR-EPB-010 | Rétablir les renvois et liens de retour pour une note déclarée | `test_import_then_strict_epubcheck` | Couvert pour les notes déclarées, détection automatique reportée |
+| FR-EPB-010 | Rétablir les renvois et liens de retour pour une note déclarée | `test_import_then_strict_epubcheck`, `test_native_epub_roundtrip` | Couvert pour les notes déclarées par règle ou dans le XHTML source |
 | FR-EPB-011 | Parser en XML les paragraphes contenant `&`, `<` et du cyrillique | `test_preview_is_reproducible_and_selectable`, `test_import_then_strict_epubcheck` | Couvert |
-| FR-EPB-012 | Refuser la publication d’un export complet si EPUBCheck échoue, journaliser le résultat | `test_import_then_strict_epubcheck`, `test_epubcheck_rejection` | Couvert |
+| FR-EPB-012 | Refuser la publication d’un export complet si EPUBCheck échoue, journaliser le résultat | `test_import_then_strict_epubcheck`, `test_epubcheck_rejection`, `test_native_epub_roundtrip` | Couvert |
 | FR-EPB-013 | Tester le sommaire, les deux langues et les polices sur Kobo, PocketBook et Calibre, documenter Kindle | `quality_assurance.md` | Manuel, appareils à vérifier |
 | FR-EPB-014 | Comparer les octets de deux exports successifs identiques | `test_preview_is_reproducible_and_selectable` | Couvert |
 | FR-PIP-001 | Exécuter import, nettoyage, segmentation, traduction et export séparément | `test_import_then_strict_epubcheck` | Couvert |
