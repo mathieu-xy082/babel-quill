@@ -1,0 +1,76 @@
+- metadata:
+    book_id: lighthouse-ru-fr
+    source_title: Ночной дозор
+    target_title: La veille de nuit
+    source_language: ru
+    target_language: fr
+    author: Babel Quill
+  rules:
+    glossary:
+      - source_term: Мила
+        preferred: Mila
+  passages:
+    - text: Мила насчитала три лодки у причала. Четвёртая стояла у маяка.
+      check: Mila compte trois barques au quai et une quatrième près du phare.
+    - text: Она не открыла окно, потому что дождь ещё не закончился.
+      check: La fenêtre reste fermée et la pluie continue.
+    - text: «Подожди здесь пять минут», сказала Мила. «Я скоро вернусь».
+      check: Mila demande une attente de cinq minutes et annonce son retour.
+    - text: >-
+        На столе лежали два письма. Первое пришло вчера от смотрителя маяка, второе утром принесла
+        соседка. Мила сначала прочитала второе письмо, а потом положила его под чашку. Когда в дверь
+        постучали, она вынесла гостю первое письмо. О чашке гость так и не узнал.
+      check: Le deuxième courrier est lu et caché. Le premier est remis au visiteur.
+    - text: Если свет погаснет до полуночи, нужно остаться дома и дождаться рассвета.
+      check: La consigne s’applique si la lumière s’éteint avant minuit. Il faut rester chez soi jusqu’à l’aube.
+- metadata:
+    book_id: lighthouse-ja-en
+    source_title: 灯台の夜
+    target_title: Night at the Lighthouse
+    source_language: ja
+    target_language: en
+    author: Babel Quill
+  rules:
+    glossary:
+      - source_term: 澪
+        preferred: Mio
+  passages:
+    - text: 澪は桟橋で三隻の小舟を数えた。灯台のそばにもう一隻あった。
+      check: Mio counts three boats at the pier and spots a fourth near the lighthouse.
+    - text: 雨がまだ降っていたので、澪は窓を開けなかった。
+      check: The rain is ongoing. Mio keeps the window closed.
+    - text: 「ここで五分待って」と澪は言った。「すぐ戻るから。」
+      check: Mio asks the listener to wait five minutes and says she will return.
+    - text: >-
+        机の上に手紙が二通あった。一通目は昨日、灯台守から届いた。二通目は今朝、隣人が届けてくれた。
+        澪は二通目を先に読み、それをカップの下に隠した。戸をたたく音がすると、澪は訪ねてきた人に一通目だけを渡した。
+        その人はカップの下に何があるのか最後まで知らなかった。
+      check: Mio reads and hides the second letter first. The visitor receives only the first.
+    - text: 真夜中までに明かりが消えたら、外に出ず、夜明けまで待ってください。
+      check: If the light goes out before midnight, stay indoors and wait until dawn.
+- metadata:
+    book_id: lighthouse-es-zh
+    source_title: La vigilia del faro
+    target_title: 燈塔守夜
+    source_language: es
+    target_language: zh-Hant
+    author: Babel Quill
+  rules:
+    glossary:
+      - source_term: Inés
+        preferred: 伊內斯
+  passages:
+    - text: Inés contó tres barcas en el muelle. Había otra junto al faro.
+      check: 伊內斯 compte trois embarcations au quai et une autre près du phare.
+    - text: No abrió la ventana porque todavía llovía.
+      check: La fenêtre reste fermée et il pleut encore.
+    - text: «Espera aquí cinco minutos», dijo Inés. «Volveré pronto».
+      check: 伊內斯 demande cinq minutes d’attente et annonce son retour.
+    - text: >-
+        Sobre la mesa había dos cartas. La primera había llegado ayer, enviada por el farero.
+        La vecina trajo la segunda aquella mañana. Inés leyó primero la segunda carta y la escondió
+        debajo de su taza. Cuando llamaron a la puerta, solo le entregó al visitante la primera.
+        El visitante se marchó sin enterarse de lo que había debajo de la taza.
+      check: La deuxième lettre est lue et cachée. Le visiteur ne reçoit que la première.
+    - text: Si se apaga la luz antes de medianoche, quédate en casa y espera hasta el amanecer.
+      check: Si la lumière s’éteint avant minuit, il faut rester chez soi jusqu’à l’aube. Le texte utilise les caractères traditionnels.

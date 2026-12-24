@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 from babel_quill.cli import app
 from babel_quill.pipeline import workflow
 from babel_quill.storage.local import Workspace
-from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.llama_cpp import LlamaCppClient, LlamaSettings
 from babel_quill.translation.review import REVIEW_REPORT, ReviewReport
 from babel_quill.translation.review_alerts import alerts_for, repair_percent
 from babel_quill.translation.review_config import ReviewSettings
@@ -90,7 +90,7 @@ def test_local_run_reviews_only_alerts_and_resumes_without_duplicate_revisions(
     review.write_text(ReviewSettings(reviewer=reviewer).model_dump_json())
     calls = []
 
-    def request(self: LlamaCppProvider, route: str, payload=None):
+    def request(self: LlamaCppClient, route: str, payload=None):
         if route == "/props":
             return {
                 "build_info": self.settings.runtime_build + "-test",
@@ -119,7 +119,7 @@ def test_local_run_reviews_only_alerts_and_resumes_without_duplicate_revisions(
             "choices": [{"message": {"content": answer}, "finish_reason": "stop"}],
         }
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     source = tmp_path / "source.txt"
     source.write_text("Лена купила три яблока.\n\nМоре было спокойным.", encoding="utf-8")
     metadata = tmp_path / "book.yaml"

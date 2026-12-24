@@ -7,8 +7,8 @@ from babel_quill.models.language import LANGTAG
 
 @dataclass(frozen=True)
 class LanguageProfile:
-    script: str
-    ocr_model: str
+    script: str | None
+    ocr_model: str | None
     chapter_pattern: str
     section_pattern: str
     dialogue_pattern: str = r"^[—–]\s*"
@@ -19,6 +19,9 @@ class LanguageProfile:
 
 
 RUSSIAN = LanguageProfile("Cyrl", "rus", r"(?i)^(глава\s+.+|пролог|эпилог)$", r"(?i)^часть\s+.+$")
+GENERIC_TEXT = LanguageProfile(
+    None, None, r"(?!)", r"(?!)", word_separator="\n", join_pages=False, min_letters=6
+)
 PROFILES = {
     "ru": RUSSIAN,
     "de": LanguageProfile(
@@ -43,11 +46,13 @@ PROFILES = {
 }
 
 
-def profile_for(tag: str) -> LanguageProfile:
+def profile_for(tag: str, *, generic_text: bool = False) -> LanguageProfile:
     if tag in PROFILES:
         return PROFILES[tag]
     profile = PROFILES.get(tag.split("-", 1)[0])
     match = LANGTAG.fullmatch(tag.lower())
-    if profile and match and match["script"] in (None, profile.script.lower()):
+    if profile and profile.script and match and match["script"] in (None, profile.script.lower()):
         return profile
+    if generic_text:
+        return GENERIC_TEXT
     raise ValueError(f"Profil de langue source indisponible : {tag}")

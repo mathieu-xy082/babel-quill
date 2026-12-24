@@ -5,9 +5,13 @@ from babel_quill.config import GlossaryEntry
 
 
 def select_terms(
-    russian: str, entries: Iterable[GlossaryEntry], aliases: dict[str, str] | None = None
+    source_text: str,
+    entries: Iterable[GlossaryEntry],
+    aliases: dict[str, str] | None = None,
+    *,
+    standalone_forms: bool = True,
 ) -> dict[str, str]:
-    source = russian.casefold()
+    source = source_text.casefold()
     canonical = {}
     forms = {}
     for entry in entries:
@@ -20,6 +24,10 @@ def select_terms(
         for term, preferred in forms.items()
         if term.strip()
         and preferred not in canonical.values()
-        and re.search(rf"(?<!\w){re.escape(term)}(?!\w)", russian, re.IGNORECASE)
+        and (
+            re.search(rf"(?<!\w){re.escape(term)}(?!\w)", source_text, re.IGNORECASE)
+            if standalone_forms
+            else term.casefold() in source
+        )
     }
     return {**canonical, **additional}

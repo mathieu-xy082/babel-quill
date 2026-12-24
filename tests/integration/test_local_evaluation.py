@@ -9,7 +9,7 @@ from babel_quill.config import GlossaryEntry
 from babel_quill.models.document import ProviderMetadata, Revision, digest
 from babel_quill.translation.evaluation import ReportRow, Usage, cases_for, compare, load_report
 from babel_quill.translation.jobs import Batch, Context, Item
-from babel_quill.translation.providers.llama_cpp import completion_payload, matching_terms
+from babel_quill.translation.providers.hymt import completion_payload, matching_terms
 from babel_quill.translation.reference_dataset import CHR_F, Corpus, ReferenceUnit
 
 

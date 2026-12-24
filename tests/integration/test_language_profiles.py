@@ -11,7 +11,7 @@ from babel_quill.config import Rules
 from babel_quill.extraction import readers
 from babel_quill.language_profiles import profile_for
 from babel_quill.models.document import Book, LanguagePair
-from babel_quill.preprocessing.normalize import kind_for
+from babel_quill.preprocessing.normalize import kind_for, normalize
 from babel_quill.translation.jobs import Job, plan
 from babel_quill.translation.review_alerts import scan_book
 
@@ -156,3 +156,19 @@ def test_source_profile_and_editorial_rules() -> None:
     assert kind_for("Kapitel 2", Rules(), profile_for("de")) == "chapter"
     with pytest.raises(ValueError, match="Profil de langue source indisponible"):
         profile_for("ja-Latn")
+
+
+def test_native_pdf_without_specialized_language_profile(tmp_path: Path) -> None:
+    source = tmp_path / "source.pdf"
+    sentence = "El puerto estaba tranquilo."
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((42, 100), sentence)
+        pdf.save(source)
+    pair = LanguagePair(source_language="es-ES", target_language="fr")
+    rules = Rules(chapter_pattern=r"El puerto estaba tranquilo\.")
+    extracted = readers.extract(source, rules, pair=pair)
+    document = normalize(extracted, rules)
+    assert document.pair == pair and not document.issues
+    assert [(unit.source_text, unit.paragraph_type) for unit in document.units] == [
+        (sentence, "chapter")
+    ]

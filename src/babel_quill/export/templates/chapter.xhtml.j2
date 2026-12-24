@@ -15,17 +15,17 @@
 <div class="pair{% if aligned %} pair-segmented{% endif %}" id="{{ p.paragraph_id }}"{% if p.paragraph_type == "note" %} epub:type="footnote"{% endif %}>
   {% if aligned %}
   {% for pair in aligned %}
-  <p class="source {{ p.paragraph_type }}" lang="{{ source_language }}" xml:lang="{{ source_language }}">{{ marked[loop.index0] if marked else pair.source_text }}</p>
-  <p class="translation {{ p.paragraph_type }}" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ pair.translation_text }}</p>
+  <p class="source {{ p.paragraph_type }}" dir="auto" lang="{{ source_language }}" xml:lang="{{ source_language }}">{{ marked[loop.index0] if marked else pair.source_text }}</p>
+  <p class="translation {{ p.paragraph_type }}" dir="auto" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ pair.translation_text }}</p>
   {% endfor %}
   {% else %}
   {% if tag == 'hr' %}
   <hr class="source separator"/>
   {% else %}
-  <{{ tag }} class="source {{ p.paragraph_type }}" lang="{{ source_lang }}" xml:lang="{{ source_lang }}">{{ rich[p.paragraph_id] if p.epub else (marked[0] if marked else p.source_text) }}</{{ tag }}>
+  <{{ tag }} class="source {{ p.paragraph_type }}" dir="auto" lang="{{ source_lang }}" xml:lang="{{ source_lang }}">{{ rich[p.paragraph_id] if p.epub else (marked[0] if marked else p.source_text) }}</{{ tag }}>
   {% endif %}
   {% if p.translation_text %}
-  <{{ tag }} class="translation {{ p.paragraph_type }}" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ p.translation_text }}</{{ tag }}>
+  <{{ tag }} class="translation {{ p.paragraph_type }}" dir="auto" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ p.translation_text }}</{{ tag }}>
   {% elif p.translatable %}
   <p class="translation" lang="fr" xml:lang="fr">[Traduction en attente]</p>
   {% endif %}

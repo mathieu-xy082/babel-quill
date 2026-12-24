@@ -5,8 +5,8 @@
   {% if preview %}<p class="notice">Édition partielle · aperçu</p>{% endif %}
   {% if synthetic %}<p class="notice">Contenu de test synthétique</p>{% endif %}
   {% if cover %}<img class="cover" src="{{ cover }}" alt="{{ metadata.target_title }}" lang="{{ metadata.target_language }}" xml:lang="{{ metadata.target_language }}"/>{% endif %}
-  <h1 lang="{{ metadata.source_language }}" xml:lang="{{ metadata.source_language }}">{{ metadata.source_title }}</h1>
-  <p class="translation" lang="{{ metadata.target_language }}" xml:lang="{{ metadata.target_language }}">{{ metadata.target_title }}</p>
+  <h1 dir="auto" lang="{{ metadata.source_language }}" xml:lang="{{ metadata.source_language }}">{{ metadata.source_title }}</h1>
+  <p class="translation" dir="auto" lang="{{ metadata.target_language }}" xml:lang="{{ metadata.target_language }}">{{ metadata.target_title }}</p>
   <p>{{ metadata.author }}</p>
   {% if metadata.source_edition %}<p>{{ metadata.source_edition }}</p>{% endif %}
   {% if metadata.publication_year %}<p>Publication originale · {{ metadata.publication_year }}</p>{% endif %}

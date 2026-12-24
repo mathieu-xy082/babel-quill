@@ -51,6 +51,8 @@ def txt(data: bytes, source_id: str, rules: Rules, ocr: OCR | None) -> list[Page
 
 
 def tesseract(page: pymupdf.Page, *, profile: LanguageProfile = RUSSIAN) -> list[RawBlock]:
+    if profile.ocr_model is None:
+        raise ValueError("Aucun modèle Tesseract configuré pour ce profil")
     image = page.get_pixmap(dpi=300)
     try:
         result = subprocess.run(
@@ -282,7 +284,7 @@ def extract(
     extractor = EXTRACTORS.get(path.suffix.lower())
     if extractor is None:
         raise ValueError(f"Format non pris en charge : {path.suffix}")
-    profile = profile_for(pair.source_language)
+    profile = profile_for(pair.source_language, generic_text=True)
     if rules.min_letters is None:
         rules = rules.model_copy(update={"min_letters": profile.min_letters})
     try:

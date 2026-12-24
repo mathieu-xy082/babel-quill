@@ -22,7 +22,7 @@ from babel_quill.storage.local import Workspace
 from babel_quill.translation.glossary import select_terms
 from babel_quill.translation.glossary_build import with_generated_glossary
 from babel_quill.translation.jobs import replace_paragraphs
-from babel_quill.translation.providers.llama_cpp import SAMPLING, LlamaCppProvider
+from babel_quill.translation.providers.llama_cpp import LlamaCppClient
 from babel_quill.translation.review_alerts import Alert, alerts_for, repair_percent
 from babel_quill.translation.review_config import ReviewSettings
 from babel_quill.translation.review_model import (
@@ -30,7 +30,7 @@ from babel_quill.translation.review_model import (
     Decision,
     InvalidReview,
     propose,
-    review_provider,
+    review_client,
 )
 
 REVIEW_REPORT = "local-review.json"
@@ -63,7 +63,7 @@ class ReviewReport(Model):
 
 def check_stage(
     checkpoints: Workspace,
-    provider: LlamaCppProvider,
+    client: LlamaCppClient,
     stage: Literal["correct", "verify"],
     russian: str,
     french: str,
@@ -71,13 +71,18 @@ def check_stage(
     terms: dict[str, str],
     previous: str,
 ) -> ReviewStep:
-    config = {key: value for key, value in provider.configuration.items() if key not in SAMPLING}
-    config.update({"temperature": 0.0, "seed": 42, "stage": stage})
+    config = {
+        **client.server_configuration,
+        **client.placement,
+        "temperature": 0.0,
+        "seed": 42,
+        "stage": stage,
+    }
     key = digest(
         json.dumps(
             [
                 REVIEW_PROMPT,
-                provider.settings.model,
+                client.settings.model,
                 config,
                 russian,
                 french,
@@ -97,7 +102,7 @@ def check_stage(
     start = time.monotonic()
     try:
         answer, completion = propose(
-            provider,
+            client,
             stage=stage,
             russian=russian,
             french=french,
@@ -113,7 +118,7 @@ def check_stage(
         seconds=time.monotonic() - start,
         metadata=ProviderMetadata(
             provider="llama-cpp-review",
-            model=provider.settings.model,
+            model=client.settings.model,
             ai_assisted=True,
             prompt_version=REVIEW_PROMPT,
             input_hash=key,
@@ -156,7 +161,7 @@ def apply_checked(
 
 def review_passage(
     checkpoints: Workspace,
-    provider: LlamaCppProvider | None,
+    client: LlamaCppClient | None,
     *,
     identifier: str,
     russian: str,
@@ -181,10 +186,10 @@ def review_passage(
     current = alerts_for(russian, deterministic, terms, verse=verse)
     corrected = deterministic
     correction = verification = None
-    if provider is not None and current:
+    if client is not None and current:
         correction = check_stage(
             checkpoints,
-            provider,
+            client,
             "correct",
             russian,
             deterministic,
@@ -196,10 +201,10 @@ def review_passage(
             correction, russian, deterministic, current, terms, verse
         )
     final = corrected
-    if provider is not None and (corrected != french or current):
+    if client is not None and (corrected != french or current):
         verification = check_stage(
             checkpoints,
-            provider,
+            client,
             "verify",
             russian,
             corrected,
@@ -244,7 +249,7 @@ def review_book(
     updates = {}
     outcomes = []
     with ExitStack() as servers:
-        provider = None
+        client = None
         for paragraph in units:
             base = next(
                 (
@@ -261,15 +266,15 @@ def review_book(
             terms = select_terms(russian, rules.glossary)
             verse = paragraph.paragraph_type == "verse"
             if (
-                provider is None
+                client is None
                 and settings.reviewer is not None
                 and french
                 and alerts_for(russian, french, terms, verse=verse)
             ):
-                provider = servers.enter_context(review_provider(work, settings))
+                client = servers.enter_context(review_client(settings))
             result = review_passage(
                 checkpoints,
-                provider,
+                client,
                 identifier=paragraph.paragraph_id,
                 russian=russian,
                 french=french,

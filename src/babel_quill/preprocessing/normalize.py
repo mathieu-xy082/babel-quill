@@ -69,7 +69,7 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
             issues=document.epub.issues,
             epub_toc=document.epub.toc,
         )
-    profile = profile_for(document.pair.source_language)
+    profile = profile_for(document.pair.source_language, generic_text=True)
     repeated: Counter[tuple[str, str]] = Counter()
     page_numbers: Counter[tuple[str, int]] = Counter()
     for page in document.pages:
