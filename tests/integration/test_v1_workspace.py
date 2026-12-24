@@ -9,7 +9,7 @@ from babel_quill.cli import app
 from babel_quill.pipeline import workflow
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.budget import BUDGET_FILE
-from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.llama_cpp import LlamaCppClient, LlamaSettings
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "workspace-v050"
 
@@ -52,7 +52,7 @@ def test_v050_workspace_resumes_existing_local_response(
             "default_generation_settings": {"n_ctx": settings.context_tokens},
         }
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     resumed = runner.invoke(app, [*args, "translate-local", str(config)])
     assert resumed.exit_code == 0, resumed.exception
     final = list(workflow.current_book(work).paragraphs())

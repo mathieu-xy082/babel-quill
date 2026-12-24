@@ -30,17 +30,18 @@ from babel_quill.translation.glossary_build import (
     with_generated_glossary,
 )
 from babel_quill.translation.jobs import Job, Results, plan
+from babel_quill.translation.providers.hymt import HyMTProvider
 from babel_quill.translation.providers.hymt_languages import hymt_languages
-from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.llama_cpp import LlamaCppClient, LlamaSettings
 from babel_quill.translation.providers.llama_hardware import detect_hardware
-from babel_quill.translation.providers.llama_runtime import managed_provider
+from babel_quill.translation.providers.llama_runtime import managed_client
 from babel_quill.translation.providers.llama_selection import AutoSettings, select
 from babel_quill.translation.providers.local import SyntheticProvider
 from babel_quill.translation.providers.openai import Limits, OpenAIProvider, request_fingerprint
 from babel_quill.translation.review import REVIEW_REPORT, review_book
 from babel_quill.translation.review_alerts import scan_book
 from babel_quill.translation.review_config import ReviewSettings
-from babel_quill.translation.review_model import review_provider
+from babel_quill.translation.review_model import review_client
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 
@@ -317,7 +318,7 @@ def glossary_local(
     book = workflow.current_book(work)
     if book.metadata.pair != LEGACY_PAIR:
         raise ValueError("Le glossaire automatique est réservé au couple russe–français")
-    with review_provider(work, settings) as provider:
+    with review_client(settings) as provider:
         if provider is None:
             raise ValueError("Indiquer un modèle local pour fabriquer le glossaire")
         generated = build_glossary(work, book, rules, provider, limit)
@@ -360,12 +361,12 @@ def translate_local(
     try:
         if job.batches:
             server = (
-                managed_provider(work, settings, typer.echo)
+                managed_client(settings, typer.echo)
                 if isinstance(settings, AutoSettings)
-                else nullcontext(LlamaCppProvider(work, settings))
+                else nullcontext(LlamaCppClient(settings))
             )
-            with server as provider:
-                workflow.translate(work, book, job, provider)
+            with server as client:
+                workflow.translate(work, book, job, HyMTProvider(work, client))
     finally:
         current = workflow.current_book(work)
         _, rules = state(ctx)

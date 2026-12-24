@@ -13,7 +13,7 @@ from babel_quill.cli import app
 from babel_quill.pipeline import workflow
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.providers import llama_hardware, llama_runtime, llama_selection
-from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.llama_cpp import LlamaCppClient, LlamaSettings
 from babel_quill.translation.providers.llama_hardware import GPU, Hardware, available_ram
 from babel_quill.translation.providers.llama_selection import AutoSettings, Candidate, select
 
@@ -99,7 +99,7 @@ def test_preview_tolerates_missing_weight_without_starting_server(
 
 @pytest.mark.parametrize("corrupted", [False, True])
 def test_falls_back_before_inference(
-    auto: AutoSettings, work: Workspace, monkeypatch: pytest.MonkeyPatch, corrupted: bool
+    auto: AutoSettings, monkeypatch: pytest.MonkeyPatch, corrupted: bool
 ) -> None:
     monkeypatch.setattr(llama_runtime, "detect_hardware", lambda: Hardware(7000))
     monkeypatch.setattr(llama_runtime, "local_port", lambda: 8088)
@@ -110,7 +110,7 @@ def test_falls_back_before_inference(
 
     @contextmanager
     def launch(
-        work: Workspace, auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
+        auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
     ) -> Iterator[LlamaSettings]:
         launched.append(settings.model)
         if settings.model == llama_selection.HY_MT3_7B.alias:
@@ -119,7 +119,7 @@ def test_falls_back_before_inference(
 
     monkeypatch.setattr(llama_runtime, "launch", launch)
     report: list[str] = []
-    with llama_runtime.managed_provider(work, auto, report.append) as provider:
+    with llama_runtime.managed_client(auto, report.append) as provider:
         assert provider.model == llama_selection.HY_MT3_1_8B.alias
     assert launched == (
         [llama_selection.HY_MT3_1_8B.alias]
@@ -130,7 +130,7 @@ def test_falls_back_before_inference(
 
 
 def test_inference_failure_releases_current_server_without_switching(
-    auto: AutoSettings, work: Workspace, monkeypatch: pytest.MonkeyPatch
+    auto: AutoSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(llama_runtime, "detect_hardware", lambda: Hardware(7000))
     monkeypatch.setattr(llama_runtime, "local_port", lambda: 8088)
@@ -138,7 +138,7 @@ def test_inference_failure_releases_current_server_without_switching(
 
     @contextmanager
     def launch(
-        work: Workspace, auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
+        auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
     ) -> Iterator[LlamaSettings]:
         events.append(("start", settings.model))
         try:
@@ -149,7 +149,7 @@ def test_inference_failure_releases_current_server_without_switching(
     monkeypatch.setattr(llama_runtime, "launch", launch)
     with (
         pytest.raises(ValueError, match="Génération interrompue"),
-        llama_runtime.managed_provider(work, auto, lambda message: None),
+        llama_runtime.managed_client(auto, lambda message: None),
     ):
         raise ValueError("Génération interrompue")
     alias = llama_selection.HY_MT3_7B.alias
@@ -171,15 +171,15 @@ def test_run_uses_auto_and_records_profile(
 
     @contextmanager
     def launch(
-        work: Workspace, auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
-    ) -> Iterator[LlamaCppProvider]:
+        auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
+    ) -> Iterator[LlamaCppClient]:
         events.append("launch")
         try:
-            yield LlamaCppProvider(work, settings, verified_placement={"gpu_layers": 0})
+            yield LlamaCppClient(settings, verified_placement={"gpu_layers": 0})
         finally:
             events.append("stop")
 
-    def request(self: LlamaCppProvider, route: str, payload: object = None) -> object:
+    def request(self: LlamaCppClient, route: str, payload: object = None) -> object:
         if route == "/props":
             return {
                 "build_info": self.settings.runtime_build + "-test",
@@ -195,7 +195,7 @@ def test_run_uses_auto_and_records_profile(
         }
 
     monkeypatch.setattr(llama_runtime, "launch", launch)
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     args = [
         "--workspace",
         str(work.root),

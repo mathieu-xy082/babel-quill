@@ -14,7 +14,8 @@ from babel_quill.models.document import Book, LanguagePair, digest
 from babel_quill.pipeline import workflow
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.jobs import plan
-from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
+from babel_quill.translation.providers.hymt import HyMTProvider
+from babel_quill.translation.providers.llama_cpp import LlamaCppClient, LlamaSettings
 
 
 @pytest.fixture
@@ -65,7 +66,7 @@ def test_local_cli_resume_preserves_approval_and_reuses_checkpoint(
             return response(settings, "Phrase interrompue", "length")
         return response(settings, "Une phrase fictive.")
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     config = work.path("llama.yaml")
     config.write_text(settings.model_dump_json(), encoding="utf-8")
@@ -79,7 +80,7 @@ def test_local_cli_resume_preserves_approval_and_reuses_checkpoint(
     rules_path.write_text(json.dumps(rules_data, ensure_ascii=False), encoding="utf-8")
     rules = Rules.model_validate(rules_data)
     job = plan(before, rules, "faithful", 12_000, 1, force=True)
-    LlamaCppProvider(work, settings).translate(job.batches[0])
+    HyMTProvider(work, LlamaCppClient(settings)).translate(job.batches[0])
 
     runner = CliRunner()
     args = [
@@ -115,15 +116,15 @@ def test_local_cli_resume_preserves_approval_and_reuses_checkpoint(
 
 
 def test_local_provider_checks_weights_before_connecting(
-    monkeypatch: pytest.MonkeyPatch, work: Workspace, settings: LlamaSettings
+    monkeypatch: pytest.MonkeyPatch, settings: LlamaSettings
 ) -> None:
     def request(*args):
         pytest.fail("Des poids modifiés doivent être détectés avant la connexion")
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     settings.model_path.write_bytes(b"changed")
     with pytest.raises(ValueError, match="SHA"):
-        LlamaCppProvider(work, settings)
+        LlamaCppClient(settings)
 
 
 def test_local_provider_rejects_empty_response(
@@ -132,8 +133,8 @@ def test_local_provider_rejects_empty_response(
     def request(self, route, payload=None):
         return properties(settings) if route == "/props" else response(settings, "  ")
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
-    provider = LlamaCppProvider(work, settings)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
+    provider = HyMTProvider(work, LlamaCppClient(settings))
     batch = plan(prepared, Rules(), "faithful", batch_size=1).batches[0]
     with pytest.raises(ValueError, match="Traduction vide"):
         provider.translate(batch)
@@ -147,13 +148,13 @@ def test_local_provider_flags_abnormally_short_output(
     def request(self, route, payload=None):
         return properties(settings) if route == "/props" else response(settings, "Un nom.")
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     batch = plan(prepared, Rules(), "faithful", batch_size=1).batches[0]
     item = batch.items[0]
     russian = ("Ветер шумел в ветвях. " * 7).strip()
     changed = item.model_copy(update={"source_text": russian, "source_hash": digest(russian)})
     batch = batch.model_copy(update={"items": [changed]})
-    result, metadata = LlamaCppProvider(work, settings).translate(batch)
+    result, metadata = HyMTProvider(work, LlamaCppClient(settings)).translate(batch)
     assert result.results[0].id == item.id
     assert result.results[0].issues
     assert metadata.provider == "llama-cpp" and metadata.output_tokens == 6
@@ -165,7 +166,7 @@ def test_run_uses_configured_local_provider(
     def request(self, route, payload=None):
         return properties(settings) if route == "/props" else response(settings, "Une phrase.")
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     config = tmp_path / "llama.yaml"
     config.write_text(settings.model_dump_json(), encoding="utf-8")
     source = tmp_path / "source.txt"
@@ -303,10 +304,10 @@ def test_multilingual_local_run_resumes_with_glossary_and_approval(
             return response(settings, "Incomplete", "length")
         return response(settings, translations[2])
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
     book = workflow.current_book(work)
     job = plan(book, rules, "faithful", 12000, 1)
-    LlamaCppProvider(work, settings).translate(job.batches[0])
+    HyMTProvider(work, LlamaCppClient(settings)).translate(job.batches[0])
 
     incomplete = runner.invoke(app, [*run, "--local-config", str(config)])
     assert "tronquée" in str(incomplete.exception)
@@ -352,8 +353,8 @@ def test_multilingual_local_checkpoints_are_separate_for_full_language_pairs(
         calls.append(payload["messages"][0]["content"])
         return response(settings, f"Result {len(calls)}")
 
-    monkeypatch.setattr(LlamaCppProvider, "request", request)
-    provider = LlamaCppProvider(work, settings)
+    monkeypatch.setattr(LlamaCppClient, "request", request)
+    provider = HyMTProvider(work, LlamaCppClient(settings))
     german_british = batch.model_copy(
         update={"languages": LanguagePair(source_language="de", target_language="en-GB")}
     )

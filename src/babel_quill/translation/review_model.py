@@ -6,10 +6,9 @@ from typing import Literal
 from pydantic import Field, ValidationError
 
 from babel_quill.models.document import Model
-from babel_quill.storage.local import Workspace
-from babel_quill.translation.providers.llama_cpp import Completion, LlamaCppProvider, verify_weights
+from babel_quill.translation.providers.llama_cpp import Completion, LlamaCppClient, verify_weights
 from babel_quill.translation.providers.llama_hardware import available_gpus
-from babel_quill.translation.providers.llama_runtime import launch_provider, local_port
+from babel_quill.translation.providers.llama_runtime import launch_server, local_port
 from babel_quill.translation.review_config import ReviewSettings
 
 REVIEW_PROMPT = "ru-fr-edit-3"
@@ -37,12 +36,12 @@ class Decision(Model):
 
 
 @contextmanager
-def review_provider(work: Workspace, config: ReviewSettings) -> Iterator[LlamaCppProvider | None]:
+def review_client(config: ReviewSettings) -> Iterator[LlamaCppClient | None]:
     settings = config.reviewer
     if settings is None:
         yield None
     elif config.server_path is None:
-        yield LlamaCppProvider(work, settings)
+        yield LlamaCppClient(settings)
     else:
         path = settings.model_path.expanduser().resolve()
         settings = settings.model_copy(update={"model_path": path})
@@ -56,20 +55,19 @@ def review_provider(work: Workspace, config: ReviewSettings) -> Iterator[LlamaCp
             else None
         )
         settings = settings.model_copy(update={"port": local_port()})
-        with launch_provider(
-            work,
+        with launch_server(
             settings,
             server_path=config.server_path,
             threads=config.threads,
             startup_timeout=config.startup_timeout,
             gpu=gpu,
             layers=config.gpu_layers if gpu else 0,
-        ) as provider:
-            yield provider
+        ) as client:
+            yield client
 
 
 def propose(
-    provider: LlamaCppProvider,
+    client: LlamaCppClient,
     *,
     stage: Literal["correct", "verify"],
     russian: str,
@@ -96,7 +94,7 @@ def propose(
             "Le français précédent est fourni pour aider à contrôler ce qui a changé."
         )
     return structured_review(
-        provider,
+        client,
         Decision,
         instructions,
         {
@@ -110,11 +108,11 @@ def propose(
 
 
 def structured_review[T: Model](
-    provider: LlamaCppProvider, output: type[T], instructions: str, data: dict[str, object]
+    client: LlamaCppClient, output: type[T], instructions: str, data: dict[str, object]
 ) -> tuple[T, Completion]:
     payload: dict[str, object] = {
-        "model": provider.settings.model,
-        "max_tokens": provider.settings.output_tokens,
+        "model": client.settings.model,
+        "max_tokens": client.settings.output_tokens,
         "temperature": 0.0,
         "seed": 42,
         "cache_prompt": False,
@@ -124,11 +122,10 @@ def structured_review[T: Model](
             {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
         ],
     }
-    response = provider.request("/v1/chat/completions", payload)
     try:
-        completion = Completion.model_validate(response)
+        completion = client.complete(payload)
         choice = completion.choices[0]
-        if completion.model != provider.settings.model or choice.finish_reason != "stop":
+        if completion.model != client.settings.model or choice.finish_reason != "stop":
             raise InvalidReview("Réponse de relecture incomplète ou modèle inattendu")
         return output.model_validate_json(choice.message.content or ""), completion
     except ValidationError as error:

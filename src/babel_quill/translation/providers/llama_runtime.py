@@ -10,9 +10,8 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from babel_quill.storage.local import Workspace
 from babel_quill.translation.providers.llama_cpp import (
-    LlamaCppProvider,
+    LlamaCppClient,
     LlamaSettings,
     verify_weights,
 )
@@ -86,10 +85,9 @@ def stop(process: subprocess.Popen[bytes]) -> None:
 
 @contextmanager
 def launch(
-    work: Workspace, auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
-) -> Iterator[LlamaCppProvider]:
-    with launch_provider(
-        work,
+    auto: AutoSettings, settings: LlamaSettings, candidate: Candidate
+) -> Iterator[LlamaCppClient]:
+    with launch_server(
         settings,
         server_path=auto.server_path,
         threads=auto.threads,
@@ -97,13 +95,12 @@ def launch(
         layers=candidate.placement.layers,
         gpu=candidate.gpu,
         quantization="Q4_K_M",
-    ) as provider:
-        yield provider
+    ) as client:
+        yield client
 
 
 @contextmanager
-def launch_provider(
-    work: Workspace,
+def launch_server(
     settings: LlamaSettings,
     *,
     server_path: Path,
@@ -112,7 +109,7 @@ def launch_provider(
     layers: Layers,
     gpu: GPU | None,
     quantization: str | None = None,
-) -> Iterator[LlamaCppProvider]:
+) -> Iterator[LlamaCppClient]:
     api_key = secrets.token_urlsafe(24)
     environment = {
         key: value
@@ -173,8 +170,7 @@ def launch_provider(
         try:
             wait_for_load(process, settings.port, startup_timeout, log)
             actual_layers = check_layers(log, layers)
-            yield LlamaCppProvider(
-                work,
+            yield LlamaCppClient(
                 settings,
                 api_key=api_key,
                 verified_placement={
@@ -191,9 +187,7 @@ def launch_provider(
 
 
 @contextmanager
-def managed_provider(
-    work: Workspace, auto: AutoSettings, report: Callable[[str], None]
-) -> Iterator[LlamaCppProvider]:
+def managed_client(auto: AutoSettings, report: Callable[[str], None]) -> Iterator[LlamaCppClient]:
     server_path = auto.server_path.expanduser()
     if not server_path.is_file() or not os.access(server_path, os.X_OK):
         raise ValueError(f"Exécutable llama-server absent ou inaccessible · {auto.server_path}")
@@ -225,11 +219,11 @@ def managed_provider(
                     continue
                 verified.add(candidate.path)
             try:
-                provider = servers.enter_context(launch(work, auto, settings, candidate))
+                client = servers.enter_context(launch(auto, settings, candidate))
             except (ValueError, OSError) as error:
                 report(f"{candidate.describe()} · échec du chargement · {error}")
                 continue
             report(f"Profil chargé · {candidate.describe()}")
-            yield provider
+            yield client
             return
     raise ValueError("Aucun profil Hy‑MT3 utilisable avec les ressources et les poids locaux")
