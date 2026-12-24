@@ -1,7 +1,7 @@
 import json
 from collections import defaultdict
 from collections.abc import Iterator
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import (
     AliasChoices,
@@ -138,6 +138,7 @@ class Batch(Model):
 
 
 class Job(LanguageSnapshot):
+    schema_version: Literal[1, 2] = 1
     book_id: Identifier
     batches: list[Batch]
 
@@ -270,11 +271,11 @@ def plan(
     if chapters and not chapters <= available:
         raise ValueError("Chapitre inconnu")
     batches: list[Batch] = []
-    languages = book.metadata.pair if book.schema_version == 2 else None
+    languages = book.metadata.pair if book.schema_version != 1 else None
     for chapter in book.chapters:
         if chapters and chapter.chapter_id not in chapters:
             continue
-        group = [p for section in chapter.sections for p in section.paragraphs]
+        group = [p for section in chapter.sections for p in section.paragraphs if p.translatable]
         pending: list[tuple[int, Item]] = []
         for i, paragraph in enumerate(group):
             current = paragraph.current
@@ -322,7 +323,7 @@ def plan(
                     batches.extend(split_batch(compact, limit))
             del pending[:count]
     return Job(
-        schema_version=book.schema_version,
+        schema_version=2 if languages else 1,
         languages=languages,
         book_id=book.metadata.book_id,
         batches=batches,

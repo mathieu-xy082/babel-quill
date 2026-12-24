@@ -36,6 +36,21 @@ pdm run babel-quill export --preview --check-preview
 
 Avec une source TXT, déposer un fichier UTF-8 et séparer les paragraphes par des lignes vides. Dans `extracted.json`, la numérotation commence à 1. Consulter `normalized.json` pour voir les corrections et leurs localisations, puis `validation.json` pour les points à revoir.
 
+#### Importer un EPUB
+
+Utilisez un EPUB 3 à mise en page adaptable, sans chiffrement, et un fichier de métadonnées avec les titres et les langues de votre édition bilingue. Le premier import dans un espace de travail exige ces métadonnées. Le lecteur suit l’ordre du `spine` et garde le sommaire hiérarchique, les titres, les emphases, les liens internes et les notes balisées dans les documents de lecture. Les illustrations locales PNG et JPEG restent à leur emplacement dans le texte source. [Ordre de lecture EPUB 3](https://www.w3.org/TR/epub-33/#sec-spine-elem)
+
+```bash
+pdm run babel-quill --workspace .babel-quill-work/mon-livre \
+  run mon-livre.epub metadata.yaml --preview --check-preview
+```
+
+Cette commande prépare un aperçu. Pour compléter l’édition, exportez les tâches et importez vos traductions, ou utilisez le fournisseur de traduction de votre choix parmi ceux compatibles avec le couple de langues. [Traduire et réviser](#traduire-et-réviser)
+
+Les ancrages renvoient au bloc bilingue correspondant. Les libellés du sommaire et les textes alternatifs des illustrations restent dans la langue source. Les liens externes conservent leur texte. L’édition générée applique la feuille de style de Babel Quill. Les options `--ocr`, `--segments` et les couleurs grammaticales sont réservées aux parcours compatibles décrits plus loin.
+
+Ce premier import couvre les documents de lecture XHTML et les images PNG/JPEG. Les EPUB à mise en page fixe, les tables, les listes, le SVG et les autres médias intégrés au contenu produisent un diagnostic. Le lecteur refuse les archives dotées d’un manifeste de chiffrement, y compris celles qui l’utilisent pour des polices obfusquées. Les plafonds de lecture sont de 128 Mio pour le fichier, de 16 Mio par ressource lue et de 128 Mio au total après décompression. [Manifeste de chiffrement EPUB](https://www.w3.org/TR/epub-33/#sec-container-metainf)
+
 #### Choisir les langues
 
 L’import PDF et TXT dispose de profils source pour le russe, l’allemand et le japonais. Indiquez la paire dès `extract --metadata metadata.yaml` ou `run SOURCE metadata.yaml`. Les balises BCP 47 peuvent préciser l’écriture ou la région, comme `de-DE` ou `ja-Jpan-JP`. Les ouvrages historiques avec `title_ru` et `title_fr` utilisent la paire russe–français. [BCP 47](https://www.rfc-editor.org/rfc/rfc5646#section-2.2.9)

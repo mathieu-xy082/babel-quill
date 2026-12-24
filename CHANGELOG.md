@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Import reflowable, DRM-free EPUB 3 books through `extract` and `run`, following the source reading order.
+- Preserve the nested table of contents, headings, emphasis, internal links, footnotes, and embedded PNG and JPEG illustrations in the bilingual EPUB.
+- Report broken resource references and unsupported content before saving a new extraction.
+
 ## [0.6.0] - 2026-12-24 - Merge branch 'feat/language-profiles' into main
 
 ### Added

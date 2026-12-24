@@ -8,7 +8,8 @@
 {% if preview %}<p class="notice" lang="fr" xml:lang="fr">Édition partielle · aperçu</p>{% endif %}
 {% if synthetic %}<p class="notice" lang="fr" xml:lang="fr">Contenu de test synthétique</p>{% endif %}
 {% for p in paragraphs %}
-{% set tag = 'h1' if p.paragraph_type == 'chapter' else ('h2' if p.paragraph_type == 'section' else 'p') %}
+{% set tag = p.epub.tag if p.epub else ('h1' if p.paragraph_type == 'chapter' else ('h2' if p.paragraph_type == 'section' else 'p')) %}
+{% set source_lang = p.epub.language if p.epub else source_language %}
 {% set aligned = segments.get(p.paragraph_id) %}
 {% set marked = colored.get(p.paragraph_id) %}
 <div class="pair{% if aligned %} pair-segmented{% endif %}" id="{{ p.paragraph_id }}"{% if p.paragraph_type == "note" %} epub:type="footnote"{% endif %}>
@@ -18,17 +19,21 @@
   <p class="translation {{ p.paragraph_type }}" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ pair.translation_text }}</p>
   {% endfor %}
   {% else %}
-  <{{ tag }} class="source {{ p.paragraph_type }}" lang="{{ source_language }}" xml:lang="{{ source_language }}">{{ marked[0] if marked else p.source_text }}</{{ tag }}>
+  {% if tag == 'hr' %}
+  <hr class="source separator"/>
+  {% else %}
+  <{{ tag }} class="source {{ p.paragraph_type }}" lang="{{ source_lang }}" xml:lang="{{ source_lang }}">{{ rich[p.paragraph_id] if p.epub else (marked[0] if marked else p.source_text) }}</{{ tag }}>
+  {% endif %}
   {% if p.translation_text %}
   <{{ tag }} class="translation {{ p.paragraph_type }}" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ p.translation_text }}</{{ tag }}>
-  {% else %}
+  {% elif p.translatable %}
   <p class="translation" lang="fr" xml:lang="fr">[Traduction en attente]</p>
   {% endif %}
   {% endif %}
-  {% for ref in p.note_references if ref in anchors %}
+  {% for ref in p.note_references if not p.epub and ref in anchors %}
   <p lang="fr" xml:lang="fr"><a epub:type="noteref" href="{{ anchors[ref] }}">Note</a></p>
   {% endfor %}
-  {% for href in backlinks.get(p.paragraph_id, []) %}
+  {% for href in backlinks.get(p.paragraph_id, []) if not p.epub %}
   <p lang="fr" xml:lang="fr"><a href="{{ href }}">Retour au passage</a></p>
   {% endfor %}
   {% if enrich %}

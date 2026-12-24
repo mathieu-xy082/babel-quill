@@ -76,12 +76,15 @@ def bibliography(metadata: Path) -> Bibliography:
 def extract(
     ctx: typer.Context, source: Path, ocr: bool = False, metadata: Path | None = None
 ) -> None:
-    """Extraire un PDF ou un TXT en conservant la provenance."""
+    """Extraire un PDF, un TXT ou un EPUB en conservant la provenance."""
     work, rules = state(ctx)
     result = workflow.import_source(
         work, source, rules, ocr, bibliography(metadata) if metadata else None
     )
-    typer.echo(f"{len(result.pages)} page(s) · SHA-256 {result.source_id}")
+    count = (
+        f"{len(result.epub.units)} unités EPUB" if result.epub else f"{len(result.pages)} page(s)"
+    )
+    typer.echo(f"{count} · SHA-256 {result.source_id}")
 
 
 @app.command()

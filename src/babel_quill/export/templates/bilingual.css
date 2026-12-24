@@ -5,6 +5,8 @@
 .pair-segmented > .translation { margin-top: 0.1em; }
 .pair-segmented > .translation + .source { margin-top: 0.4em; }
 .source { font-style: normal; }
+.source img { max-width: 100%; height: auto; }
+.pair > pre.source { white-space: pre-wrap; }
 .translation { font-style: italic; }
 .pair > p { font-size: 1em; }
 .notice { font-weight: bold; }

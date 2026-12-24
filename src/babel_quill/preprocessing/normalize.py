@@ -11,6 +11,7 @@ from babel_quill.models.document import (
     Extracted,
     Issue,
     Kind,
+    Location,
     Normalized,
     Page,
     Unit,
@@ -55,6 +56,19 @@ def kind_for(text: str, rules: Rules, profile: LanguageProfile = RUSSIAN) -> Kin
 
 
 def normalize(document: Extracted, rules: Rules) -> Normalized:
+    if document.epub:
+        if rules.block_order or rules.boundaries or rules.note_links:
+            raise ValueError("Les corrections par page ne s’appliquent pas à une source EPUB")
+        return Normalized(
+            schema_version=3,
+            languages=document.languages,
+            source_id=document.source_id,
+            extraction_hash=digest(document.model_dump_json()),
+            units=document.epub.units,
+            audit=[],
+            issues=document.epub.issues,
+            epub_toc=document.epub.toc,
+        )
     profile = profile_for(document.pair.source_language)
     repeated: Counter[tuple[str, str]] = Counter()
     page_numbers: Counter[tuple[str, int]] = Counter()
@@ -220,7 +234,8 @@ def continuation_index(units: list[Unit], origin: BlockAddress) -> int:
         index
         for index, unit in enumerate(units)
         if any(
-            (loc.page, loc.order) == (origin.page, origin.order) for loc in unit.source_locations
+            isinstance(loc, Location) and (loc.page, loc.order) == (origin.page, origin.order)
+            for loc in unit.source_locations
         )
     ]
     if (
@@ -266,7 +281,9 @@ def can_join(before: Unit, after: Unit, previous: Page, current: Page) -> bool:
     first = after.source_locations[0]
     height = typical_line_height(current) or 12
     return bool(
-        before.paragraph_type in ("paragraph", "dialogue")
+        isinstance(first, Location)
+        and isinstance(last, Location)
+        and before.paragraph_type in ("paragraph", "dialogue")
         and after.paragraph_type == "paragraph"
         and first.page == last.page + 1
         and last.bbox

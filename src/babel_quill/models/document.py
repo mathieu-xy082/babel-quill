@@ -1,11 +1,11 @@
-"""Version 1 of the on-disk interchange format."""
+"""Versioned on-disk document models."""
 
 from __future__ import annotations
 
 import hashlib
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -41,7 +41,9 @@ NonEmpty = Annotated[Text, Field(min_length=1), AfterValidator(lambda value: val
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]*$")]
 Hash = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Status = Literal["pending", "translated", "revised", "verified", "approved", "failed"]
-Kind = Literal["paragraph", "dialogue", "chapter", "section", "separator", "verse", "note", "quote"]
+Kind = Literal[
+    "paragraph", "dialogue", "chapter", "section", "separator", "verse", "note", "quote", "image"
+]
 Pass = Literal["faithful", "literary", "verify", "harmonize"]
 PASSES: tuple[Pass, ...] = ("faithful", "literary", "verify", "harmonize")
 
@@ -61,7 +63,7 @@ LEGACY_PAIR = LanguagePair(source_language="ru", target_language="fr")
 
 
 class LanguageSnapshot(Model):
-    schema_version: Literal[1, 2] = 1
+    schema_version: Literal[1, 2, 3] = 1
     languages: LanguagePair | None = None
 
     @property
@@ -71,7 +73,7 @@ class LanguageSnapshot(Model):
     @model_validator(mode="after")
     def require_languages(self) -> LanguageSnapshot:
         if (self.languages is None) != (self.schema_version == 1):
-            raise ValueError("Le schéma v2 exige un couple de langues explicite")
+            raise ValueError("Les schémas v2 et v3 exigent un couple de langues explicite")
         return self
 
     @model_serializer(mode="wrap")
@@ -97,6 +99,55 @@ class Location(Model):
     confidence: float | None = Field(default=None, ge=0, le=100)
 
 
+class EpubLocation(Model):
+    source_id: Hash
+    resource: NonEmpty
+    order: int = Field(ge=1)
+    linear: bool
+    method: Literal["epub"] = "epub"
+
+
+SourceLocation = Annotated[Location | EpubLocation, Field(discriminator="method")]
+
+
+class EpubAddress(Model):
+    resource: NonEmpty
+    fragment: NonEmpty | None = None
+
+
+InlineTag = Literal["em", "strong", "sup", "sub", "i", "b", "code"]
+BlockTag = Literal["p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "hr"]
+
+
+class EpubRun(Model):
+    text: Text = ""
+    marks: tuple[InlineTag, ...] = ()
+    language: LanguageTag | None = None
+    link: EpubAddress | None = None
+    noteref: bool = False
+    image: Hash | None = None
+    alt: Text = ""
+
+
+class EpubMarkup(Model):
+    tag: BlockTag
+    language: LanguageTag
+    anchors: tuple[NonEmpty, ...] = ()
+    runs: list[EpubRun]
+
+
+class EpubImage(Model):
+    digest: Hash
+    media_type: Literal["image/png", "image/jpeg"]
+    data: str
+
+
+class EpubTocEntry(Model):
+    label: NonEmpty
+    target: EpubAddress | None = None
+    children: list[EpubTocEntry] = Field(default_factory=list)
+
+
 class Block(Model):
     location: Location
     text: Text
@@ -113,10 +164,24 @@ class Page(Model):
 class Extracted(LanguageSnapshot):
     source_id: Hash
     source_filename: Text
-    pages: list[Page] = Field(min_length=1)
+    pages: list[Page] = Field(default_factory=list)
+    epub: EpubSource | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = super().serialize(handler)
+        if self.epub is None:
+            data.pop("epub")
+        return data
 
     @model_validator(mode="after")
     def check_locations(self) -> Extracted:
+        if self.schema_version == 3:
+            if self.pages or self.epub is None:
+                raise ValueError("Extraction EPUB v3 attendue")
+            check_epub_units(self.epub.units, self.source_id)
+        elif self.epub is not None or not self.pages:
+            raise ValueError("Extraction paginée attendue")
         for i, page in enumerate(self.pages, 1):
             if page.number != i:
                 raise ValueError("Numérotation des pages invalide")
@@ -133,21 +198,79 @@ class Extracted(LanguageSnapshot):
 
 class Audit(Model):
     action: Identifier
-    source_locations: list[Location]
+    source_locations: list[SourceLocation]
     before: Text
     after: Text | None = None
 
 
 class Unit(Model):
     paragraph_type: Kind = "paragraph"
-    source_locations: list[Location] = Field(min_length=1)
-    source_text: NonEmpty = Field(validation_alias=AliasChoices("source_text", "source_text_ru"))
+    source_locations: list[SourceLocation] = Field(min_length=1)
+    source_text: Text = Field(validation_alias=AliasChoices("source_text", "source_text_ru"))
+    epub: EpubMarkup | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.epub is None and "epub" in data:
+            data.pop("epub")
+        return data
 
     @model_validator(mode="after")
     def check_text(self) -> Unit:
-        if not self.source_text:
+        if self.epub:
+            if len(self.source_locations) != 1 or not self.epub_location:
+                raise ValueError("Provenance EPUB attendue")
+            if self.source_text != nfc("".join(run.text for run in self.epub.runs)):
+                raise ValueError("Texte et balisage EPUB incohérents")
+            if self.paragraph_type == "image" and not any(run.image for run in self.epub.runs):
+                raise ValueError("Illustration EPUB manquante")
+        else:
+            if any(isinstance(loc, EpubLocation) for loc in self.source_locations):
+                raise ValueError("Balisage EPUB manquant")
+            object.__setattr__(self, "source_text", self.source_text.strip())
+        if not self.source_text.strip() and self.paragraph_type not in {"image", "separator"}:
             raise ValueError("Unité vide")
+        if self.epub is None and (not self.source_text or self.paragraph_type == "image"):
+            raise ValueError("Unité paginée vide ou non textuelle")
         return self
+
+    @property
+    def epub_location(self) -> EpubLocation | None:
+        first = self.source_locations[0]
+        return first if isinstance(first, EpubLocation) else None
+
+    @property
+    def translatable(self) -> bool:
+        return bool(self.source_text.strip())
+
+
+class EpubSource(Model):
+    units: list[Unit] = Field(min_length=1)
+    toc: list[EpubTocEntry] = Field(min_length=1)
+    images: list[EpubImage]
+    issues: list[Issue]
+
+
+def check_epub_units(units: Iterable[Unit], source_id: str) -> None:
+    for unit in units:
+        location = unit.epub_location
+        if location is None or location.source_id != source_id:
+            raise ValueError("Provenance étrangère au document EPUB")
+
+
+def epub_targets[T: Unit](units: Iterable[T]) -> dict[EpubAddress, T]:
+    targets: dict[EpubAddress, T] = {}
+    for unit in units:
+        location, markup = unit.epub_location, unit.epub
+        if location and markup:
+            targets.setdefault(EpubAddress(resource=location.resource), unit)
+            for anchor in markup.anchors:
+                address = EpubAddress(resource=location.resource, fragment=anchor)
+                if address in targets:
+                    raise ValueError(f"Ancre EPUB dupliquée : {location.resource}#{anchor}")
+                targets[address] = unit
+    return targets
 
 
 class Normalized(LanguageSnapshot):
@@ -156,10 +279,25 @@ class Normalized(LanguageSnapshot):
     units: list[Unit] = Field(min_length=1)
     audit: list[Audit]
     issues: list[Issue]
+    epub_toc: list[EpubTocEntry] | None = None
+
+    @model_validator(mode="after")
+    def check_format(self) -> Normalized:
+        if self.schema_version == 3 and self.epub_toc:
+            check_epub_units(self.units, self.source_id)
+        elif (
+            self.schema_version == 3
+            or self.epub_toc is not None
+            or any(unit.epub for unit in self.units)
+        ):
+            raise ValueError("Format des unités normalisées incohérent")
+        return self
 
     @model_serializer(mode="wrap")
     def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data: dict[str, Any] = super().serialize(handler)
+        if self.epub_toc is None:
+            data.pop("epub_toc")
         if self.schema_version == 1:
             for unit in data["units"]:
                 unit["source_text_ru"] = unit.pop("source_text")
@@ -297,15 +435,18 @@ class Chapter(Model):
 
 
 class Book(Model):
-    schema_version: Literal[1, 2] = 1
+    schema_version: Literal[1, 2, 3] = 1
     metadata: Bibliography
     source_id: Hash
     chapters: list[Chapter] = Field(min_length=1)
     issues: list[Issue] = Field(default_factory=list)
+    epub_toc: list[EpubTocEntry] | None = None
 
     @model_serializer(mode="wrap")
     def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data: dict[str, Any] = handler(self)
+        if self.epub_toc is None:
+            data.pop("epub_toc")
         if self.schema_version == 1:
             metadata = data["metadata"]
             metadata["title_ru"] = metadata.pop("source_title")
@@ -324,6 +465,14 @@ class Book(Model):
 
     @model_validator(mode="after")
     def check_structure(self) -> Book:
+        if self.schema_version == 3 and self.epub_toc:
+            check_epub_units(self.paragraphs(), self.source_id)
+        elif (
+            self.schema_version == 3
+            or self.epub_toc is not None
+            or any(paragraph.epub for paragraph in self.paragraphs())
+        ):
+            raise ValueError("Format des paragraphes incohérent")
         if self.schema_version == 1 and self.metadata.pair != LEGACY_PAIR:
             raise ValueError("Le schéma v1 est réservé au couple russe–français")
         identifiers: set[str] = set()

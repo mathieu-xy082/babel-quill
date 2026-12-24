@@ -34,7 +34,7 @@ L'extraction doit respecter l'ordre de lecture du document et ne pas mélanger a
 
 Définir une interface commune permettant d'ajouter des extracteurs EPUB, FB2 et TXT.
 
-Le support PDF et TXT est obligatoire pour la première version. EPUB et FB2 pourront être implémentés lors d'un jalon ultérieur.
+Les commandes `extract` et `run` acceptent PDF, TXT et le périmètre EPUB défini dans FR-EXT-009. FB2 reste un format à intégrer.
 
 **FR-EXT-007 — Immutabilité de la source**
 
@@ -47,6 +47,10 @@ Calculer et enregistrer son empreinte SHA-256.
 Les fichiers absents, corrompus, illisibles, chiffrés ou de format non supporté doivent produire des erreurs explicites.
 
 Ne pas contourner les DRM.
+
+**FR-EXT-009 — Import EPUB structuré**
+
+Lire un EPUB 3 à mise en page adaptable et sans chiffrement, selon l’ordre du `spine`. Conserver l’adresse des blocs, le sommaire, les notes déclarées, les liens locaux, les emphases prises en charge et les illustrations PNG/JPEG. Restaurer les liens et illustrations dans l’édition bilingue. Signaler les cibles manquantes et les structures visibles hors périmètre avant d’enregistrer l’extraction.
 
 ## 6. Exigences fonctionnelles — Nettoyage et reconstruction
 

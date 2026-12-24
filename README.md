@@ -1,6 +1,6 @@
 # babel-quill
 
-Créez un EPUB bilingue depuis un PDF ou un TXT. Sur votre liseuse, chaque passage original est suivi de sa traduction. Babel Quill prend en charge la traduction locale russe–français et l’édition de textes allemand–anglais et japonais–anglais à partir d’une traduction fournie.
+Créez un EPUB bilingue depuis un PDF, un TXT ou un EPUB 3 à mise en page adaptable et sans DRM. Sur votre liseuse, chaque passage original est suivi de sa traduction. Babel Quill prend en charge la traduction locale russe–français et l’édition de textes allemand–anglais et japonais–anglais à partir d’une traduction fournie.
 
 > У старого маяка Анна открыла книгу.\
 > *Près du vieux phare, Anna a ouvert un livre.*
@@ -26,7 +26,7 @@ La traduction de la démo est fournie. Après l’installation Python, cet aper�
 
 ## Traduire votre propre texte
 
-1. Préparez un PDF ou un TXT russe en UTF-8. Reprenez le modèle de métadonnées et renseignez l’identifiant, les titres et l’auteur de votre ouvrage. [Modèle de métadonnées](books/efremov/hour-of-the-bull/metadata.yaml)
+1. Préparez un PDF, un TXT UTF-8 ou un EPUB 3 russe. Renseignez l’identifiant, les titres et l’auteur de votre ouvrage. [Modèle de métadonnées](books/efremov/hour-of-the-bull/metadata.yaml) · [Sources EPUB prises en charge](docs/user_guide.md#importer-un-epub)
 2. Lancez `./scripts/install.sh` pour installer l’OCR, EPUBCheck, llama.cpp et les poids Hy‑MT3. L’installateur prépare le profil automatique, qui choisit le 7B ou le 1.8B d’après les ressources disponibles. Pour un téléchargement plus léger, utilisez `./scripts/install.sh --model 1.8b`. [Options d’installation](docs/user_guide.md#installer-et-préparer-un-ouvrage)
 3. Créez l’aperçu en remplaçant les chemins vers le texte et les métadonnées. Ajoutez `--ocr` pour un PDF scanné.
 

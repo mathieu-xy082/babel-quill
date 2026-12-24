@@ -1,6 +1,6 @@
 """Editorial alignment for short reading segments within a canonical paragraph."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import AliasChoices, Field, SerializerFunctionWrapHandler, model_serializer
 
@@ -13,6 +13,7 @@ class ReadingPair(Model):
 
 
 class ReadingAlignment(LanguageSnapshot):
+    schema_version: Literal[1, 2] = 1
     paragraphs: dict[Identifier, list[ReadingPair]] = Field(min_length=1)
 
     @model_serializer(mode="wrap")
