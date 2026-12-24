@@ -26,7 +26,7 @@ La durée et le pic RSS proviennent de `/usr/bin/time -v`. La durée inclut la v
 - **Japonais–anglais.** Le passage conserve l’arrêt de la pluie, le bruit de l’eau, le délai de cinq minutes et l’ordre de garder la lumière allumée. Le glossaire rend `月影` par *Moonshadow*. Le contexte ne fixe pas explicitement le point de vue du narrateur, et le modèle choisit la première personne. Le modèle a d’abord rendu `澪` par *Mori*. Une relance avec l’entrée `澪` → *Mio* a produit le prénom attendu.
 - **Russe–français.** Les deux bateaux, la lumière encore allumée et l’attente de cinq minutes sont conservés. Le modèle traduit d’abord le nom de la baie par *golfe Rychoua*. L’ajout de la forme fléchie `Рыжую бухту` au glossaire a rétabli *baie Rousse*. Le modèle a alors traduit `фонарь` par *phare*, là où *lanterne* convenait au récit.
 
-Ces extraits vérifient le parcours de bout en bout et illustrent les effets du glossaire. L’évaluation de la fidélité sur des passages littéraires plus longs et la mesure du 7B sur ces deux nouvelles directions restent à faire.
+Ces extraits vérifient le parcours de bout en bout et illustrent les effets du glossaire.
 
 ## Extension au catalogue GGUF
 
@@ -34,4 +34,4 @@ Le fournisseur génère les directions à partir des 102 langues et écritures p
 
 Deux nouveaux extraits fictifs importés en TXT ont été traduits avec le 1.8B `Q4_K_M` sur CPU. Le 7B a été écarté par le contrôle de la RAM. L’espagnol `es-ES` vers `zh-Hant-TW` a produit du chinois traditionnel et conservé la lecture de la lettre après la tombée de la nuit ainsi que les trois bateaux. L’arabe `ar` vers le français a conservé l’arrivée de Layla après le coucher du soleil et les deux enfants près du bateau. L’export laisse le lecteur déduire le sens du texte pour chaque passage. EPUBCheck a validé les deux EPUB complets sans erreur ni avertissement.
 
-La recette GPU sur quinze passages, le prévol du 7B et les tests de démarrage et d’arrêt de llama.cpp sont documentés dans le [protocole de validation du serveur](llama-runtime-recipe.md).
+La comparaison du 7B hybride et du 1.8B sur GPU sur quinze passages, ainsi que les tests de démarrage et d’arrêt de llama.cpp, sont documentés dans le [protocole de validation du serveur](llama-runtime-recipe.md).
