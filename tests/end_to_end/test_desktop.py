@@ -3,11 +3,12 @@ import json
 import os
 import time
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from threading import Event, Thread
 
 import pytest
+from fixtures.llama_server_stub import ThreadingLoopbackHTTPServer
 from test_epub_import import source_epub
 
 from babel_quill.gui.library import Library
@@ -97,7 +98,7 @@ def test_desktop_stops_and_resumes_after_reopening(
                 }
             )
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), LlamaStub) as server:
+    with ThreadingLoopbackHTTPServer(("127.0.0.1", 0), LlamaStub) as server:
         settings = LlamaSettings(
             model_path=model,
             model_sha256=hashlib.sha256(model.read_bytes()).hexdigest(),

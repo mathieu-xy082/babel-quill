@@ -4,10 +4,12 @@ import socket
 import subprocess
 import sys
 import time
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import psutil
 import pytest
+from fixtures.llama_server_stub import LoopbackHTTPServer
 
 from babel_quill.translation.providers.llama_runtime import local_port
 
@@ -64,6 +66,16 @@ except ValueError as error:
 """
 
 
+def test_loopback_server_starts_without_reverse_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable(_: str) -> str:
+        pytest.fail("The local test server attempted reverse DNS")
+
+    monkeypatch.setattr(socket, "getfqdn", unavailable)
+    with LoopbackHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as server:
+        assert server.server_name == "127.0.0.1"
+        assert server.server_port > 0
+
+
 @pytest.mark.parametrize(
     ("mode", "status", "diagnostic"),
     [
@@ -107,6 +119,7 @@ def test_llama_server_lifecycle(tmp_path: Path, mode: str, status: int, diagnost
         assert caller.returncode == status, (stdout, stderr)
         assert diagnostic in (stdout if status == 0 else stderr)
 
+        assert events.is_file(), (stdout, stderr)
         identity, *requests = events.read_text(encoding="ascii").splitlines()
         assert identity.startswith("pid:")
         server_pid = int(identity.removeprefix("pid:"))
