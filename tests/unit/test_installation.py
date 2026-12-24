@@ -1,17 +1,22 @@
 import hashlib
 import shutil
 import subprocess
+import sys
+import tarfile
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
 from babel_quill import installation
 from babel_quill.config import yaml_data
+from babel_quill.native_tools import epubcheck_command
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.providers.llama_profiles import HY_MT3_1_8B
 from babel_quill.translation.providers.llama_selection import AutoSettings
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="Installateur shell réservé à Ubuntu")
 @pytest.mark.parametrize("existing_workspace", [False, True])
 def test_installer_preserves_legacy_workspace(tmp_path: Path, existing_workspace: bool) -> None:
     scripts = tmp_path / "scripts"
@@ -96,3 +101,73 @@ def test_installation_writes_cpu_profile_with_selected_model(
             installed.model_directory / HY_MT3_1_8B.filename,
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "entry", "library"),
+    [
+        ("Darwin", "arm64", "llama-server", "libllama.dylib"),
+        ("Windows", "AMD64", "llama-server.exe", "llama.dll"),
+    ],
+)
+def test_portable_installer_keeps_server_and_libraries_together(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    system: str,
+    machine: str,
+    entry: str,
+    library: str,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(installation.platform, "system", lambda: system)
+    monkeypatch.setattr(installation.platform, "machine", lambda: machine)
+    fake = tmp_path / "fixture"
+    fake.mkdir()
+    (fake / entry).write_bytes(b"server")
+    (fake / library).write_bytes(b"library")
+    calls = []
+
+    def download(url: str, expected: str, target: Path) -> None:
+        calls.append(url)
+        assert f"/{installation.RUNTIME_BUILD}/" in url
+        assert len(expected) == 64
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if system == "Darwin":
+            assert target.name.endswith("-macos-arm64.tar.gz")
+            with tarfile.open(target, "w:gz") as archive:
+                archive.add(fake, arcname=f"llama-{installation.RUNTIME_BUILD}")
+        else:
+            assert target.name.endswith("-win-cpu-x64.zip")
+            with ZipFile(target, "w") as archive:
+                for file in fake.iterdir():
+                    archive.write(file, file.name)
+
+    def verify(command: list[Path | str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        server, option = command
+        assert option == "--version" and Path(server).name == entry
+        assert Path(server).read_bytes() == b"server"
+        assert Path(server).with_name(library).read_bytes() == b"library"
+        return subprocess.CompletedProcess(
+            command, 0, stdout=f"build {installation.RUNTIME_BUILD[1:]},", stderr=""
+        )
+
+    monkeypatch.setattr(installation, "download", download)
+    monkeypatch.setattr(installation.subprocess, "run", verify)
+    server = installation.install_llama(False)
+    assert installation.install_llama(False) == server
+    assert len(calls) == 1
+
+
+def test_epubcheck_can_run_through_java_without_a_shell_launcher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    jar = installation.EPUBCHECK_JAR.resolve()
+    jar.parent.mkdir(parents=True)
+    jar.touch()
+    java = tmp_path / "Outils Java" / "java.exe"
+    monkeypatch.setattr(
+        installation.shutil, "which", lambda executable: str(java) if executable == "java" else None
+    )
+
+    assert epubcheck_command() == [str(java), "-jar", str(jar)]

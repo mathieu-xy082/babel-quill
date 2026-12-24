@@ -12,7 +12,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--events", type=Path, required=True)
     parser.add_argument(
-        "--mode", choices=("normal", "startup-timeout", "request-timeout", "interrupt")
+        "--mode", choices=("normal", "startup-timeout", "request-timeout", "cancel", "interrupt")
     )
     parser.add_argument("--host", choices=("127.0.0.1",), required=True)
     parser.add_argument("--port", type=int, required=True)

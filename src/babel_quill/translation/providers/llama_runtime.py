@@ -3,6 +3,7 @@ import re
 import secrets
 import socket
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
@@ -29,6 +30,10 @@ from babel_quill.translation.providers.llama_selection import (
 )
 
 BATCH_TOKENS = 128
+if sys.platform == "win32":
+    SERVER_CREATION_FLAGS = subprocess.CREATE_NO_WINDOW
+else:
+    SERVER_CREATION_FLAGS = 0
 
 
 def local_port() -> int:
@@ -52,7 +57,7 @@ def wait_for_load(process: subprocess.Popen[bytes], port: int, timeout: float, l
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            details = log.read_text(errors="replace").splitlines()[-4:]
+            details = log.read_text(encoding="utf-8", errors="replace").splitlines()[-4:]
             raise ValueError(
                 f"Chargement impossible (code {process.returncode}) · {' / '.join(details)}"
             )
@@ -63,7 +68,9 @@ def wait_for_load(process: subprocess.Popen[bytes], port: int, timeout: float, l
 
 
 def check_layers(log: Path, requested: Layers) -> int:
-    layers = re.search(r"offloaded (\d+)/(\d+) layers to GPU", log.read_text(errors="replace"))
+    layers = re.search(
+        r"offloaded (\d+)/(\d+) layers to GPU", log.read_text(encoding="utf-8", errors="replace")
+    )
     actual = int(layers[1]) if layers else 0
     requested = int(layers[2]) if layers and requested == "all" else requested
     if actual != requested:
@@ -166,6 +173,7 @@ def launch_server(
                 stdin=subprocess.DEVNULL,
                 stdout=stream,
                 stderr=subprocess.STDOUT,
+                creationflags=SERVER_CREATION_FLAGS,
             )
         try:
             wait_for_load(process, settings.port, startup_timeout, log)

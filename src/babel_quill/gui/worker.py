@@ -2,7 +2,6 @@
 
 import argparse
 import os
-import shutil
 import sys
 from pathlib import Path
 from threading import Event, Thread
@@ -10,6 +9,7 @@ from threading import Event, Thread
 from babel_quill.config import Rules
 from babel_quill.gui.library import EDITION, STATUS, Edition, Library, Status
 from babel_quill.models.document import Book
+from babel_quill.native_tools import epubcheck_command
 from babel_quill.pipeline.application import load_local_settings, run_book
 from babel_quill.translation.providers.llama_selection import AutoSettings
 
@@ -64,7 +64,7 @@ def translate(library: Library, edition_id: str, config: Path, stop: Event) -> i
         work.save(STATUS, status.model_copy(update={"phase": "paused", "message": ""}))
         try:
             check_stop()
-            if not shutil.which("epubcheck"):
+            if epubcheck_command() is None:
                 raise ValueError("EPUBCheck est requis. Installez les outils Babel Quill.")
             settings = load_local_settings(config)
             profile = (

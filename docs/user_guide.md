@@ -2,7 +2,7 @@
 
 ## Essayer l’interface de bureau
 
-Depuis la racine du dépôt sous Ubuntu, après l’installation des outils de traduction locale et des modèles, utilisez Python 3.12 à 3.14 et lancez les commandes suivantes.
+Après l’installation des outils de traduction locale et des modèles, lancez les commandes suivantes depuis la racine du dépôt avec Python 3.12 à 3.14.
 
 ```bash
 pdm sync -G gui
@@ -33,6 +33,21 @@ Vous pouvez relancer l’installation après une interruption. Le script réutil
 Dans un clone existant, relancez l’installateur pour reprendre les données locales. Si seul `.ruslit-work/` existe, le script crée `.babel-quill-work` comme lien symbolique vers ce dossier. Les deux chemins donnent alors accès aux mêmes ouvrages, poids et points de reprise.
 
 Sur une autre distribution Linux, la démo peut aussi se lancer avec Python 3.12 ou plus récent et PDM. Exécutez `pdm sync --prod` puis `pdm run python examples/demo.py`.
+
+### Préparer le moteur sur macOS Apple Silicon et Windows x64
+
+Pour essayer le portage CPU, partez d’un clone de développement. Installez Python 3.12 à 3.14 et PDM, puis rendez `curl` et `java` accessibles dans le `PATH`. Sous Windows, installez aussi le runtime Visual C++ x64 requis par llama.cpp. [Runtime Visual C++](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
+
+Depuis la racine du dépôt, ces commandes installent EPUBCheck, le binaire llama.cpp correspondant à la machine et le modèle Hy‑MT3 1.8B.
+
+```bash
+pdm sync -G gui
+pdm run python -m babel_quill.installation epubcheck
+pdm run python -m babel_quill.installation translation cpu 1.8b
+pdm run babel-quill-gui
+```
+
+Le moteur charge le profil `.babel-quill-work/local-translation/installed-auto.yaml` et lance EPUBCheck avec Java lorsqu’aucune commande `epubcheck` n’est déjà dans le `PATH`. Pour l’OCR des PDF numérisés, installez également Tesseract et le modèle correspondant à la langue source. Vérifiez sa présence avec `tesseract --list-langs`. [Installation de Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)
 
 ### Préparer un ouvrage
 

@@ -1,6 +1,5 @@
 import hashlib
 import json
-import shutil
 import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,10 +11,11 @@ from test_epub_import import source_epub
 
 from babel_quill.gui.library import Library
 from babel_quill.models.document import LanguagePair
+from babel_quill.native_tools import epubcheck_command
 from babel_quill.translation.providers.llama_cpp import LlamaSettings
 
 
-@pytest.mark.skipif(shutil.which("epubcheck") is None, reason="EPUBCheck requis pour le scénario")
+@pytest.mark.skipif(epubcheck_command() is None, reason="EPUBCheck requis pour le scénario")
 def test_desktop_stops_and_resumes_after_reopening(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

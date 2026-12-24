@@ -1,5 +1,4 @@
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +10,7 @@ import pytest
 
 from babel_quill.export.epub import DC, XHTML, XML_LANG
 from babel_quill.models.document import Book
+from babel_quill.native_tools import epubcheck_command
 from babel_quill.pipeline.workflow import BOOK
 
 NS = {"x": XHTML}
@@ -68,7 +68,7 @@ def test_preview_is_reproducible_and_selectable(tmp_path: Path) -> None:
 
 
 def test_import_then_strict_epubcheck(tmp_path: Path) -> None:
-    if not shutil.which("epubcheck"):
+    if not epubcheck_command():
         pytest.skip("EPUBCheck non installé")
     work = tmp_path / "work"
     source = tmp_path / "text.txt"
@@ -197,7 +197,7 @@ def test_multilingual_input_to_strict_epub(
     translation: str,
     segments: tuple[str, str],
 ) -> None:
-    if not shutil.which("epubcheck"):
+    if not epubcheck_command():
         pytest.skip("EPUBCheck non installé")
     work = tmp_path / "work"
     source = tmp_path / "text.txt"

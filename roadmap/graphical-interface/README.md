@@ -22,6 +22,12 @@ Le scénario automatisé exécute la même reprise avec une paire allemand–jap
 
 Le prototype conserve la sélection automatique du profil à l’écran et ouvre le résultat dans le lecteur associé. Le choix du profil depuis l’interface et le besoin d’un aperçu intégré seront évalués lors de l’essai d’usage.
 
+## Portage du moteur CPU
+
+Le portage conserve le fichier de verrou `.lock` et les espaces existants. La détection utilise la RAM disponible avec psutil sous macOS et Windows. Sous Linux, elle tient compte du plafond des cgroups et conserve la sélection CUDA. L’installation Python choisit l’archive llama.cpp épinglée pour macOS ARM64 ou Windows x64 et conserve les bibliothèques à côté de l’exécutable. EPUBCheck peut être lancé directement avec Java. [Archives llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977)
+
+Les tests rejouent la concurrence entre processus et le cycle de vie du serveur simulé. Les deux archives natives officielles ont été vérifiées et extraites sous Linux. Sur chaque système cible, la recette reste à exécuter avec un chemin contenant des espaces et des accents, un exercice d’arrêt et de reprise et une courte traduction CPU réelle suivie d’un EPUBCheck. [Préparation du moteur](../../docs/user_guide.md#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
+
 ## Architecture des tests
 
 | Système cible | Environnement des tests automatisés |
