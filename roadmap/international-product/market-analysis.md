@@ -2,7 +2,7 @@
 
 **Date de référence : 8 décembre 2026.** Ce document reprend les neuf sections de l’analyse présentée dans notre conversation ChatGPT, en complément de la [roadmap opérationnelle](README.md). Les fonctionnalités des concurrents, leurs statistiques GitHub et leurs offres tarifaires correspondent à cette analyse datée ; elles n'ont pas fait l’objet d’une nouvelle vérification ni d'essais comparatifs pour cette transcription. Les propositions de positionnement et de nom ne sont pas des décisions validées.
 
-## 1. État actuel de notre projet
+## 1. État du projet au moment de l’étude
 
 Le dépôt [ruslit-bilingual](https://github.com/mathieu-xy082/ruslit-bilingual), dans son état 0.3.0 sur main (b5dc15c9487f681817682f15facb5db02f092558), contient :
 

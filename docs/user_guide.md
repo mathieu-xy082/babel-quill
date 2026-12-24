@@ -2,7 +2,7 @@
 
 ## Essayer l’interface de bureau
 
-Après l’installation des outils de traduction locale et des modèles, lancez les commandes suivantes depuis la racine du dépôt avec Python 3.12 à 3.14.
+Depuis un clone avec Python 3.12 à 3.14, préparez les outils de traduction et les modèles selon votre système. Sous Ubuntu, ajoutez le dossier des lanceurs au `PATH` comme indiqué dans la procédure d’installation. Lancez ensuite ces commandes depuis la racine du dépôt. [Installer sous Ubuntu](#installer-et-préparer-un-ouvrage) · [Préparer macOS ou Windows](#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
 
 ```bash
 pdm sync -G gui
@@ -11,9 +11,11 @@ pdm run babel-quill-gui
 
 Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses langues. **Traduire** lance Hy‑MT3 avec la configuration locale produite par l’installateur. **Arrêter** attend la fin de l’opération en cours. **Reprendre** réutilise le travail déjà enregistré. Une fois l’EPUB validé, ouvrez-le dans le lecteur associé depuis la fiche de l’ouvrage.
 
-Les ouvrages restent dans la bibliothèque à la fermeture de l’application. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. Pour choisir un autre dossier ou une autre configuration locale, utilisez `--library` et `--local-config`.
+Depuis un clone, la bibliothèque se trouve par défaut dans `.babel-quill-work/desktop/`. Les ouvrages restent accessibles après fermeture. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. `--library` change le dossier de bibliothèque et `--local-config` sélectionne un autre fichier de profil pour le lancement de l’application. La fiche de l’ouvrage affiche le profil retenu et ouvre l’EPUB final dans le lecteur associé.
 
 ## Essayer un paquet de validation
+
+Les archives Ubuntu 24.04 et Fedora 45 ont passé une traduction réelle sur CPU. Les paquets Windows x64 et macOS ARM64 sont destinés à la qualification. [État des paquets](../roadmap/graphical-interface/README.md#paquets-de-validation)
 
 Après extraction, lancez `babel-quill` sous Linux, `babel-quill.exe` sous Windows ou `Babel Quill.app` sous macOS. Les paquets de validation embarquent l’interpréteur Python et Qt. La bibliothèque et les modèles sont conservés dans le répertoire de données de l’utilisateur. Vous pouvez définir `BABEL_QUILL_HOME` sur un autre répertoire parent de `.babel-quill-work`, par exemple un clone déjà configuré.
 
@@ -152,7 +154,7 @@ Le champ facultatif `forms` associe des formes fléchies ou des sigles à la tra
 
 ## Installer le moteur de traduction locale
 
-L’installation complète prépare llama.cpp `b12977`, les bibliothèques CUDA 12.8 si nécessaire, et les poids GGUF Hy‑MT3 `Q4_K_M`. Le profil créé dans `.babel-quill-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. Son lanceur charge les bibliothèques requises. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
+L’installation prépare llama.cpp `b12977` et les poids GGUF Hy‑MT3 `Q4_K_M`. Sous Ubuntu, l’installateur ajoute les bibliothèques CUDA 12.8 lorsqu’il choisit le moteur CUDA. Le parcours de validation Windows et macOS utilise le CPU. Le profil `.babel-quill-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
 
 ## Traduire et réviser
 
@@ -200,7 +202,7 @@ pdm run babel-quill --workspace .babel-quill-work/mon-livre translate-local \
   .babel-quill-work/local-translation/installed-auto.yaml --chapter CHAPITRE
 ```
 
-Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. Sans GPU NVIDIA mesurable, la décision s’appuie sur la RAM et les profils CPU.
+Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. La répartition CUDA est disponible sous Linux avec un GPU NVIDIA mesurable. La sélection sous Windows et macOS ainsi que le repli Linux s’appuient sur la RAM disponible et les profils CPU.
 
 Le budget GPU par défaut est de 2 500 Mo (2 384 Mio). Le sélecteur tient compte de la VRAM libre et conserve une marge pour le reste du système. La répartition s’appuie sur des estimations mesurées avec un créneau de 3 072 tokens, 1 200 tokens en sortie et des lots de calcul de 128 tokens. Le budget filtre les profils avant chargement. L’occupation instantanée peut évoluer pendant l’exécution.
 

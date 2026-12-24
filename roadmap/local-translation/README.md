@@ -1,6 +1,6 @@
 # Traduction locale russe–français
 
-Branche `feat/local-translation`, issue de `main` après la release `v0.1.0`.
+Bilan de `feat/local-translation`, livrée en v0.2.0. Cette branche documente les essais de première passe russe–français. [Utiliser la traduction locale aujourd’hui](../../docs/user_guide.md#première-passe-avec-hymt3)
 
 L’objectif est de produire une première traduction littéraire du russe vers le français entièrement hors ligne après installation du moteur et téléchargement des poids. Le premier essai associe Hy‑MT3‑1.8B en GGUF `Q4_K_M` à llama.cpp avec CUDA, sur la RTX 500 Ada. Le plafond visé est de **2 500 Mo de VRAM**.
 
@@ -8,7 +8,7 @@ L’objectif est de produire une première traduction littéraire du russe vers 
 
 ### 1. Mettre à jour les dépendances et préparer la configuration
 
-Le mode de traduction locale dépendra de **llama.cpp avec CUDA** pour l’inférence et du **fichier GGUF Hy‑MT3‑1.8B `Q4_K_M`** pour la traduction. Le guide d’installation du projet couvrira ces deux dépendances d’exécution. PDM continuera de gérer l’environnement Python.
+La recette d’origine utilise **llama.cpp avec CUDA** pour l’inférence et le **fichier GGUF Hy‑MT3‑1.8B `Q4_K_M`** pour la traduction. PDM gère l’environnement Python.
 
 - [x] Vérifier les versions de Python, PDM et des dépendances du projet. Python 3.12.3 et PDM 2.29.4 ont réinstallé le projet depuis le lockfile existant.
 - [x] Fixer llama.cpp `b12977` et les bibliothèques d’exécution CUDA 12.8. Vérifier la détection de la RTX 500 Ada avec le pilote NVIDIA 615.71.09.

@@ -1,6 +1,6 @@
 # Plans de travail par branche
 
-Chaque branche de travail dispose d’un dossier dont le nom reprend la branche sans son préfixe de type. Par exemple, `feat/local-translation` correspond à `roadmap/local-translation/`. Son `README.md` décrit l’objectif, les jalons et les critères de validation.
+Chaque dossier reprend le nom de sa branche sans son préfixe de type. Son `README.md` décrit l’objectif, les jalons et la validation. Le [jalon interface graphique](graphical-interface/README.md#points-restants) est en qualification. Les dossiers des branches livrées conservent leurs protocoles et résultats. Le [guide utilisateur](../docs/user_guide.md) décrit les commandes actuelles.
 
 | Branche | Plan de travail |
 | --- | --- |

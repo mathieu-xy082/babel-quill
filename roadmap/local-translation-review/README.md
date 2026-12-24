@@ -1,6 +1,6 @@
 # Relecture automatique des traductions locales
 
-Branche `feat/local-translation-review`, basée sur `main` à la version `v0.3.0`.
+Bilan de `feat/local-translation-review`, livrée en v0.4.0. Le profil d’exemple utilise les contrôles et les retouches déterministes. Les essais de relecteur et de retraduction contextuelle sont détaillés dans le bilan. [Configuration actuelle](../../docs/user_guide.md#glossaire-et-relectures-locales)
 
 L’objectif est de produire une édition bilingue avec une première traduction Hy‑MT3 et au plus deux relectures automatiques ciblées, entièrement hors ligne. Le sélecteur livré en `v0.3.0` privilégie Hy‑MT3‑7B en `Q4_K_M` quand les ressources le permettent et utilise le 1.8B en repli. La première passe traduit tous les passages et produit des alertes. Les relectures traitent les passages signalés, les retouches et les alertes encore ouvertes. Elles utilisent des contrôles déterministes et font appel à un modèle local via llama.cpp lorsque le jugement bilingue le demande. [Mode automatique](../../docs/user_guide.md#choix-automatique-du-modèle-local) · [Registre des problèmes observés](../local-translation/translation_issues.md)
 

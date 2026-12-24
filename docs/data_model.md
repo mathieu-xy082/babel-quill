@@ -28,3 +28,8 @@ Le format v1 lit et écrit les champs historiques `title_ru`, `title_fr`, `sourc
 Une unité EPUB porte la méthode `epub`, le chemin XHTML dans le conteneur, le rang du bloc dans ce document, son appartenance au flux linéaire et le SHA-256 du conteneur. Le champ `epub` de l’unité contient les ancres originales et des fragments typés pour le texte, les liens, l’emphase et les illustrations. Le sommaire structuré est conservé dans `epub_toc` lors de la normalisation et de la segmentation.
 
 L’extraction conserve les octets PNG et JPEG en Base64, indexés par empreinte. L’export résout les cibles vers les identifiants bilingues et vérifie l’empreinte des illustrations utilisées. Le planificateur émet des tâches v2 avec le couple de langues explicite. Les blocs purement graphiques participent à la vérification de couverture et restent hors des tâches de traduction.
+
+
+## Bibliothèque de bureau
+
+Chaque entrée de bibliothèque dispose de son propre dossier de travail. `edition.json` associe le chemin de la source, les métadonnées et le choix d’OCR. `desktop-status.json` enregistre l’état, la progression, le profil local et le dernier diagnostic. Le worker reprend dans ce dossier avec les instantanés communs et les réponses locales de `llama-checkpoints/`. [Bibliothèque](../src/babel_quill/gui/library.py) · [Worker](../src/babel_quill/gui/worker.py)

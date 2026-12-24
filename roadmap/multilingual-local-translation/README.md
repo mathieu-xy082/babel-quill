@@ -1,6 +1,6 @@
 # Traduction locale multilingue
 
-Le dernier chantier du socle international P0 étend la première passe Hy‑MT3 à l’allemand–anglais et au japonais–anglais. Les deux directions utilisent les profils llama.cpp et les poids GGUF déjà installés. [Périmètre du jalon](../international-product/audit-m0.md#featmultilingual-local-translation)
+Bilan de la traduction locale multilingue livrée en v0.8.0. Les premières recettes ont porté sur l’allemand–anglais et le japonais–anglais avec les poids GGUF existants. La prise en charge a ensuite été étendue au catalogue Hy‑MT3. [Périmètre du jalon](../international-product/audit-m0.md#featmultilingual-local-translation)
 
 ## Jalons et critères de validation
 

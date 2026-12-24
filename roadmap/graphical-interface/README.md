@@ -1,8 +1,18 @@
 # Interface graphique intuitive
 
-La branche `feat/graphical-interface` prépare un premier parcours de bureau qui ouvre une source, configure les langues, présente le profil de traduction local, suit la progression, permet l’arrêt et la reprise et ouvre l’EPUB produit. Les cibles de distribution envisagées sont macOS, Windows et Linux, dont Ubuntu et Fedora. [Priorités produit](../international-product/README.md#priorités-fonctionnelles)
+La branche `feat/graphical-interface` fournit un parcours de bureau en validation qui ouvre une source, configure les langues, présente le profil de traduction local, suit la progression, permet l’arrêt et la reprise et ouvre l’EPUB produit. Les cibles de distribution envisagées sont macOS, Windows et Linux, dont Ubuntu et Fedora. [Priorités produit](../international-product/README.md#priorités-fonctionnelles)
 
 L’[analyse des choix techniques](technology-analysis.md) compare les options, recommande un prototype PySide6 et précise les essais nécessaires pour valider l’empaquetage et la portabilité du moteur.
+
+## État du jalon
+
+Le concept B fonctionne sur le parcours de référence sous Ubuntu. La matrice de bureau est verte sur les quatre cibles au commit `264a0b8`, y compris macOS ARM64 après le correctif des serveurs simulés. Les paquets Ubuntu et Fedora ont produit un EPUB après une traduction réelle sur CPU. Le paquet Windows a passé la recette automatisée sur le runner, avec un serveur simulé. [CI après correctif](https://github.com/mathieu-xy082/babel-quill/actions/runs/51624156427) · [Dernière recette empaquetée](https://github.com/mathieu-xy082/babel-quill/actions/runs/51621988100)
+
+### Points restants
+
+1. **Confirmer le paquet macOS ARM64 après `264a0b8`.** La dernière construction macOS a lancé la fenêtre et le worker empaquetés avec succès. Les tests de cycle du serveur simulé ont ensuite échoué sur l’ancien délai de résolution de nom. Le correctif ne touchait que les tests, qui ne déclenchent pas le workflow d’empaquetage avec ses filtres actuels. [Journal d’empaquetage macOS](https://github.com/mathieu-xy082/babel-quill/actions/runs/51621988100/job/159559845028) · [Déclencheurs d’empaquetage](../../.github/workflows/package-desktop.yml)
+2. **Faire la recette réelle des paquets Windows x64 et macOS ARM64.** Traduire un EPUB fictif sur CPU, vérifier l’arrêt et la reprise avec un chemin contenant des espaces et des accents, puis ouvrir le résultat validé dans le lecteur associé.
+3. **Faire l’essai d’usage.** Observer une personne qui découvre le produit lors de l’import, du choix des langues, de l’arrêt, de la reprise et de l’ouverture de l’EPUB. Évaluer ensuite le choix manuel du profil et l’aperçu intégré.
 
 ## Concept B retenu pour le prototype
 
@@ -12,7 +22,7 @@ La fenêtre reste organisée en deux zones. À gauche, la bibliothèque liste le
 - **En cours** affiche la progression et permet de demander l’arrêt. **En pause** propose de reprendre dans le même espace de travail.
 - **EPUB prêt** affiche le résultat de la validation et permet d’ouvrir le fichier dans le lecteur associé ou d’afficher son dossier.
 
-Le premier prototype Qt Widgets permettra de retrouver les ouvrages après redémarrage et fera tourner une traduction à la fois. La recette d’usage couvrira l’ajout d’un ouvrage, le passage à un autre pendant la traduction, l’arrêt, la reprise après réouverture et l’accès à l’EPUB final.
+Le prototype Qt Widgets retrouve les ouvrages après redémarrage et exécute une traduction à la fois. La liste reste consultable pendant le travail.
 
 ## Recette du prototype sous Ubuntu
 
@@ -26,7 +36,7 @@ Le prototype conserve la sélection automatique du profil à l’écran et ouvre
 
 Le portage conserve le fichier de verrou `.lock` et les espaces existants. La détection utilise la RAM disponible avec psutil sous macOS et Windows. Sous Linux, elle tient compte du plafond des cgroups et conserve la sélection CUDA. L’installation Python choisit l’archive llama.cpp épinglée pour macOS ARM64 ou Windows x64 et conserve les bibliothèques à côté de l’exécutable. EPUBCheck peut être lancé directement avec Java. [Archives llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977)
 
-Les tests rejouent la concurrence entre processus et le cycle de vie du serveur simulé. Les deux archives natives officielles ont été vérifiées et extraites sous Linux. Sur chaque système cible, la recette reste à exécuter avec un chemin contenant des espaces et des accents, un exercice d’arrêt et de reprise et une courte traduction CPU réelle suivie d’un EPUBCheck. [Préparation du moteur](../../docs/user_guide.md#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
+La matrice vérifie la concurrence entre processus et le cycle de vie du serveur simulé sur les quatre cibles. Les archives officielles macOS et Windows ont été vérifiées et extraites sous Linux. La traduction CPU réelle sur ces deux systèmes figure parmi les points restants. [Préparation du moteur](../../docs/user_guide.md#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
 
 ## Architecture des tests
 
@@ -51,10 +61,9 @@ Sous Windows et macOS, la CI installe les dépendances verrouillées et EPUBChec
 
 Avant une diffusion, construire le paquet sur chaque système cible et vérifier qu’il produit un EPUB avec une courte traduction réelle sur CPU. Une recette de bureau complète les essais automatisés pour les dialogues de fichiers, l’ouverture de l’EPUB et les accélérateurs CUDA et Metal. Elle inclut Windows 11 pour le paquet Windows x64.
 
-
 ## Paquets de validation
 
-Le workflow **Package desktop** construit un dossier natif sur chaque cible. Les jobs Linux utilisent les images Docker d’Ubuntu et de Fedora. Windows x64 et macOS ARM64 ont chacun leur job. Le même paquet contient la fenêtre et le worker employés en production. La recette démarre la fenêtre empaquetée dans un dossier utilisateur temporaire, exécute le worker empaqueté avec un serveur simulé et vérifie l’EPUB produit. [Workflow d’empaquetage](../../.github/workflows/package-desktop.yml)
+Le workflow **Package desktop** construit un dossier natif sur chaque cible. Les jobs Linux utilisent les images Docker d’Ubuntu et de Fedora. Windows x64 et macOS ARM64 ont chacun leur job. Le même paquet réunit la fenêtre et son worker autonome. La recette démarre la fenêtre empaquetée dans un dossier utilisateur temporaire, exécute le worker empaqueté avec un serveur simulé et vérifie l’EPUB produit. [Workflow d’empaquetage](../../.github/workflows/package-desktop.yml)
 
 | Cible | Contenu de l’archive |
 | --- | --- |
@@ -82,6 +91,6 @@ pdm run pyinstaller --noconfirm --distpath dist/native --workpath dist/build ci/
 pdm run python ci/desktop_tests.py --package dist/native
 ```
 
-Les archives Ubuntu 24.04 et Fedora 45 ont passé les huit tests de la recette empaquetée en conteneur. Après décompression, le worker des deux archives a installé les outils depuis les fichiers déjà vérifiés, traduit deux passages avec Hy‑MT3 1.8B sur CPU et produit un EPUB accepté par EPUBCheck. L’ouverture dans les lecteurs natifs et les recettes sur macOS et Windows restent à exécuter.
+Lors de la recette empaquetée initiale, les archives Ubuntu 24.04 et Fedora 45 ont passé les huit tests en conteneur. Après décompression, le worker des deux archives a installé les outils depuis les fichiers déjà vérifiés, traduit deux passages avec Hy‑MT3 1.8B sur CPU et produit un EPUB accepté par EPUBCheck. Le job Windows a passé la recette automatisée et créé son archive. Les vérifications restantes sur les paquets figurent dans [les points restants](#points-restants).
 
 Avant une distribution publique, valider le même parcours sur chaque système cible. Il reste à arrêter la licence du projet, à qualifier les formats d’installation, puis à signer les paquets Windows et macOS et à notariser l’application macOS. Les formats du tableau servent à la validation. [Préparation du paquet](../../docs/user_guide.md#essayer-un-paquet-de-validation)

@@ -1,19 +1,17 @@
 # Feuille de route
 
-Les jalons de chaque branche de travail figurent dans les [plans de travail par branche](../roadmap/README.md).
+Le [plan produit international](../roadmap/international-product/README.md) fixe les priorités. Les [plans par branche](../roadmap/README.md) conservent les jalons réalisés, les recettes et les résultats des essais.
 
-## État au 6 décembre 2026
+## Socle livré
 
-- **Chaîne locale opérationnelle.** Import PDF et TXT, OCR russe par page, provenance, corrections des sauts de page, traduction par lots avec reprise et export contrôlé par EPUBCheck. L’adaptateur OpenAI est disponible sur activation explicite et testé avec un transport simulé. Le plafond en USD est enregistré par ouvrage. Les tentatives et les réponses réutilisables sont conservées entre les relances.
-- **Format de lecture testé.** L’aperçu du *prologue et du chapitre I de L’Heure du Taureau* alterne de courts groupes de sens russes avec leur traduction française en italique sur fond bleu très pâle. L’espacement conserve les paragraphes d’origine. Le rendu de l’échantillon initial a été consulté dans Thorium.
-- **Version pédagogique facultative.** L’export peut colorer des mots russes annotés à la main. La légende figure une seule fois à l’ouverture. La palette du pilote utilise notamment l’orange-rouge pour l’accusatif et le rose semi-gras pour l’instrumental. Le nominatif garde la couleur de lecture. L’aperçu navigateur dispose d’un bouton toujours visible pour masquer le marquage. Dans l’EPUB, la désactivation pendant la lecture dépend de l’application.
-- **Traduction en cours.** Le prologue et le chapitre I sont traduits en première passe, soit **165 unités sur 3 949** dans le découpage actuel. Pour le prologue, l’exposé de Kimi a été reconstitué en réordonnant les blocs de la page 16. Les césures et les continuations de phrases ont été revues dans le chapitre I. La première moitié visée va jusqu’au chapitre VIII, à la page 261 du PDF. Le suivi, les règles de cette édition et les traductions restent dans l’espace local `.babel-quill-work/efremov/`.
+- **Édition bilingue multilingue.** Les versions 0.6.0 à 0.8.0 ont livré les profils linguistiques, l’import d’EPUB 3 adaptable sans chiffrement et la traduction hors ligne entre les langues et écritures du catalogue Hy‑MT3. La chaîne conserve la provenance, reprend les traductions et contrôle l’EPUB complet avec EPUBCheck. [Changelog](../CHANGELOG.md) · [Guide utilisateur](user_guide.md)
+- **Traduction locale et relecture ciblée.** Le sélecteur local privilégie Hy‑MT3 7B lorsque les ressources et les poids présents le permettent, avec le 1.8B en repli. Le russe–français dispose d’alertes et de relectures locales facultatives. L’adaptateur OpenAI reste accessible par la CLI avec activation explicite et plafond par ouvrage. [Traduire et réviser](user_guide.md#traduire-et-réviser)
+- **Édition pilote d’Efremov.** Le corpus de référence couvre **1 808 paires du prologue au chapitre VIII** de *L’Heure du Taureau*. Git conserve le manifeste et les empreintes. Les sources, les traductions et les EPUB restent dans les espaces locaux. [Corpus de référence](../dataset/README.md)
 
-## Prochains jalons
+## Jalon en cours
 
-1. **Reprendre au chapitre II.** Examiner l’ordre des blocs, les césures et les continuations aux sauts de page. Compléter le glossaire et étendre l’aperçu bilingue à mesure que la traduction progresse.
-2. **Faire un essai OpenAI borné.** Le prévol, le plafond par ouvrage et la reprise ont été vérifiés avec un fournisseur simulé. Faire un premier appel sur un lot relu après avoir configuré une clé, un modèle, ses tarifs standard et un plafond explicite. Comparer le journal local avec la consommation du fournisseur avant d’augmenter le volume.
-3. **Traduire jusqu’à la fin du chapitre VIII.** Poursuivre la première passe par lots avec le glossaire, puis reprendre la révision littéraire, la comparaison avec le russe et l’harmonisation du vocabulaire. Continuer avec la seconde moitié du roman. Vérifier l’intégralité avant l’export complet et contrôler sur les liseuses disponibles la navigation, les notes, le redimensionnement et la lecture en niveaux de gris.
-4. **Étendre l’enrichissement après le pilote.** Tester l’annotation automatique des cas sur un passage relu et signaler les analyses ambiguës. Garder les annotations facultatives. Améliorer ensuite, selon les besoins du livre, la détection des notes, des citations, des emphases et des illustrations.
+Le concept B de l’interface de bureau est implémenté et la CI de bureau passe sur Ubuntu, Fedora, Windows x64 et macOS ARM64. Les archives de validation Ubuntu et Fedora ont produit un EPUB vérifié après une traduction réelle sur CPU. Les travaux encore ouverts sont suivis dans la [roadmap de l’interface graphique](../roadmap/graphical-interface/README.md#points-restants).
 
-L’import EPUB 3 à mise en page adaptable fait partie du socle international. FB2, les accents toniques et les glossaires pédagogiques restent des extensions possibles. [Guide utilisateur](user_guide.md#importer-un-epub) · [Matrice de traçabilité](requirements_traceability.md)
+## Suite du plan produit
+
+La [roadmap internationale](../roadmap/international-product/README.md#priorités-fonctionnelles) regroupe l’installation et la distribution, l’évaluation multilingue et les pistes de relecture, d’enrichissement pédagogique, d’alignement et d’intégration à Calibre.
