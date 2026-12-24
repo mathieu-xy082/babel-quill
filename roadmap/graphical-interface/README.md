@@ -3,3 +3,26 @@
 La branche `feat/graphical-interface` prépare un premier parcours de bureau qui ouvre une source, configure les langues, présente le profil de traduction local, suit la progression, permet l’arrêt et la reprise et ouvre l’EPUB produit. Les cibles de distribution envisagées sont macOS, Windows et Linux, dont Ubuntu et Fedora. [Priorités produit](../international-product/README.md#priorités-fonctionnelles)
 
 L’[analyse des choix techniques](technology-analysis.md) compare les options, recommande un prototype PySide6 et précise les essais nécessaires pour valider l’empaquetage et la portabilité du moteur.
+
+## Concept B retenu pour le prototype
+
+La fenêtre reste organisée en deux zones. À gauche, la bibliothèque liste les ouvrages avec leur état et une action **Ajouter un ouvrage**. À droite, le panneau de l’ouvrage sélectionné présente le fichier source, les langues, le profil local et les actions disponibles. On peut consulter un autre ouvrage pendant une traduction et revenir au suivi de celle-ci.
+
+- **Ajouter un ouvrage** ouvre le choix de la source et permet de confirmer les langues avant de lancer la traduction.
+- **En cours** affiche la progression et permet de demander l’arrêt. **En pause** propose de reprendre dans le même espace de travail.
+- **EPUB prêt** affiche le résultat de la validation et permet d’ouvrir le fichier dans le lecteur associé ou d’afficher son dossier.
+
+Le premier prototype Qt Widgets permettra de retrouver les ouvrages après redémarrage et fera tourner une traduction à la fois. La recette d’usage couvrira l’ajout d’un ouvrage, le passage à un autre pendant la traduction, l’arrêt, la reprise après réouverture et l’accès à l’EPUB final.
+
+## Architecture des tests
+
+| Système cible | Environnement des tests automatisés |
+| --- | --- |
+| Ubuntu 24.04 x86-64 | Conteneur Docker Ubuntu |
+| Fedora x86-64, version maintenue | Conteneur Docker Fedora |
+| Windows x64 | Runner GitHub Actions `windows-2025` |
+| macOS Apple Silicon | Runner GitHub Actions `macos-15` (ARM64) |
+
+Sur chaque pull request, le scénario commun ouvre un ouvrage fictif, lance le processus de traduction, vérifie la progression, l’arrêt et la reprise, puis valide l’EPUB avec EPUBCheck. Il utilise un serveur llama.cpp simulé et s’exécute sans écran. Les jobs Linux peuvent lancer les deux conteneurs depuis GitHub Actions. Les jobs Windows et macOS tournent directement sur leurs runners. [Images des runners GitHub Actions](https://github.com/actions/runner-images#available-images)
+
+Avant une diffusion, construire le paquet sur chaque système cible et vérifier qu’il produit un EPUB avec une courte traduction réelle sur CPU. Une recette de bureau complète les essais automatisés pour les dialogues de fichiers, l’ouverture de l’EPUB et les accélérateurs CUDA et Metal. Elle inclut Windows 11 pour le paquet Windows x64.
