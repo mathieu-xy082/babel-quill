@@ -6,7 +6,15 @@ from pathlib import Path
 from pydantic import BaseModel, Field, model_validator
 
 from babel_quill.config import GlossaryEntry
-from babel_quill.models.document import Hash, Identifier, Model, NonEmpty, ProviderMetadata, digest
+from babel_quill.models.document import (
+    LEGACY_PAIR,
+    Hash,
+    Identifier,
+    Model,
+    NonEmpty,
+    ProviderMetadata,
+    digest,
+)
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.glossary import select_terms
 from babel_quill.translation.jobs import Batch, Result, Results, match
@@ -156,6 +164,8 @@ class LlamaCppProvider:
             connection.close()
 
     def translate(self, batch: Batch) -> tuple[Results, ProviderMetadata]:
+        if batch.pair != LEGACY_PAIR:
+            raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
         if batch.stage != "faithful" or len(batch.items) != 1:
             raise ValueError("Le fournisseur local attend une seule unité de première passe")
         item = batch.items[0]
@@ -175,8 +185,8 @@ class LlamaCppProvider:
         payload = completion_payload(
             self.settings.model,
             self.settings.output_tokens,
-            item.russian,
-            matching_terms(batch, item.russian),
+            item.source_text,
+            matching_terms(batch, item.source_text),
         )
         try:
             completion = Completion.model_validate(self.request("/v1/chat/completions", payload))
@@ -192,7 +202,7 @@ class LlamaCppProvider:
             raise ValueError(f"{item.id} : {exc}") from exc
 
         issues = []
-        words = len(item.russian.split())
+        words = len(item.source_text.split())
         if words >= 20 and len(text.split()) * 4 < words:
             issues.append("Traduction très courte par rapport au russe. Vérifier les omissions.")
         results = Results(results=[Result(id=item.id, text=text, issues=issues)])

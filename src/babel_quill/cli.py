@@ -11,7 +11,7 @@ from babel_quill.config import Rules, yaml_data
 from babel_quill.export.cases import CaseAnnotations
 from babel_quill.export.epub import export
 from babel_quill.export.segments import ReadingAlignment
-from babel_quill.models.document import Bibliography, Book, Pass
+from babel_quill.models.document import LEGACY_PAIR, Bibliography, Book, Pass
 from babel_quill.pipeline import workflow
 from babel_quill.storage.local import WORKSPACE_DIRECTORY, Workspace
 from babel_quill.translation.budget import (
@@ -73,10 +73,14 @@ def bibliography(metadata: Path) -> Bibliography:
 
 
 @app.command()
-def extract(ctx: typer.Context, source: Path, ocr: bool = False) -> None:
+def extract(
+    ctx: typer.Context, source: Path, ocr: bool = False, metadata: Path | None = None
+) -> None:
     """Extraire un PDF ou un TXT en conservant la provenance."""
     work, rules = state(ctx)
-    result = workflow.import_source(work, source, rules, ocr)
+    result = workflow.import_source(
+        work, source, rules, ocr, bibliography(metadata) if metadata else None
+    )
     typer.echo(f"{len(result.pages)} page(s) · SHA-256 {result.source_id}")
 
 
@@ -101,9 +105,7 @@ def chapters(ctx: typer.Context) -> None:
     """Afficher les identifiants utilisables pour sélectionner des chapitres."""
     work, _ = state(ctx)
     for i, chapter in enumerate(work.read(workflow.BOOK, Book).chapters, 1):
-        typer.echo(
-            f"{chapter.chapter_id}\t{chapter.heading.source_text_ru if chapter.heading else i}"
-        )
+        typer.echo(f"{chapter.chapter_id}\t{chapter.heading.source_text if chapter.heading else i}")
 
 
 def translation_job(
@@ -308,6 +310,8 @@ def glossary_local(
     settings = ReviewSettings.model_validate(yaml_data(config))
     work, rules = state(ctx)
     book = workflow.current_book(work)
+    if book.metadata.pair != LEGACY_PAIR:
+        raise ValueError("Le glossaire automatique est réservé au couple russe–français")
     with review_provider(work, settings) as provider:
         if provider is None:
             raise ValueError("Indiquer un modèle local pour fabriquer le glossaire")
@@ -332,6 +336,12 @@ def translate_local(
     else:
         settings = LlamaSettings.model_validate(data)
     if dry_run:
+        work, _ = state(ctx)
+        if (
+            work.path(workflow.BOOK).exists()
+            and work.read(workflow.BOOK, Book).metadata.pair != LEGACY_PAIR
+        ):
+            raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
         if isinstance(settings, AutoSettings):
             selection = select(settings, detect_hardware())
             for reason in selection.reasons:
@@ -347,6 +357,8 @@ def translate_local(
     work, book, job = translation_job(
         ctx, "faithful", limit, 1, force, chapter, local_glossary=True
     )
+    if book.metadata.pair != LEGACY_PAIR:
+        raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
     try:
         if job.batches:
             server = (
@@ -461,12 +473,9 @@ def run(
         raise ValueError("--local-review nécessite --local-config")
     work, rules = state(ctx)
     meta = bibliography(metadata)
-    if (
-        work.path(workflow.BOOK).exists()
-        and work.read(workflow.BOOK, Book).metadata.book_id != meta.book_id
-    ):
-        raise ValueError("Utiliser un espace de travail distinct par ouvrage")
-    workflow.import_source(work, source, rules, ocr)
+    if local_config and meta.pair != LEGACY_PAIR:
+        raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
+    workflow.import_source(work, source, rules, ocr, meta)
     workflow.clean_source(work, rules)
     book = workflow.build_book(work, meta, rules)
     if local_review:

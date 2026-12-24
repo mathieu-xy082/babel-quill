@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "metadata": {
+    "book_id": "historic",
+    "title_ru": "Море",
+    "title_fr": "La mer",
+    "author": "Auteur fictif",
+    "source_language": "ru",
+    "source_edition": null,
+    "publication_year": null,
+    "translation_credit": null
+  },
+  "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+  "chapters": [
+    {
+      "chapter_id": "ch-a31ca04e937a8fc6b675b6dd-1",
+      "sections": [
+        {
+          "section_id": "sec-3387ede69e1e4ba810ff5da8-1",
+          "paragraphs": [
+            {
+              "paragraph_type": "chapter",
+              "source_locations": [
+                {
+                  "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+                  "page": 1,
+                  "order": 1,
+                  "bbox": null,
+                  "method": "txt",
+                  "confidence": null
+                }
+              ],
+              "source_text_ru": "Пролог",
+              "book_id": "historic",
+              "chapter_id": "ch-a31ca04e937a8fc6b675b6dd-1",
+              "section_id": "sec-3387ede69e1e4ba810ff5da8-1",
+              "paragraph_id": "p-982687cb79f77604a6200a8b-1",
+              "sequence_index": 0,
+              "source_hash": "10f29e7e6dfd6f2c0ac3741830d613d4836d9e849f0b33503fb48d09f03e0d0f",
+              "translation_revision": [
+                {
+                  "stage": "manual",
+                  "status": "approved",
+                  "text": "Prologue",
+                  "provider_metadata": {
+                    "provider": "human",
+                    "model": "manual",
+                    "ai_assisted": false,
+                    "synthetic": false,
+                    "prompt_version": "manual",
+                    "input_hash": "001294216abdbcf83c478d8577c2d001411a1690027c7fd421670813eeb21ef3",
+                    "configuration": {},
+                    "request_id": null,
+                    "input_tokens": null,
+                    "output_tokens": null
+                  },
+                  "issues": []
+                }
+              ],
+              "glossary_references": [],
+              "validation_status": "pending",
+              "validation_issues": [],
+              "annotations": [],
+              "note_references": []
+            },
+            {
+              "paragraph_type": "paragraph",
+              "source_locations": [
+                {
+                  "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+                  "page": 1,
+                  "order": 2,
+                  "bbox": null,
+                  "method": "txt",
+                  "confidence": null
+                }
+              ],
+              "source_text_ru": "Звезда мерцала над морем.",
+              "book_id": "historic",
+              "chapter_id": "ch-a31ca04e937a8fc6b675b6dd-1",
+              "section_id": "sec-3387ede69e1e4ba810ff5da8-1",
+              "paragraph_id": "p-fbc3d30a3bac61792a6db8f2-1",
+              "sequence_index": 1,
+              "source_hash": "3e663806d5932a48d7db4e63da2985cb6c2ddf45c34985c82c4dfa5acc8fea8b",
+              "translation_revision": [
+                {
+                  "stage": "faithful",
+                  "status": "translated",
+                  "text": "L’étoile scintillait au-dessus de la mer.",
+                  "provider_metadata": {
+                    "provider": "imported",
+                    "model": "fixture",
+                    "ai_assisted": false,
+                    "synthetic": false,
+                    "prompt_version": "1",
+                    "input_hash": "5fabf1331531a53fcdb5e18d07b0a15979be76b5c6d3904d9f2034fc211a6a20",
+                    "configuration": {},
+                    "request_id": null,
+                    "input_tokens": null,
+                    "output_tokens": null
+                  },
+                  "issues": []
+                }
+              ],
+              "glossary_references": [],
+              "validation_status": "pending",
+              "validation_issues": [],
+              "annotations": [],
+              "note_references": []
+            },
+            {
+              "paragraph_type": "paragraph",
+              "source_locations": [
+                {
+                  "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+                  "page": 1,
+                  "order": 3,
+                  "bbox": null,
+                  "method": "txt",
+                  "confidence": null
+                }
+              ],
+              "source_text_ru": "Лодка качалась у берега.",
+              "book_id": "historic",
+              "chapter_id": "ch-a31ca04e937a8fc6b675b6dd-1",
+              "section_id": "sec-3387ede69e1e4ba810ff5da8-1",
+              "paragraph_id": "p-703107d2f6b60407d2397d99-1",
+              "sequence_index": 2,
+              "source_hash": "7632f75962947b849b3a3df7cacaa50ce1de1dcebcf61c2484aa4c008c54d42a",
+              "translation_revision": [],
+              "glossary_references": [],
+              "validation_status": "pending",
+              "validation_issues": [],
+              "annotations": [],
+              "note_references": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "issues": []
+}

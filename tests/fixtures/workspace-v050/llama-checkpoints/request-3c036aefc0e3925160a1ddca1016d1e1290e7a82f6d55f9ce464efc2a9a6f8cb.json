@@ -1,0 +1,33 @@
+{
+  "results": {
+    "results": [
+      {
+        "id": "p-703107d2f6b60407d2397d99-1",
+        "text": "La barque oscillait près du rivage.",
+        "issues": []
+      }
+    ]
+  },
+  "metadata": {
+    "provider": "llama-cpp",
+    "model": "hy-mt3-1.8b-q4-k-m",
+    "ai_assisted": true,
+    "synthetic": false,
+    "prompt_version": "hy-mt3-faithful-1",
+    "input_hash": "21e5d1588e25816848dbe8ac037c467035021fd05b704ec3eaf9df2343382b1b",
+    "configuration": {
+      "runtime": "b12977-test",
+      "model_sha256": "ac09cdebf758dc9030d88cc022b58ead1b50843557d2b459d2231e345c57ce6a",
+      "context_tokens": 2048,
+      "output_tokens": 768,
+      "temperature": 0.7,
+      "top_p": 0.6,
+      "top_k": 20,
+      "repeat_penalty": 1.05,
+      "seed": 42
+    },
+    "request_id": "test-call",
+    "input_tokens": 21,
+    "output_tokens": 6
+  }
+}

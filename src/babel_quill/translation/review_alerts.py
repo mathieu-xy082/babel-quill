@@ -5,7 +5,7 @@ from fractions import Fraction
 from typing import Literal
 
 from babel_quill.config import Rules
-from babel_quill.models.document import Book, Hash, Identifier, Model, digest
+from babel_quill.models.document import LEGACY_PAIR, Book, Hash, Identifier, Model, digest
 from babel_quill.translation.glossary import select_terms
 from babel_quill.translation.review_numbers import Kind, quantities
 
@@ -33,12 +33,13 @@ def scan_book(book: Book, rules: Rules, chapters: Iterable[str] = ()) -> AlertRe
     scope = set(chapters)
     if scope - {chapter.chapter_id for chapter in book.chapters}:
         raise ValueError("Chapitre inconnu")
+    specialized = book.metadata.pair == LEGACY_PAIR
     passages = []
     for paragraph in book.paragraphs():
         if scope and paragraph.chapter_id not in scope:
             continue
         current = paragraph.current
-        russian = paragraph.source_text_ru
+        russian = paragraph.source_text
         passages.append(
             PassageAlerts(
                 id=paragraph.paragraph_id,
@@ -46,9 +47,10 @@ def scan_book(book: Book, rules: Rules, chapters: Iterable[str] = ()) -> AlertRe
                 translation_model=current.provider_metadata.model if current else None,
                 alerts=alerts_for(
                     russian,
-                    paragraph.translation_fr,
-                    select_terms(russian, rules.glossary),
+                    paragraph.translation_text,
+                    select_terms(russian, rules.glossary) if specialized else {},
                     verse=paragraph.paragraph_type == "verse",
+                    language_specific=specialized,
                 ),
             )
         )
@@ -73,10 +75,17 @@ def describe_quantities(values: Counter[tuple[Kind, Fraction]]) -> str:
 
 
 def alerts_for(
-    russian: str, french: str | None, terms: dict[str, str], *, verse: bool = False
+    russian: str,
+    french: str | None,
+    terms: dict[str, str],
+    *,
+    verse: bool = False,
+    language_specific: bool = True,
 ) -> list[Alert]:
     if not french or not french.strip():
         return [Alert(kind="generation", russian="", french="", detail="Traduction indisponible")]
+    if not language_specific:
+        return []
     alerts = []
     expected, actual = quantities(russian, french=False), quantities(french, french=True)
     if expected != actual:

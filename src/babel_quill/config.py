@@ -3,6 +3,7 @@ from typing import Literal
 
 import yaml
 from pydantic import (
+    AliasChoices,
     Field,
     PositiveInt,
     SerializerFunctionWrapHandler,
@@ -14,7 +15,7 @@ from babel_quill.models.document import Kind, Model, Text
 
 
 class GlossaryEntry(Model):
-    russian: Text = Field(min_length=1)
+    russian: Text = Field(min_length=1, validation_alias=AliasChoices("russian", "source_term"))
     preferred: Text = Field(min_length=1)
     forms: list[Text] = Field(default_factory=list)
     variants: list[Text] = Field(default_factory=list)
@@ -77,10 +78,10 @@ class NoteLink(Model):
 
 
 class Rules(Model):
-    min_letters: int = Field(default=12, ge=1)
+    min_letters: int | None = Field(default=None, ge=1)
     layout: Literal["auto", "single", "double"] = "auto"
-    chapter_pattern: str = r"(?i)^(глава\s+.+|пролог|эпилог)$"
-    section_pattern: str = r"(?i)^часть\s+.+$"
+    chapter_pattern: str | None = None
+    section_pattern: str | None = None
     separator_pattern: str = r"^(?:\*\s*){3,}$"
     block_order: dict[PositiveInt, list[PositiveInt]] = Field(default_factory=dict)
     boundaries: list[Boundary] = Field(default_factory=list)

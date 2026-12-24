@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Set the source and target languages in book metadata with BCP 47 tags. Pass the metadata to `extract --metadata` or `run` to bind the language pair to the workspace from import onward.
+- Add German and Japanese source profiles for OCR and normalization. Select the corresponding Tesseract model and report missing OCR resources.
+- Export German–English and Japanese–English EPUBs from supplied translations, including aligned reading segments and language tags in the package, chapters, and table of contents.
+
+### Changed
+
+- Use version 2 snapshots and tasks for new language pairs. Preserve Russian–French v0.5.0 workspaces, including paragraph IDs, approved translations, and compatible checkpoints.
+
 ## [0.5.0] - 2026-12-09 - Merge branch 'ec/babel-quill' into main
 
 ### Changed

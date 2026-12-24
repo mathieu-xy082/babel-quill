@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "book_id": "historic",
+  "cap_usd": "1",
+  "model": "test",
+  "rates": {
+    "input_per_million": "1",
+    "output_per_million": "2"
+  },
+  "attempts": [
+    {
+      "request_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "model": "test",
+      "rates": {
+        "input_per_million": "1",
+        "output_per_million": "2"
+      },
+      "reserved": {
+        "input_tokens": 100,
+        "output_tokens": 50
+      },
+      "started_at": "2026-12-09T00:00:00Z",
+      "outcome": "reserved",
+      "usage": null,
+      "request_id": null
+    }
+  ]
+}

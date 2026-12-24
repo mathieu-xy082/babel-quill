@@ -9,7 +9,7 @@ from zipfile import ZIP_STORED, ZipFile
 import pymupdf
 import pytest
 
-from babel_quill.export.epub import XHTML
+from babel_quill.export.epub import DC, XHTML, XML_LANG
 from babel_quill.models.document import Book
 from babel_quill.pipeline.workflow import BOOK
 
@@ -165,3 +165,135 @@ note_links:
     error = cli(work, "export", "--segments", str(alignment), ok=False)
     assert "ne reconstituent pas le paragraphe" in error.stderr
     assert path.read_bytes() == version
+
+
+@pytest.mark.parametrize(
+    ("source_language", "target_language", "heading", "original", "translation", "segments"),
+    [
+        (
+            "de-DE",
+            "en-GB",
+            "Kapitel 1",
+            "„Der Hafen ist still.“",
+            "“The harbour is quiet.”",
+            ("„Der Hafen", "ist still.“"),
+        ),
+        (
+            "ja-JP",
+            "en-US",
+            "第一章　海",
+            "「港は静かだ。」",
+            "“The harbour is quiet.”",
+            ("「港は", "静かだ。」"),
+        ),
+    ],
+)
+def test_multilingual_input_to_strict_epub(
+    tmp_path: Path,
+    source_language: str,
+    target_language: str,
+    heading: str,
+    original: str,
+    translation: str,
+    segments: tuple[str, str],
+) -> None:
+    if not shutil.which("epubcheck"):
+        pytest.skip("EPUBCheck non installé")
+    work = tmp_path / "work"
+    source = tmp_path / "text.txt"
+    source.write_text(f"{heading}\n\n{original}\n", encoding="utf-8")
+    metadata = tmp_path / "metadata.yaml"
+    metadata.write_text(
+        json.dumps(
+            {
+                "book_id": "harbor",
+                "source_title": heading,
+                "target_title": "The harbour",
+                "author": "Fictif",
+                "source_language": source_language,
+                "target_language": target_language,
+            }
+        )
+    )
+    cli(work, "run", str(source), str(metadata), "--preview")
+    cli(work, "tasks")
+    job = json.loads((work / "tasks.json").read_bytes())
+    items = [item for batch in job["batches"] for item in batch["items"]]
+    assert [item["source_text"] for item in items] == [heading, original]
+    responses = tmp_path / "responses.json"
+    responses.write_text(
+        json.dumps(
+            {
+                "results": [
+                    {"id": items[0]["id"], "text": "Chapter 1"},
+                    {"id": items[1]["id"], "text": translation},
+                ]
+            }
+        )
+    )
+    cli(work, "import-results", str(responses), "fixture en")
+    alignment = tmp_path / "segments.json"
+    alignment.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "languages": {
+                    "source_language": source_language,
+                    "target_language": target_language,
+                },
+                "paragraphs": {
+                    items[1]["id"]: [
+                        {"source_text": segments[0], "translation_text": "“The harbour"},
+                        {"source_text": segments[1], "translation_text": "is quiet.”"},
+                    ]
+                },
+            }
+        )
+    )
+    cli(work, "export", "--segments", str(alignment))
+
+    book = Book.model_validate_json((work / BOOK).read_bytes())
+    assert (work / "epubcheck-segments.log").is_file()
+    with ZipFile(work / "harbor-segments.epub") as archive:
+        opf = ET.fromstring(archive.read("EPUB/package.opf"))
+        assert [node.text for node in opf.findall(f".//{{{DC}}}language")] == [
+            source_language,
+            target_language,
+        ]
+        assert [node.get(XML_LANG) for node in opf.findall(f".//{{{DC}}}title")] == [
+            target_language,
+            source_language,
+        ]
+        nav = ET.fromstring(archive.read("EPUB/nav.xhtml"))
+        assert [(node.get("lang"), node.text) for node in nav.findall(".//x:a/x:span", NS)] == [
+            (source_language, heading),
+            (target_language, "Chapter 1"),
+        ]
+        content = ET.fromstring(archive.read(f"EPUB/{book.chapters[0].chapter_id}.xhtml"))
+        paragraph = content.find(f".//x:div[@id='{items[1]['id']}']", NS)
+        assert paragraph is not None
+        assert [(node.get("lang"), node.get(XML_LANG)) for node in paragraph] == [
+            (source_language, source_language),
+            (target_language, target_language),
+        ] * 2
+        assert [node.text for node in paragraph] == [
+            segments[0],
+            "“The harbour",
+            segments[1],
+            "is quiet.”",
+        ]
+
+    annotations = tmp_path / "cases.json"
+    annotations.write_text(
+        json.dumps(
+            {
+                "paragraphs": {
+                    items[1]["id"]: [
+                        {"index": 0, "word": "Hafen", "case": "acc"},
+                    ]
+                }
+            }
+        )
+    )
+    failure = cli(work, "export", "--case-colors", str(annotations), ok=False)
+    assert "disponibles pour le texte russe" in failure.stderr

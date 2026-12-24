@@ -27,7 +27,7 @@ Configurer les métadonnées à partir de `books/efremov/hour-of-the-bull/metada
 
 ```bash
 export BABEL_QUILL_WORKSPACE=.babel-quill-work/mon-livre
-pdm run babel-quill extract mon-livre.pdf --ocr
+pdm run babel-quill extract mon-livre.pdf --metadata metadata.yaml --ocr
 pdm run babel-quill normalize
 pdm run babel-quill segment metadata.yaml
 pdm run babel-quill chapters
@@ -35,6 +35,23 @@ pdm run babel-quill export --preview --check-preview
 ```
 
 Avec une source TXT, déposer un fichier UTF-8 et séparer les paragraphes par des lignes vides. Dans `extracted.json`, la numérotation commence à 1. Consulter `normalized.json` pour voir les corrections et leurs localisations, puis `validation.json` pour les points à revoir.
+
+#### Choisir les langues
+
+L’import PDF et TXT dispose de profils source pour le russe, l’allemand et le japonais. Indiquez la paire dès `extract --metadata metadata.yaml` ou `run SOURCE metadata.yaml`. Les balises BCP 47 peuvent préciser l’écriture ou la région, comme `de-DE` ou `ja-Jpan-JP`. Les ouvrages historiques avec `title_ru` et `title_fr` utilisent la paire russe–français. [BCP 47](https://www.rfc-editor.org/rfc/rfc5646#section-2.2.9)
+
+```yaml
+book_id: le-port
+source_title: Der Hafen
+target_title: The Harbour
+author: Auteur fictif
+source_language: de-DE
+target_language: en-GB
+```
+
+Le couple est associé à l’espace de travail. Utilisez un autre espace pour un changement de langue cible. Pour un PDF scanné, Tesseract utilise le modèle `rus`, `deu` ou `jpn` selon la source. Vérifiez sa présence avec `tesseract --list-langs`. Le japonais utilise les conventions de ponctuation et de titres du profil, sans jointure automatique entre pages. Les règles éditoriales explicites peuvent corriger les frontières.
+
+Pour l’allemand–anglais et le japonais–anglais, exportez les tâches, importez le texte traduit et lancez `export`. Hy‑MT3, la génération automatique du glossaire et la relecture locale restent disponibles pour le russe–français. [Import de traductions](#traduire-et-réviser)
 
 On peut corriger une frontière, conserver des vers ou documenter une césure dans un fichier de règles YAML. Passer `--rules regles.yaml` aux étapes concernées, puis relancer à partir de l’extraction si les seuils ou la disposition PDF changent.
 
@@ -74,7 +91,7 @@ Utiliser `continue_from` pour indiquer qu’un bloc poursuit un paragraphe d’u
 
 Pour rétablir l’ordre de lecture des blocs d’une page, ajouter par exemple `block_order: {8: [1, 3, 2]}` si la page 8 comporte ces trois blocs. L’ordre doit citer chaque bloc de la page une fois, y compris les blocs de marge. Les numéros utilisés par les corrections et les notes restent ceux de l’extraction. Le changement d’ordre figure dans l’audit.
 
-Le champ facultatif `forms` associe des formes fléchies ou des sigles russes à la traduction `preferred`. La traduction locale et le banc d’essai utilisent les mêmes règles pour sélectionner ces formes dans le passage.
+Le champ facultatif `forms` associe des formes fléchies ou des sigles à la traduction `preferred`. Les nouveaux glossaires peuvent utiliser `source_term` pour le terme source. La clé `russian` du format historique est aussi acceptée.
 
 ## Installer le moteur de traduction locale
 

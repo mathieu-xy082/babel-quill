@@ -14,7 +14,7 @@ from markupsafe import Markup
 
 from babel_quill.export.cases import CASE_LABELS, CaseAnnotations, annotate
 from babel_quill.export.segments import ReadingAlignment
-from babel_quill.models.document import Book, Chapter
+from babel_quill.models.document import LEGACY_PAIR, Book, Chapter, LanguagePair
 from babel_quill.storage.local import Workspace, atomic_bytes
 from babel_quill.validation.check import Report
 
@@ -24,6 +24,7 @@ EPUB = "http://www.idpf.org/2007/ops"
 OPF = "http://www.idpf.org/2007/opf"
 DC = "http://purl.org/dc/elements/1.1/"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+SECTION_LABEL = {"de": "Abschnitt", "en": "Section", "fr": "Section", "ja": "節", "ru": "Раздел"}
 ENV = Environment(
     loader=PackageLoader("babel_quill.export", "templates"),
     autoescape=True,
@@ -38,29 +39,35 @@ def xml(node: ET.Element) -> bytes:
     return cast(bytes, ET.tostring(node, encoding="utf-8", xml_declaration=True))
 
 
-def chapter_titles(chapter: Chapter, index: int) -> tuple[str, str | None]:
+def chapter_titles(chapter: Chapter, index: int, pair: LanguagePair) -> tuple[str, str | None]:
     heading = chapter.heading
     if heading:
-        return heading.source_text_ru, heading.translation_fr
-    return f"Раздел {index}", f"Section {index}"
+        return heading.source_text, heading.translation_text
+    source_label = SECTION_LABEL.get(pair.source_language.split("-", 1)[0], "")
+    target_label = SECTION_LABEL.get(pair.target_language.split("-", 1)[0], "")
+    return f"{source_label} {index}".strip(), f"{target_label} {index}".strip()
 
 
-def navigation(chapters: list[Chapter]) -> bytes:
+def navigation(chapters: list[Chapter], pair: LanguagePair) -> bytes:
     html = ET.Element("html", {"xmlns": XHTML, "xmlns:epub": EPUB, "lang": "fr", XML_LANG: "fr"})
     ET.SubElement(ET.SubElement(html, "head"), "title").text = "Table des matières"
     nav = ET.SubElement(ET.SubElement(html, "body"), "nav", {"epub:type": "toc", "id": "toc"})
     ET.SubElement(nav, "h1").text = "Table des matières"
     listing = ET.SubElement(nav, "ol")
     for i, chapter in enumerate(chapters, 1):
-        ru, fr = chapter_titles(chapter, i)
+        source, target = chapter_titles(chapter, i, pair)
         link = ET.SubElement(
             ET.SubElement(listing, "li"), "a", {"href": chapter.chapter_id + ".xhtml"}
         )
-        span = ET.SubElement(link, "span", {"lang": "ru", XML_LANG: "ru"})
-        span.text = ru
-        if fr:
+        span = ET.SubElement(
+            link, "span", {"lang": pair.source_language, XML_LANG: pair.source_language}
+        )
+        span.text = source
+        if target:
             span.tail = " · "
-            ET.SubElement(link, "span", {"lang": "fr", XML_LANG: "fr"}).text = fr
+            ET.SubElement(
+                link, "span", {"lang": pair.target_language, XML_LANG: pair.target_language}
+            ).text = target
     return xml(html)
 
 
@@ -74,6 +81,7 @@ def package(
     segmented: bool,
     case_colored: bool,
 ) -> bytes:
+    pair = book.metadata.pair
     root = ET.Element(
         "package",
         {
@@ -87,28 +95,35 @@ def package(
     ET.SubElement(metadata, "dc:identifier", {"id": "identifier"}).text = (
         "urn:babel-quill:"
         + book.metadata.book_id
+        + (f":{pair.source_language}:{pair.target_language}" if pair != LEGACY_PAIR else "")
         + (":segments" if segmented else "")
         + (":cases" if case_colored else "")
     )
-    ET.SubElement(metadata, "dc:title", {"id": "fr-title", XML_LANG: "fr"}).text = title
     ET.SubElement(
-        metadata, "dc:title", {"id": "ru-title", XML_LANG: "ru"}
-    ).text = book.metadata.title_ru
+        metadata, "dc:title", {"id": "translation-title", XML_LANG: pair.target_language}
+    ).text = title
     ET.SubElement(
-        metadata, "meta", {"refines": "#fr-title", "property": "title-type"}
+        metadata, "dc:title", {"id": "source-title", XML_LANG: pair.source_language}
+    ).text = book.metadata.source_title
+    ET.SubElement(
+        metadata, "meta", {"refines": "#translation-title", "property": "title-type"}
     ).text = "main"
     ET.SubElement(
-        metadata, "meta", {"refines": "#ru-title", "property": "title-type"}
+        metadata, "meta", {"refines": "#source-title", "property": "title-type"}
     ).text = "original"
     ET.SubElement(metadata, "dc:creator").text = book.metadata.author
-    for language in ("ru", "fr"):
+    for language in dict.fromkeys((pair.source_language, pair.target_language)):
         ET.SubElement(metadata, "dc:language").text = language
     if book.metadata.source_edition:
         ET.SubElement(metadata, "dc:source").text = book.metadata.source_edition
     if book.metadata.translation_credit:
         ET.SubElement(metadata, "dc:contributor").text = book.metadata.translation_credit
     ET.SubElement(metadata, "dc:description").text = (
-        "Édition bilingue russe-français. "
+        (
+            "Édition bilingue russe-français. "
+            if pair == LEGACY_PAIR
+            else f"Édition bilingue {pair.source_language} / {pair.target_language}. "
+        )
         + ("Traduction assistée par intelligence artificielle." if ai else "")
     ).strip()
     ET.SubElement(metadata, "meta", {"property": "dcterms:modified"}).text = modified
@@ -175,15 +190,18 @@ def write_archive(
             identifier = paragraph.paragraph_id
             if identifier in cases.paragraphs:
                 pairs = segments.get(identifier)
-                pieces = [pair.ru for pair in pairs] if pairs else [paragraph.source_text_ru]
+                pieces = (
+                    [segment.source_text for segment in pairs] if pairs else [paragraph.source_text]
+                )
                 colored[identifier] = annotate(pieces, cases.paragraphs[identifier])
-    title = book.metadata.title_fr
-    if alignment:
-        title += " — Segments courts"
-    if colored:
-        title += " — Cas russes"
-    if preview:
-        title += " (édition partielle)"
+    title = book.metadata.target_title
+    if book.metadata.target_language.split("-", 1)[0] == "fr":
+        if alignment:
+            title += " — Segments courts"
+        if colored:
+            title += " — Cas russes"
+        if preview:
+            title += " (édition partielle)"
     image = include_cover(cover)
     front = ENV.get_template("titlepage.xhtml.j2").render(
         metadata=book.metadata,
@@ -221,7 +239,8 @@ def write_archive(
                 bool(colored),
             ),
         )
-        add("EPUB/nav.xhtml", navigation(chapters))
+        pair = book.metadata.pair
+        add("EPUB/nav.xhtml", navigation(chapters, pair))
         add("EPUB/titlepage.xhtml", front)
         css = ENV.loader.get_source(ENV, "bilingual.css")[0]  # type: ignore[union-attr]
         if colored:
@@ -233,7 +252,9 @@ def write_archive(
             add(
                 "EPUB/" + chapter.chapter_id + ".xhtml",
                 ENV.get_template("chapter.xhtml.j2").render(
-                    title=chapter_titles(chapter, i)[0],
+                    title=chapter_titles(chapter, i, pair)[0],
+                    source_language=pair.source_language,
+                    target_language=pair.target_language,
                     paragraphs=[p for section in chapter.sections for p in section.paragraphs],
                     preview=preview,
                     synthetic=synthetic,

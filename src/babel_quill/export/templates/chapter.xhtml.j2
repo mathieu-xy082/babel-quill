@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="ru" xml:lang="ru">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{{ source_language }}" xml:lang="{{ source_language }}">
 <head>
   <title>{{ title }}</title>
   <link rel="stylesheet" type="text/css" href="bilingual.css"/>
@@ -14,15 +14,15 @@
 <div class="pair{% if aligned %} pair-segmented{% endif %}" id="{{ p.paragraph_id }}"{% if p.paragraph_type == "note" %} epub:type="footnote"{% endif %}>
   {% if aligned %}
   {% for pair in aligned %}
-  <p class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ marked[loop.index0] if marked else pair.ru }}</p>
-  <p class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ pair.fr }}</p>
+  <p class="source {{ p.paragraph_type }}" lang="{{ source_language }}" xml:lang="{{ source_language }}">{{ marked[loop.index0] if marked else pair.source_text }}</p>
+  <p class="translation {{ p.paragraph_type }}" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ pair.translation_text }}</p>
   {% endfor %}
   {% else %}
-  <{{ tag }} class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ marked[0] if marked else p.source_text_ru }}</{{ tag }}>
-  {% if p.translation_fr %}
-  <{{ tag }} class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ p.translation_fr }}</{{ tag }}>
+  <{{ tag }} class="source {{ p.paragraph_type }}" lang="{{ source_language }}" xml:lang="{{ source_language }}">{{ marked[0] if marked else p.source_text }}</{{ tag }}>
+  {% if p.translation_text %}
+  <{{ tag }} class="translation {{ p.paragraph_type }}" lang="{{ target_language }}" xml:lang="{{ target_language }}">{{ p.translation_text }}</{{ tag }}>
   {% else %}
-  <p class="fr" lang="fr" xml:lang="fr">[Traduction en attente]</p>
+  <p class="translation" lang="fr" xml:lang="fr">[Traduction en attente]</p>
   {% endif %}
   {% endif %}
   {% for ref in p.note_references if ref in anchors %}
@@ -33,7 +33,8 @@
   {% endfor %}
   {% if enrich %}
   {% for a in p.annotations %}
-  <p class="annotation" lang="{{ 'ru' if a.kind == 'stress' else 'fr' }}" xml:lang="{{ 'ru' if a.kind == 'stress' else 'fr' }}">{{ a.text }}</p>
+  {% set annotation_language = source_language if a.kind == "stress" else target_language %}
+  <p class="annotation" lang="{{ annotation_language }}" xml:lang="{{ annotation_language }}">{{ a.text }}</p>
   {% endfor %}
   {% endif %}
 </div>

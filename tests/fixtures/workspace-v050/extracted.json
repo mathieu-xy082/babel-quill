@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+  "source_filename": "source.txt",
+  "pages": [
+    {
+      "number": 1,
+      "needs_ocr": false,
+      "height": null,
+      "blocks": [
+        {
+          "location": {
+            "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+            "page": 1,
+            "order": 1,
+            "bbox": null,
+            "method": "txt",
+            "confidence": null
+          },
+          "text": "Пролог"
+        },
+        {
+          "location": {
+            "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+            "page": 1,
+            "order": 2,
+            "bbox": null,
+            "method": "txt",
+            "confidence": null
+          },
+          "text": "Звезда мерцала над морем."
+        },
+        {
+          "location": {
+            "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+            "page": 1,
+            "order": 3,
+            "bbox": null,
+            "method": "txt",
+            "confidence": null
+          },
+          "text": "Лодка качалась у берега.\n"
+        }
+      ],
+      "issues": []
+    }
+  ]
+}

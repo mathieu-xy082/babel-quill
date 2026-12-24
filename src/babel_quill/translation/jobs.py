@@ -1,16 +1,25 @@
 import json
 from collections import defaultdict
 from collections.abc import Iterator
-from typing import Protocol
+from typing import Any, Protocol
 
-from pydantic import Field
+from pydantic import (
+    AliasChoices,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from babel_quill.config import Rules
 from babel_quill.models.document import (
+    LEGACY_PAIR,
     Book,
     Hash,
     Identifier,
     Issue,
+    LanguagePair,
+    LanguageSnapshot,
     Model,
     Paragraph,
     Pass,
@@ -44,8 +53,10 @@ class Item(Model):
     history_hash: Hash
     part: int = Field(ge=1)
     parts: int = Field(ge=1)
-    russian: Text
-    previous_french: Text | None = None
+    source_text: Text = Field(validation_alias=AliasChoices("source_text", "russian"))
+    previous_translation: Text | None = Field(
+        default=None, validation_alias=AliasChoices("previous_translation", "previous_french")
+    )
 
 
 class Context(Model):
@@ -63,10 +74,42 @@ class Batch(Model):
     stage: Pass
     context: Context
     items: list[Item] = Field(min_length=1)
+    languages: LanguagePair | None = None
+
+    @property
+    def pair(self) -> LanguagePair:
+        return self.languages or LEGACY_PAIR
+
+    @property
+    def prompt_version(self) -> str:
+        return PROMPT_VERSION if self.languages is None else "2"
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.languages is None:
+            data.pop("languages")
+            keys = {"source_text": "russian", "previous_translation": "previous_french"}
+            data["items"] = [
+                {keys.get(key, key): value for key, value in item.items()} for item in data["items"]
+            ]
+        return data
 
     def messages(self) -> list[dict[str, str]]:
+        instruction = INSTRUCTIONS[self.stage]
+        source_key, target_key = "russian", "previous_french"
+        if self.languages is not None:
+            source_key, target_key = "source_text", "previous_translation"
+            action = {
+                "faithful": "Traduis fidèlement chaque passage.",
+                "literary": "Révise la traduction pour la fluidité et le style littéraire.",
+                "verify": "Compare les deux textes, corrige les contresens et signale les doutes.",
+                "harmonize": INSTRUCTIONS["harmonize"],
+            }[self.stage]
+            source, target = self.pair.source_language, self.pair.target_language
+            instruction = f"Langue source {source}, langue cible {target}. {action}"
         return [
-            {"role": "system", "content": COMMON + " " + INSTRUCTIONS[self.stage]},
+            {"role": "system", "content": COMMON + " " + instruction},
             {
                 "role": "user",
                 "content": json.dumps(
@@ -75,8 +118,8 @@ class Batch(Model):
                         "items": [
                             {
                                 "id": item.id,
-                                "russian": item.russian,
-                                "previous_french": item.previous_french,
+                                source_key: item.source_text,
+                                target_key: item.previous_translation,
                             }
                             for item in self.items
                         ],
@@ -91,13 +134,18 @@ class Batch(Model):
         return len(json.dumps(self.messages(), ensure_ascii=False).encode("utf-8")) + 128
 
     def fingerprint(self) -> str:
-        return digest(PROMPT_VERSION + "\0" + self.model_dump_json())
+        return digest(self.prompt_version + "\0" + self.model_dump_json())
 
 
-class Job(Model):
-    schema_version: int = Field(default=1, ge=1, le=1)
+class Job(LanguageSnapshot):
     book_id: Identifier
     batches: list[Batch]
+
+    @model_validator(mode="after")
+    def same_languages(self) -> "Job":
+        if any(batch.languages != self.languages for batch in self.batches):
+            raise ValueError("Le couple de langues des lots diffère de la tâche")
+        return self
 
 
 class Result(Model):
@@ -128,13 +176,13 @@ def context_for(book: Book, rules: Rules, group: list[Paragraph], start: int, en
     headings = {chapter.chapter_id: chapter.heading for chapter in book.chapters}
     heading = headings[group[start].chapter_id]
     return Context(
-        chapter=heading.source_text_ru if heading else book.metadata.title_ru,
+        chapter=heading.source_text if heading else book.metadata.source_title,
         summary=rules.summary,
         characters=rules.characters,
         places=rules.places,
         glossary=[
             {
-                "russian": g.russian,
+                "russian" if book.schema_version == 1 else "source_term": g.russian,
                 "preferred": g.preferred,
                 "variants": g.variants,
                 "category": g.category,
@@ -143,8 +191,8 @@ def context_for(book: Book, rules: Rules, group: list[Paragraph], start: int, en
             for g in rules.glossary
         ],
         style=rules.style,
-        before=[group[start - 1].source_text_ru] if start else [],
-        after=[group[end].source_text_ru] if end < len(group) else [],
+        before=[group[start - 1].source_text] if start else [],
+        after=[group[end].source_text] if end < len(group) else [],
     )
 
 
@@ -156,8 +204,8 @@ def item_for(paragraph: Paragraph, stage: Pass) -> Item:
         history_hash=history_hash(paragraph),
         part=1,
         parts=1,
-        russian=paragraph.source_text_ru,
-        previous_french=paragraph.translation_fr if stage != "faithful" else None,
+        source_text=paragraph.source_text,
+        previous_translation=paragraph.translation_text if stage != "faithful" else None,
     )
 
 
@@ -183,20 +231,20 @@ def split_batch(batch: Batch, limit: int) -> Iterator[Batch]:
     if batch.stage != "faithful":
         raise ValueError(f"{item.id} : augmenter la fenêtre pour réviser ce paragraphe entier")
     overhead = batch.model_copy(
-        update={"items": [item.model_copy(update={"russian": ""})]}
+        update={"items": [item.model_copy(update={"source_text": ""})]}
     ).volume()
     # Six bytes per character also bounds the escaping of control characters by JSON.
     size = (limit - overhead - 32) // 6
     if size < 1:
         raise ValueError(f"{item.id} : le contexte fixe dépasse la fenêtre configurée")
-    pieces = split_text(item.russian, size)
+    pieces = split_text(item.source_text, size)
     for i, piece in enumerate(pieces, 1):
         segment = item.model_copy(
             update={
                 "id": f"{item.id}-part-{i}",
                 "part": i,
                 "parts": len(pieces),
-                "russian": piece,
+                "source_text": piece,
             }
         )
         part = batch.model_copy(update={"items": [segment]})
@@ -222,6 +270,7 @@ def plan(
     if chapters and not chapters <= available:
         raise ValueError("Chapitre inconnu")
     batches: list[Batch] = []
+    languages = book.metadata.pair if book.schema_version == 2 else None
     for chapter in book.chapters:
         if chapters and chapter.chapter_id not in chapters:
             continue
@@ -250,7 +299,12 @@ def plan(
             while True:
                 window = pending[:count]
                 context = context_for(book, rules, group, window[0][0], window[-1][0] + 1)
-                batch = Batch(stage=stage, context=context, items=[item for _, item in window])
+                batch = Batch(
+                    stage=stage,
+                    context=context,
+                    items=[item for _, item in window],
+                    languages=languages,
+                )
                 if batch.volume() <= limit or count == 1:
                     break
                 count -= 1
@@ -267,7 +321,12 @@ def plan(
                 else:
                     batches.extend(split_batch(compact, limit))
             del pending[:count]
-    return Job(book_id=book.metadata.book_id, batches=batches)
+    return Job(
+        schema_version=book.schema_version,
+        languages=languages,
+        book_id=book.metadata.book_id,
+        batches=batches,
+    )
 
 
 def match(items: list[Item], answer: Results) -> dict[str, Result]:
@@ -325,7 +384,7 @@ def revision_for(
             for item in items
         )
         or [item.part for item in items] != list(range(1, len(items) + 1))
-        or "".join(item.russian for item in items) != paragraph.source_text_ru
+        or "".join(item.source_text for item in items) != paragraph.source_text
         or paragraph.translation_status == "approved"
     ):
         raise ValueError(f"{paragraph.paragraph_id} : réponse périmée ou segments invalides")
@@ -368,6 +427,8 @@ class Assembler:
         self.parts: dict[str, list[tuple[Item, Result, ProviderMetadata]]] = defaultdict(list)
 
     def apply(self, book: Book, batch: Batch, results: Results, meta: ProviderMetadata) -> Book:
+        if batch.pair != book.metadata.pair:
+            raise ValueError("Lot destiné à un autre couple de langues")
         answers = match(batch.items, results)
         current = {p.paragraph_id: p for p in book.paragraphs()}
         updates: dict[str, Paragraph] = {}

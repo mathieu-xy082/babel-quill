@@ -1,9 +1,12 @@
 from collections import defaultdict
+from functools import partial
 from pathlib import Path
 
 from babel_quill.config import BlockAddress, Rules
 from babel_quill.extraction.readers import extract, tesseract
+from babel_quill.language_profiles import profile_for
 from babel_quill.models.document import (
+    LEGACY_PAIR,
     Bibliography,
     Book,
     Extracted,
@@ -18,7 +21,6 @@ from babel_quill.preprocessing.normalize import normalize
 from babel_quill.segmentation.segment import segment
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.jobs import (
-    PROMPT_VERSION,
     Assembler,
     Batch,
     Job,
@@ -34,8 +36,26 @@ NORMALIZED = "normalized.json"
 BOOK = "book.json"
 
 
-def import_source(work: Workspace, source: Path, rules: Rules, ocr: bool) -> Extracted:
-    result = extract(source, rules, ocr=tesseract if ocr else None)
+def import_source(
+    work: Workspace, source: Path, rules: Rules, ocr: bool, metadata: Bibliography | None = None
+) -> Extracted:
+    previous = work.read(BOOK, Book) if work.path(BOOK).exists() else None
+    extraction = (
+        work.read(EXTRACTED, Extracted)
+        if previous is None and work.path(EXTRACTED).exists()
+        else None
+    )
+    pair = previous.metadata.pair if previous else (extraction.pair if extraction else LEGACY_PAIR)
+    if metadata:
+        if previous and previous.metadata.book_id != metadata.book_id:
+            raise ValueError("Utiliser un espace de travail distinct par ouvrage")
+        if (previous or extraction) and metadata.pair != pair:
+            raise ValueError(
+                "Utiliser un espace de travail distinct pour un autre couple de langues"
+            )
+        pair = metadata.pair
+    reader = partial(tesseract, profile=profile_for(pair.source_language)) if ocr else None
+    result = extract(source, rules, ocr=reader, pair=pair)
     work.save(EXTRACTED, result)
     return result
 
@@ -49,7 +69,9 @@ def clean_source(work: Workspace, rules: Rules) -> Normalized:
 def current_normalized(work: Workspace) -> Normalized:
     normalized = work.read(NORMALIZED, Normalized)
     extracted = work.read(EXTRACTED, Extracted)
-    if normalized.extraction_hash != digest(extracted.model_dump_json()):
+    if normalized.pair != extracted.pair or normalized.extraction_hash != digest(
+        extracted.model_dump_json()
+    ):
         raise ValueError("Extraction modifiée : relancer normalize puis segment")
     return normalized
 
@@ -97,7 +119,7 @@ def build_book(work: Workspace, metadata: Bibliography, rules: Rules) -> Book:
                 update={
                     "note_references": refs.get(p.paragraph_id, []),
                     "glossary_references": [
-                        term for term in terms if term.casefold() in p.source_text_ru.casefold()
+                        term for term in terms if term.casefold() in p.source_text.casefold()
                     ],
                 }
             )
@@ -134,7 +156,7 @@ def persist_failure(work: Workspace, book: Book, batch: Batch, error: ProviderEr
         provider_metadata=ProviderMetadata(
             provider="openai",
             model="",
-            prompt_version=PROMPT_VERSION,
+            prompt_version=batch.prompt_version,
             input_hash=batch.fingerprint(),
             ai_assisted=True,
         ),
@@ -159,6 +181,8 @@ def persist_failure(work: Workspace, book: Book, batch: Batch, error: ProviderEr
 
 
 def translate(work: Workspace, book: Book, job: Job, provider: TranslationProvider) -> Book:
+    if job.book_id != book.metadata.book_id or job.pair != book.metadata.pair:
+        raise ValueError("Tâche destinée à un autre ouvrage ou couple de langues")
     assembler = Assembler()
     for batch in job.batches:
         try:
@@ -184,8 +208,8 @@ def import_results(
 ) -> Book:
     from babel_quill.translation.jobs import match
 
-    if job.book_id != book.metadata.book_id:
-        raise ValueError("Tâche destinée à un autre ouvrage")
+    if job.book_id != book.metadata.book_id or job.pair != book.metadata.pair:
+        raise ValueError("Tâche destinée à un autre ouvrage ou couple de langues")
     if len({batch.stage for batch in job.batches}) > 1:
         raise ValueError("Une tâche doit contenir une seule passe")
     all_results = match([item for batch in job.batches for item in batch.items], results)
@@ -200,7 +224,7 @@ def import_results(
                 provider="imported",
                 model=label,
                 ai_assisted=assisted,
-                prompt_version=PROMPT_VERSION,
+                prompt_version=batch.prompt_version,
                 input_hash=batch.fingerprint(),
             ),
         )

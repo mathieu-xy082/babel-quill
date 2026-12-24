@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from babel_quill.config import BlockAddress, Rules
 from babel_quill.extraction.readers import typical_line_height
+from babel_quill.language_profiles import RUSSIAN, LanguageProfile, profile_for
 from babel_quill.models.document import (
     Audit,
     Block,
@@ -17,7 +18,6 @@ from babel_quill.models.document import (
     nfc,
 )
 
-DIALOGUE = re.compile(r"^[—–]\s*")
 HYPHEN = re.compile(r"([^\W\d_]+)([-‐])\n([^\W\d_]+)")
 
 
@@ -36,26 +36,34 @@ def margin(page: Page, block: Block) -> str | None:
     return None
 
 
-def kind_for(text: str, rules: Rules) -> Kind:
-    if re.fullmatch(rules.chapter_pattern, text):
+def kind_for(text: str, rules: Rules, profile: LanguageProfile = RUSSIAN) -> Kind:
+    chapter = (
+        rules.chapter_pattern if rules.chapter_pattern is not None else profile.chapter_pattern
+    )
+    section = (
+        rules.section_pattern if rules.section_pattern is not None else profile.section_pattern
+    )
+    if re.fullmatch(chapter, text):
         return "chapter"
-    if re.fullmatch(rules.section_pattern, text):
+    if re.fullmatch(section, text):
         return "section"
     if re.fullmatch(rules.separator_pattern, text):
         return "separator"
-    if DIALOGUE.match(text):
+    if re.match(profile.dialogue_pattern, text):
         return "dialogue"
     return "paragraph"
 
 
 def normalize(document: Extracted, rules: Rules) -> Normalized:
+    profile = profile_for(document.pair.source_language)
     repeated: Counter[tuple[str, str]] = Counter()
     page_numbers: Counter[tuple[str, int]] = Counter()
     for page in document.pages:
         margin_text = {
             (edge, block.text.strip())
             for block in page.blocks
-            if (edge := margin(page, block)) and kind_for(block.text.strip(), rules) == "paragraph"
+            if (edge := margin(page, block))
+            and kind_for(block.text.strip(), rules, profile) == "paragraph"
         }
         repeated.update({(edge, text.casefold()) for edge, text in margin_text})
         page_numbers.update(
@@ -109,7 +117,7 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                     )
                 return rules.dehyphenations.get(word, match[1] + match[2] + match[3])
 
-            parts = re.split(r"\n[ \t]*\n+|\n(?=[—–]\s)", text)
+            parts = re.split(rf"\n[ \t]*\n+|\n(?={profile.dialogue_break})", text)
             if correction and correction.keep_together:
                 parts = [text]
             if correction and correction.split_lines:
@@ -126,12 +134,12 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                 kind = (
                     correction.kind
                     if correction and (not index or correction.split_lines)
-                    else kind_for(part, rules)
+                    else kind_for(part, rules, profile)
                 )
                 value = part
                 if location.method != "txt" and kind in ("paragraph", "dialogue"):
                     value = HYPHEN.sub(hyphen, value.replace("\u00ad\n", ""))
-                    value = re.sub(r"[ \t]*\n[ \t]*", " ", value)
+                    value = re.sub(r"[ \t]*\n[ \t]*", profile.word_separator, value)
                 if not value.strip():
                     continue
                 if value != part or correction or part != block.text:
@@ -143,17 +151,19 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                             after=value,
                         )
                     )
-                current = Unit(
-                    paragraph_type=kind, source_locations=[location], source_text_ru=value
-                )
+                current = Unit(paragraph_type=kind, source_locations=[location], source_text=value)
                 if correction and correction.continue_from is not None and index == 0:
                     i = continuation_index(units, correction.continue_from)
-                    units[i], action = join_units(units[i], current, "manual_continuation", hyphen)
+                    units[i], action = join_units(
+                        units[i], current, "manual_continuation", hyphen, profile
+                    )
                     audit.append(action)
                 elif correction and correction.merge_previous and index == 0:
                     if not units or units[-1].paragraph_type in ("chapter", "section", "separator"):
                         raise ValueError("Fusion impossible avec l’unité précédente")
-                    units[-1], action = join_units(units[-1], current, "manual_merge", hyphen)
+                    units[-1], action = join_units(
+                        units[-1], current, "manual_merge", hyphen, profile
+                    )
                     audit.append(action)
                 elif (
                     first_retained
@@ -161,9 +171,10 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                     and correction is None
                     and units
                     and previous_page
+                    and profile.join_pages
                     and can_join(units[-1], current, previous_page, page)
                 ):
-                    units[-1], action = join_units(units[-1], current, "page_join", hyphen)
+                    units[-1], action = join_units(units[-1], current, "page_join", hyphen, profile)
                     audit.append(action)
                 else:
                     units.append(current)
@@ -174,6 +185,8 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
     if not units:
         raise ValueError("Aucun texte exploitable après extraction")
     return Normalized(
+        schema_version=document.schema_version,
+        languages=document.languages,
         source_id=document.source_id,
         extraction_hash=digest(document.model_dump_json()),
         units=units,
@@ -226,20 +239,19 @@ def join_units(
     after: Unit,
     action: str,
     hyphen: Callable[[re.Match[str]], str],
+    profile: LanguageProfile = RUSSIAN,
 ) -> tuple[Unit, Audit]:
-    original = before.source_text_ru + "\n" + after.source_text_ru
-    left, right = before.source_text_ru, after.source_text_ru
+    original = before.source_text + "\n" + after.source_text
+    left, right = before.source_text, after.source_text
     if left.endswith("\u00ad"):
         joined = left.removesuffix("\u00ad") + right
     elif (match := HYPHEN.search(original)) and match.start(2) == len(left) - 1:
         joined = original[: match.start()] + hyphen(match) + original[match.end() :]
     else:
-        joined = left + " " + right
+        joined = left + profile.word_separator + right
     locations = before.source_locations + after.source_locations
     return (
-        Unit(
-            paragraph_type=before.paragraph_type, source_locations=locations, source_text_ru=joined
-        ),
+        Unit(paragraph_type=before.paragraph_type, source_locations=locations, source_text=joined),
         Audit(
             action=action,
             source_locations=locations,
@@ -263,6 +275,6 @@ def can_join(before: Unit, after: Unit, previous: Page, current: Page) -> bool:
         and last.bbox[3] >= previous.height * 0.78
         and first.bbox[1] <= height * 8
         and abs(last.bbox[0] - first.bbox[0]) < height
-        and not re.search(r'[.!?…»"—-]$', before.source_text_ru)
-        and after.source_text_ru[0].islower()
+        and not re.search(r'[.!?…»"—-]$', before.source_text)
+        and after.source_text[0].islower()
     )

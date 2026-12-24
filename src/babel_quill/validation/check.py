@@ -15,9 +15,12 @@ class Report(Model):
 
 
 def same_units(book: Book, normalized: Normalized) -> bool:
-    return book.source_id == normalized.source_id and [
-        (p.source_text_ru, p.paragraph_type, p.source_locations) for p in book.paragraphs()
-    ] == [(u.source_text_ru, u.paragraph_type, u.source_locations) for u in normalized.units]
+    return (
+        book.metadata.pair == normalized.pair
+        and book.source_id == normalized.source_id
+        and [(p.source_text, p.paragraph_type, p.source_locations) for p in book.paragraphs()]
+        == [(u.source_text, u.paragraph_type, u.source_locations) for u in normalized.units]
+    )
 
 
 def check(book: Book, normalized: Normalized, *, preview: bool = False) -> tuple[Book, Report]:
@@ -33,11 +36,11 @@ def check(book: Book, normalized: Normalized, *, preview: bool = False) -> tuple
     translations: dict[str, set[str]] = defaultdict(set)
     for paragraph in book.paragraphs():
         if (
-            paragraph.translation_fr
+            paragraph.translation_text
             and paragraph.current
             and not paragraph.current.provider_metadata.synthetic
         ):
-            translation = " ".join(paragraph.translation_fr.casefold().split())
+            translation = " ".join(paragraph.translation_text.casefold().split())
             translations[translation].add(paragraph.source_hash)
     updates: dict[str, Paragraph] = {}
     missing = 0
@@ -61,7 +64,7 @@ def check(book: Book, normalized: Normalized, *, preview: bool = False) -> tuple
                     message=f"{paragraph.paragraph_id} : résultat de test synthétique",
                 )
             )
-        elif len(translations[" ".join((paragraph.translation_fr or "").casefold().split())]) > 1:
+        elif len(translations[" ".join((paragraph.translation_text or "").casefold().split())]) > 1:
             problems.append(
                 Issue(
                     code="suspected_duplicate",

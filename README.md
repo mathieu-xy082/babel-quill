@@ -1,6 +1,6 @@
 # babel-quill
 
-Transformez un PDF ou un texte russe en EPUB bilingue russe–français. Sur votre liseuse, chaque passage russe est suivi de sa traduction française sur fond bleu pâle. Vous pouvez lire le texte original, vérifier un mot ou une tournure en français, puis reprendre la lecture au même endroit.
+Créez un EPUB bilingue depuis un PDF ou un TXT. Sur votre liseuse, chaque passage original est suivi de sa traduction. Babel Quill prend en charge la traduction locale russe–français et l’édition de textes allemand–anglais et japonais–anglais à partir d’une traduction fournie.
 
 > У старого маяка Анна открыла книгу.\
 > *Près du vieux phare, Anna a ouvert un livre.*
@@ -42,9 +42,9 @@ Vous pouvez aussi importer une traduction existante sous forme de réponses JSON
 
 ## Langues et exemples
 
-Le parcours actuel prend en charge le **russe vers le français**. Le projet a été éprouvé sur *L’Heure du Taureau* d’Ivan Efremov. Le PDF, les traductions de travail et les EPUB générés sont conservés dans les dossiers locaux. [Comparaison des modèles sur 1 808 passages](roadmap/local-translation-model-selection/measurements.md)
+La traduction locale **russe–français** a été éprouvée sur *L’Heure du Taureau* d’Ivan Efremov. Le PDF, les traductions de travail et les EPUB générés sont conservés dans les dossiers locaux. [Comparaison des modèles sur 1 808 passages](roadmap/local-translation-model-selection/measurements.md)
 
-Les passages fictifs suivants illustrent cinq couples de langues envisagés, avec l’anglais comme langue de lecture.
+Pour l’**allemand–anglais** et le **japonais–anglais**, indiquez les deux langues dans les métadonnées et importez une traduction via `tasks` et `import-results`. Le tableau illustre ces deux parcours et d’autres langues envisagées. [Métadonnées des ouvrages multilingues](docs/user_guide.md#choisir-les-langues)
 
 | Langue source | Texte original | English translation |
 | --- | --- | --- |

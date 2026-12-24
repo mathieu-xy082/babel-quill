@@ -8,7 +8,7 @@ from pydantic import Field, SecretStr
 
 from babel_quill.models.document import Model, ProviderMetadata, digest
 from babel_quill.translation.budget import BudgetJournal, Checkpoint, LimitReached, Volume
-from babel_quill.translation.jobs import PROMPT_VERSION, Batch, Results, match
+from babel_quill.translation.jobs import Batch, Results, match
 
 SERVICE_TIER = "default"
 
@@ -137,7 +137,7 @@ class OpenAIProvider:
                     provider="openai",
                     model=envelope["model"],
                     ai_assisted=True,
-                    prompt_version=PROMPT_VERSION,
+                    prompt_version=batch.prompt_version,
                     input_hash=batch.fingerprint(),
                     configuration={
                         "requested_model": self.model,
