@@ -31,3 +31,23 @@ RUN pdm run python -m babel_quill.installation epubcheck
 COPY tests/ tests/
 COPY ci/desktop_tests.py ci/desktop_tests.py
 CMD ["pdm", "run", "python", "ci/desktop_tests.py"]
+
+FROM desktop-ci AS distribution
+ARG DISTRO
+RUN case "$DISTRO" in \
+        ubuntu) apt-get update \
+            && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                binutils libpython3.12 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+                libxcb-keysyms1 libxcb-render-util0 libxkbcommon-x11-0 \
+            && rm -rf /var/lib/apt/lists/* ;; \
+        fedora) dnf --refresh install -y --setopt=install_weak_deps=False \
+                binutils libX11-xcb libxkbcommon-x11 xcb-util-cursor xcb-util-image \
+                xcb-util-keysyms xcb-util-renderutil xcb-util-wm \
+            && dnf clean all ;; \
+    esac
+COPY ci/desktop.spec ci/desktop_worker.py ci/archive_desktop.py ci/
+RUN pdm sync -G dev -G gui -G packaging \
+    && pdm run pyinstaller --noconfirm --distpath dist/native --workpath dist/build ci/desktop.spec
+CMD ["pdm", "run", "python", "ci/desktop_tests.py", "--package", "dist/native"]
+
+FROM desktop-ci AS desktop-tests

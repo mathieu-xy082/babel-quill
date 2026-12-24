@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +27,9 @@ def test_desktop_stops_and_resumes_after_reopening(
     from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QPushButton
 
     from babel_quill.gui.window import AddBook, Window
+
+    if packaged_worker := os.getenv("BABEL_QUILL_TEST_WORKER"):
+        monkeypatch.setattr("babel_quill.gui.window.worker_command", lambda: [packaged_worker])
 
     app = QApplication.instance() or QApplication([])
 

@@ -13,6 +13,20 @@ Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses lang
 
 Les ouvrages restent dans la bibliothèque à la fermeture de l’application. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. Pour choisir un autre dossier ou une autre configuration locale, utilisez `--library` et `--local-config`.
 
+## Essayer un paquet de validation
+
+Après extraction, lancez `babel-quill` sous Linux, `babel-quill.exe` sous Windows ou `Babel Quill.app` sous macOS. Les paquets de validation embarquent l’interpréteur Python et Qt. La bibliothèque et les modèles sont conservés dans le répertoire de données de l’utilisateur. Vous pouvez définir `BABEL_QUILL_HOME` sur un autre répertoire parent de `.babel-quill-work`, par exemple un clone déjà configuré.
+
+Pour préparer la traduction locale, rendez d’abord `curl` et `java` accessibles dans le `PATH`. Lancez ensuite le worker du paquet avec `--setup-tools`. Il installe EPUBCheck, llama.cpp pour le CPU et Hy‑MT3 1.8B dans le répertoire de données. Le premier lancement de cette commande nécessite une connexion et télécharge environ 1,35 Go de poids. L’option `--model 7b` permet d’installer le 7B.
+
+| Plateforme | Commande depuis le dossier d’extraction |
+| --- | --- |
+| Linux | `./babel-quill/babel-quill-worker --setup-tools` |
+| Windows | `.\babel-quill\babel-quill-worker.exe --setup-tools` |
+| macOS | `"./Babel Quill.app/Contents/MacOS/babel-quill-worker" --setup-tools` |
+
+Pour l’OCR, installez aussi Tesseract et le modèle de langue souhaité. Sous Windows, le moteur demande le runtime Visual C++ x64. [Construction des archives](../roadmap/graphical-interface/README.md#paquets-de-validation)
+
 ## Installer et préparer un ouvrage
 
 Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez l’installateur.
