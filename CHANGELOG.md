@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.0] - 2026-12-24 - Merge branch 'feat/multilingual-local-translation' into main
 
 ### Added
 
