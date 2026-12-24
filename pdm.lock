@@ -2,10 +2,10 @@
 # It is not intended for manual editing.
 
 [metadata]
-groups = ["default", "benchmark", "dev"]
+groups = ["default", "benchmark", "dev", "gui"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.1"
-content_hash = "sha256:d765792f9cfedd1030dd65bd35a7f0915b869e9379b6cc2c0a983267a45851c0"
+content_hash = "sha256:2f8a1866c461510a4c95a77c66a17cf172d64387f73145f3dfccd22642546a68"
 
 [[metadata.targets]]
 requires_python = ">=3.12"
@@ -1147,6 +1147,24 @@ files = [
 ]
 
 [[package]]
+name = "pyside6-essentials"
+version = "6.11.3"
+requires_python = "<3.15,>=3.10"
+summary = "Python bindings for the Qt cross-platform application and UI framework (Essentials)"
+groups = ["gui"]
+marker = "python_version < \"3.15\""
+dependencies = [
+    "shiboken6==6.11.3",
+]
+files = [
+    {file = "pyside6_essentials-6.11.3-cp310-abi3-macosx_13_0_universal2.whl", hash = "sha256:e153290e03ef5bae4b29c584db0193e14d291a21c32030f6953fe98879b3202c"},
+    {file = "pyside6_essentials-6.11.3-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:c6a5c3b58bf55aef6e09a7de690ff6133335014ab81a7f22f56363ea08e8f6a3"},
+    {file = "pyside6_essentials-6.11.3-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:b7d77901d5fb413e96788cb15c56177cbbad0ff12605c716abdc79eabe4ba859"},
+    {file = "pyside6_essentials-6.11.3-cp310-abi3-win_amd64.whl", hash = "sha256:ea61687d2c27f8cc7a851c259481be1001dbffa3bebacea4491d9905e7a5d0cf"},
+    {file = "pyside6_essentials-6.11.3-cp310-abi3-win_arm64.whl", hash = "sha256:ca3a6dc165d66d714f443f22cb8631be8d3c5d0c27d0a104d394ee662f1f853a"},
+]
+
+[[package]]
 name = "pytest"
 version = "9.2.0"
 requires_python = ">=3.10"
@@ -1424,6 +1442,21 @@ groups = ["default"]
 files = [
     {file = "shellingham-1.5.4-py2.py3-none-any.whl", hash = "sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686"},
     {file = "shellingham-1.5.4.tar.gz", hash = "sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de"},
+]
+
+[[package]]
+name = "shiboken6"
+version = "6.11.3"
+requires_python = "<3.15,>=3.10"
+summary = "Python/C++ bindings helper module"
+groups = ["gui"]
+marker = "python_version < \"3.15\""
+files = [
+    {file = "shiboken6-6.11.3-cp310-abi3-macosx_13_0_universal2.whl", hash = "sha256:9287279112201e18a7820d29ce9dc4ceca4148c681f4189aff6f4cea652d43af"},
+    {file = "shiboken6-6.11.3-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:e601c957011345c741b88f661a12486f478db881d6777bdf37e3dc7a8d3387c6"},
+    {file = "shiboken6-6.11.3-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:01d172ec9599fed315aec025b1424ff945ae5358f87588a848797616a18de6e7"},
+    {file = "shiboken6-6.11.3-cp310-abi3-win_amd64.whl", hash = "sha256:1d38919492d08417b7579ad077bc81110d05183d21eb21d66316bc556140a8a3"},
+    {file = "shiboken6-6.11.3-cp310-abi3-win_arm64.whl", hash = "sha256:28c826799dba54bbea95417130127b70e05ddcb0190f4d28e9da8fc8808bdc1b"},
 ]
 
 [[package]]

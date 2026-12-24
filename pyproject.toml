@@ -16,8 +16,12 @@ dependencies = [
   "pyyaml>=6,<7",
 ]
 
+[project.optional-dependencies]
+gui = ["PySide6-Essentials==6.11.3; python_version < '3.15'"]
+
 [project.scripts]
 babel-quill = "babel_quill.cli:main"
+babel-quill-gui = "babel_quill.gui.__main__:main"
 
 [dependency-groups]
 dev = [

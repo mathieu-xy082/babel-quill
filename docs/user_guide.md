@@ -1,5 +1,18 @@
 # Guide utilisateur
 
+## Essayer l’interface de bureau
+
+Depuis la racine du dépôt sous Ubuntu, après l’installation des outils de traduction locale et des modèles, utilisez Python 3.12 à 3.14 et lancez les commandes suivantes.
+
+```bash
+pdm sync -G gui
+pdm run babel-quill-gui
+```
+
+Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses langues. **Traduire** lance Hy‑MT3 avec la configuration locale produite par l’installateur. **Arrêter** attend la fin de l’opération en cours. **Reprendre** réutilise le travail déjà enregistré. Une fois l’EPUB validé, ouvrez-le dans le lecteur associé depuis la fiche de l’ouvrage.
+
+Les ouvrages restent dans la bibliothèque à la fermeture de l’application. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. Pour choisir un autre dossier ou une autre configuration locale, utilisez `--library` et `--local-config`.
+
 ## Installer et préparer un ouvrage
 
 Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez l’installateur.

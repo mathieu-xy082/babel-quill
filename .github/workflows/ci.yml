@@ -17,7 +17,7 @@ jobs:
           # pdm.lock covers the project, while PDM's locked extra pins the installer itself.
           python -m pip install 'pdm[locked]==2.29.4'
           pdm lock --check
-          pdm sync -G dev
+          pdm sync -G dev -G gui
       - name: Install OCR and EPUBCheck
         run: |
           sudo apt-get update
