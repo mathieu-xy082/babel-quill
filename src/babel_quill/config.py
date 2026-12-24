@@ -3,6 +3,7 @@ from typing import Literal
 
 import yaml
 from pydantic import (
+    AliasChoices,
     Field,
     PositiveInt,
     SerializerFunctionWrapHandler,
@@ -14,7 +15,7 @@ from babel_quill.models.document import Kind, Model, Text
 
 
 class GlossaryEntry(Model):
-    russian: Text = Field(min_length=1)
+    russian: Text = Field(min_length=1, validation_alias=AliasChoices("russian", "source_term"))
     preferred: Text = Field(min_length=1)
     forms: list[Text] = Field(default_factory=list)
     variants: list[Text] = Field(default_factory=list)

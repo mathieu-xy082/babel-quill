@@ -70,7 +70,7 @@ def test_normalization_audit_and_literary_structure() -> None:
             dehyphenations={"Ска-зала": "Сказала"},
         ),
     )
-    assert [unit.source_text_ru for unit in result.units] == [
+    assert [unit.source_text for unit in result.units] == [
         "Й Ёж пошёл домой и увидел море.",
         "— По-русски.",
         "— Сказала.",
@@ -103,14 +103,12 @@ def test_segmentation_integrity_and_stable_ids(
     normalized = normalize(extract(path, rules), rules)
     book = segment(normalized, metadata)
     assert segment(normalized, metadata) == book
-    assert [x.source_text_ru for x in book.paragraphs()] == [
-        x.source_text_ru for x in normalized.units
-    ]
+    assert [x.source_text for x in book.paragraphs()] == [x.source_text for x in normalized.units]
     assert len(book.chapters) == 2 and len(book.chapters[1].sections) == 2
     path.write_text("Вступление\n\nГлава 1\n\nЧасть 1\n\nПоле.\n\nЛес.\n\nЛес.", encoding="utf-8")
     updated = segment(normalize(extract(path, rules), rules), metadata)
-    assert [p.paragraph_id for p in book.paragraphs() if p.source_text_ru == "Лес."] == [
-        p.paragraph_id for p in updated.paragraphs() if p.source_text_ru == "Лес."
+    assert [p.paragraph_id for p in book.paragraphs() if p.source_text == "Лес."] == [
+        p.paragraph_id for p in updated.paragraphs() if p.source_text == "Лес."
     ]
     assert Book.model_validate_json(book.model_dump_json()) == book
     data = json.loads(book.model_dump_json())
@@ -143,7 +141,7 @@ def test_manual_split_and_merge(tmp_path: Path) -> None:
         ]
     )
     result = normalize(extract(path, rules), rules)
-    assert [(u.paragraph_type, u.source_text_ru) for u in result.units] == [
+    assert [(u.paragraph_type, u.source_text) for u in result.units] == [
         ("chapter", "Глава 1"),
         ("paragraph", "Начало. Продолжение."),
     ]
@@ -182,7 +180,7 @@ def test_page_continuation_across_footnote_keeps_dash_in_paragraph() -> None:
         dehyphenations={"де-рево": "дерево"},
     )
     result = normalize(Extracted(source_id=SOURCE, source_filename="fake.pdf", pages=pages), rules)
-    assert [(u.paragraph_type, u.source_text_ru) for u in result.units] == [
+    assert [(u.paragraph_type, u.source_text) for u in result.units] == [
         ("paragraph", "Он увидел дерево у дороги — высокое и старое."),
         ("note", "Примечание."),
     ]
@@ -195,7 +193,7 @@ def test_manual_block_order_preserves_provenance(tmp_path: Path) -> None:
     source.write_text("Первый.\n\nТретий.\n\nВторой.", encoding="utf-8")
     extracted = extract(source, Rules())
     normalized = normalize(extracted, Rules(block_order={1: [1, 3, 2]}))
-    assert [unit.source_text_ru for unit in normalized.units] == ["Первый.", "Второй.", "Третий."]
+    assert [unit.source_text for unit in normalized.units] == ["Первый.", "Второй.", "Третий."]
     assert [unit.source_locations[0].order for unit in normalized.units] == [1, 3, 2]
     action = next(entry for entry in normalized.audit if entry.action == "manual_order")
     assert (action.before, action.after) == ("1 2 3", "1 3 2")

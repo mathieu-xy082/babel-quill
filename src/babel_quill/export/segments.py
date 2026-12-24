@@ -27,8 +27,8 @@ class ReadingAlignment(Model):
             if len(pairs) < 2 or any(not pair.ru.strip() or not pair.fr.strip() for pair in pairs):
                 raise ValueError(f"{identifier} : fournir au moins deux paires non vides")
             for language, parts, baseline in (
-                ("ru", [pair.ru for pair in pairs], paragraph.source_text_ru),
-                ("fr", [pair.fr for pair in pairs], paragraph.translation_fr or ""),
+                ("ru", [pair.ru for pair in pairs], paragraph.source_text),
+                ("fr", [pair.fr for pair in pairs], paragraph.translation_text or ""),
             ):
                 if " ".join(" ".join(parts).split()) != " ".join(baseline.split()):
                     raise ValueError(

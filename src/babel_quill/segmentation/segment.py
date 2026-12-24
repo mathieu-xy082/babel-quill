@@ -12,6 +12,12 @@ from babel_quill.models.document import (
 
 
 def segment(normalized: Normalized, metadata: Bibliography, previous: Book | None = None) -> Book:
+    if normalized.pair != metadata.pair or (
+        previous
+        and previous.metadata.book_id == metadata.book_id
+        and previous.metadata.pair != metadata.pair
+    ):
+        raise ValueError("Le couple de langues diffère de l’espace de travail")
     counts: Counter[tuple[str, str]] = Counter()
     old = (
         {p.paragraph_id: p for p in previous.paragraphs()}
@@ -24,8 +30,8 @@ def segment(normalized: Normalized, metadata: Bibliography, previous: Book | Non
         counts[prefix, key] += 1
         return f"{prefix}-{key[:24]}-{counts[prefix, key]}"
 
-    repetitions = Counter((u.paragraph_type, u.source_text_ru) for u in normalized.units)
-    old_repetitions = Counter((p.paragraph_type, p.source_text_ru) for p in old.values())
+    repetitions = Counter((u.paragraph_type, u.source_text) for u in normalized.units)
+    old_repetitions = Counter((p.paragraph_type, p.source_text) for p in old.values())
     chapters: list[Chapter] = []
     sections: list[Section] = []
     paragraphs: list[Paragraph] = []
@@ -40,18 +46,18 @@ def segment(normalized: Normalized, metadata: Bibliography, previous: Book | Non
             if sections:
                 chapters.append(Chapter(chapter_id=chapter_id, sections=sections))
                 sections = []
-            chapter_id = identity("ch", unit.source_text_ru)
+            chapter_id = identity("ch", unit.source_text)
             section_id = identity("sec", chapter_id)
         elif unit.paragraph_type == "section":
             if paragraphs:
                 sections.append(Section(section_id=section_id, paragraphs=paragraphs))
                 paragraphs = []
-            section_id = identity("sec", chapter_id + "\0" + unit.source_text_ru)
+            section_id = identity("sec", chapter_id + "\0" + unit.source_text)
 
-        paragraph_id = identity("p", unit.paragraph_type + "\0" + unit.source_text_ru)
+        paragraph_id = identity("p", unit.paragraph_type + "\0" + unit.source_text)
         saved = old.get(paragraph_id)
         # Repeated identical paragraphs have no reliable update mapping across changed sources.
-        key = unit.paragraph_type, unit.source_text_ru
+        key = unit.paragraph_type, unit.source_text
         if (
             previous
             and previous.source_id != normalized.source_id
@@ -66,7 +72,7 @@ def segment(normalized: Normalized, metadata: Bibliography, previous: Book | Non
                 section_id=section_id,
                 paragraph_id=paragraph_id,
                 sequence_index=index,
-                source_hash=digest(unit.source_text_ru),
+                source_hash=digest(unit.source_text),
                 translation_revision=saved.translation_revision if saved else [],
                 glossary_references=saved.glossary_references if saved else [],
                 annotations=saved.annotations if saved else [],
@@ -76,6 +82,7 @@ def segment(normalized: Normalized, metadata: Bibliography, previous: Book | Non
     sections.append(Section(section_id=section_id, paragraphs=paragraphs))
     chapters.append(Chapter(chapter_id=chapter_id, sections=sections))
     return Book(
+        schema_version=normalized.schema_version,
         metadata=metadata,
         source_id=normalized.source_id,
         chapters=chapters,

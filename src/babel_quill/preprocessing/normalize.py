@@ -143,9 +143,7 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
                             after=value,
                         )
                     )
-                current = Unit(
-                    paragraph_type=kind, source_locations=[location], source_text_ru=value
-                )
+                current = Unit(paragraph_type=kind, source_locations=[location], source_text=value)
                 if correction and correction.continue_from is not None and index == 0:
                     i = continuation_index(units, correction.continue_from)
                     units[i], action = join_units(units[i], current, "manual_continuation", hyphen)
@@ -174,6 +172,8 @@ def normalize(document: Extracted, rules: Rules) -> Normalized:
     if not units:
         raise ValueError("Aucun texte exploitable après extraction")
     return Normalized(
+        schema_version=document.schema_version,
+        languages=document.languages,
         source_id=document.source_id,
         extraction_hash=digest(document.model_dump_json()),
         units=units,
@@ -227,8 +227,8 @@ def join_units(
     action: str,
     hyphen: Callable[[re.Match[str]], str],
 ) -> tuple[Unit, Audit]:
-    original = before.source_text_ru + "\n" + after.source_text_ru
-    left, right = before.source_text_ru, after.source_text_ru
+    original = before.source_text + "\n" + after.source_text
+    left, right = before.source_text, after.source_text
     if left.endswith("\u00ad"):
         joined = left.removesuffix("\u00ad") + right
     elif (match := HYPHEN.search(original)) and match.start(2) == len(left) - 1:
@@ -237,9 +237,7 @@ def join_units(
         joined = left + " " + right
     locations = before.source_locations + after.source_locations
     return (
-        Unit(
-            paragraph_type=before.paragraph_type, source_locations=locations, source_text_ru=joined
-        ),
+        Unit(paragraph_type=before.paragraph_type, source_locations=locations, source_text=joined),
         Audit(
             action=action,
             source_locations=locations,
@@ -263,6 +261,6 @@ def can_join(before: Unit, after: Unit, previous: Page, current: Page) -> bool:
         and last.bbox[3] >= previous.height * 0.78
         and first.bbox[1] <= height * 8
         and abs(last.bbox[0] - first.bbox[0]) < height
-        and not re.search(r'[.!?…»"—-]$', before.source_text_ru)
-        and after.source_text_ru[0].islower()
+        and not re.search(r'[.!?…»"—-]$', before.source_text)
+        and after.source_text[0].islower()
     )

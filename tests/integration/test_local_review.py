@@ -141,8 +141,8 @@ def test_local_run_reviews_only_alerts_and_resumes_without_duplicate_revisions(
     assert result.exit_code == 0, (result.exception, result.output)
     book = workflow.current_book(work)
     changed, unchanged = book.paragraphs()
-    assert changed.translation_fr == "Léna a acheté trois pommes."
-    assert unchanged.translation_fr == "La mer était calme."
+    assert changed.translation_text == "Léna a acheté trois pommes."
+    assert unchanged.translation_text == "La mer était calme."
     assert len(changed.translation_revision) == 2
     assert len(unchanged.translation_revision) == 1
     assert calls == [settings.model, settings.model, reviewer.model, reviewer.model]

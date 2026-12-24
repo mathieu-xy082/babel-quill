@@ -14,7 +14,16 @@ from typing import Protocol
 import pymupdf
 
 from babel_quill.config import Rules
-from babel_quill.models.document import Block, Extracted, Issue, Location, Page, nfc
+from babel_quill.models.document import (
+    LEGACY_PAIR,
+    Block,
+    Extracted,
+    Issue,
+    LanguagePair,
+    Location,
+    Page,
+    nfc,
+)
 
 Box = tuple[float, float, float, float]
 RawBlock = tuple[Box, str, float | None]
@@ -238,7 +247,9 @@ def pdf(data: bytes, source_id: str, rules: Rules, ocr: OCR | None) -> list[Page
 EXTRACTORS: dict[str, Extractor] = {".pdf": pdf, ".txt": txt}
 
 
-def extract(path: Path, rules: Rules, *, ocr: OCR | None = None) -> Extracted:
+def extract(
+    path: Path, rules: Rules, *, ocr: OCR | None = None, pair: LanguagePair = LEGACY_PAIR
+) -> Extracted:
     extractor = EXTRACTORS.get(path.suffix.lower())
     if extractor is None:
         raise ValueError(f"Format non pris en charge : {path.suffix}")
@@ -248,7 +259,13 @@ def extract(path: Path, rules: Rules, *, ocr: OCR | None = None) -> Extracted:
         pages = extractor(data, source_id, rules, ocr)
     except (OSError, UnicodeError, pymupdf.FileDataError) as exc:
         raise ValueError(f"Source absente, corrompue ou illisible : {path.name} ({exc})") from exc
-    return Extracted(source_id=source_id, source_filename=path.name, pages=pages)
+    return Extracted(
+        schema_version=1 if pair == LEGACY_PAIR else 2,
+        languages=None if pair == LEGACY_PAIR else pair,
+        source_id=source_id,
+        source_filename=path.name,
+        pages=pages,
+    )
 
 
 def line_height(block: Block) -> float | None:

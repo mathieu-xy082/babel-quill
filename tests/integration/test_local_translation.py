@@ -106,7 +106,7 @@ def test_local_cli_resume_preserves_approval_and_reuses_checkpoint(
     assert calls.count(calls[0]) == 1
     final = list(workflow.current_book(work).paragraphs())
     assert final[0].translation_revision == partial[0].translation_revision
-    assert all(p.translation_fr for p in final)
+    assert all(p.translation_text for p in final)
     assert all(p.current.provider_metadata.ai_assisted for p in final[1:])
     assert not work.path("openai-budget.json").exists()
 
@@ -148,7 +148,7 @@ def test_local_provider_flags_abnormally_short_output(
     batch = plan(prepared, Rules(), "faithful", batch_size=1).batches[0]
     item = batch.items[0]
     russian = ("Ветер шумел в ветвях. " * 7).strip()
-    changed = item.model_copy(update={"russian": russian, "source_hash": digest(russian)})
+    changed = item.model_copy(update={"source_text": russian, "source_hash": digest(russian)})
     batch = batch.model_copy(update={"items": [changed]})
     result, metadata = LlamaCppProvider(work, settings).translate(batch)
     assert result.results[0].id == item.id

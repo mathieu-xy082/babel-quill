@@ -31,7 +31,7 @@ class CaseAnnotations(Model):
     paragraphs: dict[Identifier, list[CaseWord]] = Field(min_length=1)
 
     def verify(self, book: Book) -> None:
-        originals = {p.paragraph_id: p.source_text_ru for p in book.paragraphs()}
+        originals = {p.paragraph_id: p.source_text for p in book.paragraphs()}
         for identifier, annotations in self.paragraphs.items():
             if identifier not in originals:
                 raise ValueError(f"{identifier} : paragraphe d’annotation inconnu")

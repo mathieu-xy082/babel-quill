@@ -69,7 +69,7 @@ def test_resumption_and_passes(
     for stage in PASSES:
         if stage != "faithful":
             resumed = plan(saved, rules, stage)
-            assert all(i.previous_french for b in resumed.batches for i in b.items)
+            assert all(i.previous_translation for b in resumed.batches for i in b.items)
         results = Results(results=[r for b in resumed.batches for r in answer(b)[0].results])
         saved = import_results(work, saved, resumed, results, label="test", assisted=True)
     first = next(saved.paragraphs())
@@ -158,7 +158,10 @@ def test_long_paragraph_roundtrip(
     job = plan(book, rules, "faithful", limit=limit)
     assert len(job.batches) > 1
     assert all(batch.volume() <= limit for batch in job.batches)
-    assert "".join(item.russian for batch in job.batches for item in batch.items) == russian.strip()
+    assert (
+        "".join(item.source_text for batch in job.batches for item in batch.items)
+        == russian.strip()
+    )
     results = Results(
         results=[
             Result(id=item.id, text=f"Partie {item.part}.")
@@ -168,7 +171,7 @@ def test_long_paragraph_roundtrip(
     )
     finished = import_results(work, book, job, results, label="test", assisted=False)
     assert len(list(finished.paragraphs())) == 1
-    assert next(finished.paragraphs()).translation_fr == " ".join(
+    assert next(finished.paragraphs()).translation_text == " ".join(
         f"Partie {i}." for i in range(1, len(results.results) + 1)
     )
     with pytest.raises(ValueError, match="périmée"):

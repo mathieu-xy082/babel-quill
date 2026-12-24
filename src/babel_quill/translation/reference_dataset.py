@@ -99,7 +99,7 @@ def load_corpus(book: Book, epub: Path, rules: Rules) -> tuple[Corpus, list[str]
                     or revision.provider_metadata.synthetic
                 ):
                     raise ValueError(f"Référence manquante : {paragraph.paragraph_id}")
-                for lang, text in (("ru", paragraph.source_text_ru), ("fr", revision.text)):
+                for lang, text in (("ru", paragraph.source_text), ("fr", revision.text)):
                     words = " ".join(
                         "".join(child.itertext())
                         for child in node
@@ -114,7 +114,7 @@ def load_corpus(book: Book, epub: Path, rules: Rules) -> tuple[Corpus, list[str]
                         kind=paragraph.paragraph_type,
                         sequence_index=paragraph.sequence_index,
                         pages=sorted({loc.page for loc in paragraph.source_locations}),
-                        russian=paragraph.source_text_ru,
+                        russian=paragraph.source_text,
                         revision=revision,
                         glossary_references=paragraph.glossary_references,
                         note_references=paragraph.note_references,

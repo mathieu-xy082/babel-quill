@@ -41,7 +41,7 @@ def xml(node: ET.Element) -> bytes:
 def chapter_titles(chapter: Chapter, index: int) -> tuple[str, str | None]:
     heading = chapter.heading
     if heading:
-        return heading.source_text_ru, heading.translation_fr
+        return heading.source_text, heading.translation_text
     return f"Раздел {index}", f"Section {index}"
 
 
@@ -93,7 +93,7 @@ def package(
     ET.SubElement(metadata, "dc:title", {"id": "fr-title", XML_LANG: "fr"}).text = title
     ET.SubElement(
         metadata, "dc:title", {"id": "ru-title", XML_LANG: "ru"}
-    ).text = book.metadata.title_ru
+    ).text = book.metadata.source_title
     ET.SubElement(
         metadata, "meta", {"refines": "#fr-title", "property": "title-type"}
     ).text = "main"
@@ -175,9 +175,9 @@ def write_archive(
             identifier = paragraph.paragraph_id
             if identifier in cases.paragraphs:
                 pairs = segments.get(identifier)
-                pieces = [pair.ru for pair in pairs] if pairs else [paragraph.source_text_ru]
+                pieces = [pair.ru for pair in pairs] if pairs else [paragraph.source_text]
                 colored[identifier] = annotate(pieces, cases.paragraphs[identifier])
-    title = book.metadata.title_fr
+    title = book.metadata.target_title
     if alignment:
         title += " — Segments courts"
     if colored:

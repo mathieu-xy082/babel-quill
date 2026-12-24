@@ -6,9 +6,20 @@ import hashlib
 import re
 import unicodedata
 from collections.abc import Iterator
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
+
+from babel_quill.models.language import LanguageTag
 
 
 def nfc(value: str) -> str:
@@ -41,6 +52,36 @@ class Model(BaseModel):
     )
 
 
+class LanguagePair(Model):
+    source_language: LanguageTag
+    target_language: LanguageTag
+
+
+LEGACY_PAIR = LanguagePair(source_language="ru", target_language="fr")
+
+
+class LanguageSnapshot(Model):
+    schema_version: Literal[1, 2] = 1
+    languages: LanguagePair | None = None
+
+    @property
+    def pair(self) -> LanguagePair:
+        return self.languages or LEGACY_PAIR
+
+    @model_validator(mode="after")
+    def require_languages(self) -> LanguageSnapshot:
+        if (self.languages is None) != (self.schema_version == 1):
+            raise ValueError("Le schéma v2 exige un couple de langues explicite")
+        return self
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.schema_version == 1:
+            data.pop("languages")
+        return data
+
+
 class Issue(Model):
     code: Identifier
     message: Text
@@ -69,8 +110,7 @@ class Page(Model):
     issues: list[Issue] = Field(default_factory=list)
 
 
-class Extracted(Model):
-    schema_version: Literal[1] = 1
+class Extracted(LanguageSnapshot):
     source_id: Hash
     source_filename: Text
     pages: list[Page] = Field(min_length=1)
@@ -101,37 +141,65 @@ class Audit(Model):
 class Unit(Model):
     paragraph_type: Kind = "paragraph"
     source_locations: list[Location] = Field(min_length=1)
-    source_text_ru: NonEmpty
+    source_text: NonEmpty = Field(validation_alias=AliasChoices("source_text", "source_text_ru"))
 
     @model_validator(mode="after")
     def check_text(self) -> Unit:
-        if not self.source_text_ru:
+        if not self.source_text:
             raise ValueError("Unité vide")
         return self
 
 
-class Normalized(Model):
-    schema_version: Literal[1] = 1
+class Normalized(LanguageSnapshot):
     source_id: Hash
     extraction_hash: Hash
     units: list[Unit] = Field(min_length=1)
     audit: list[Audit]
     issues: list[Issue]
 
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = super().serialize(handler)
+        if self.schema_version == 1:
+            for unit in data["units"]:
+                unit["source_text_ru"] = unit.pop("source_text")
+        return data
+
 
 class Bibliography(Model):
     book_id: Identifier
-    title_ru: NonEmpty
-    title_fr: NonEmpty
+    source_title: NonEmpty = Field(validation_alias=AliasChoices("source_title", "title_ru"))
+    target_title: NonEmpty = Field(validation_alias=AliasChoices("target_title", "title_fr"))
     author: NonEmpty
-    source_language: Literal["ru"] = "ru"
+    source_language: LanguageTag = "ru"
+    target_language: LanguageTag = "fr"
     source_edition: Text | None = None
     publication_year: int | None = Field(default=None, gt=0)
     translation_credit: Text | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def explicit_languages(cls, value: Any) -> Any:
+        if isinstance(value, dict):
+            if {"source_title", "target_title"} & value.keys():
+                if not {"source_language", "target_language"} <= value.keys():
+                    raise ValueError("Indiquer les langues source et cible dans les métadonnées")
+            elif any(
+                value.get(key, tag) != tag
+                for key, tag in (("source_language", "ru"), ("target_language", "fr"))
+            ):
+                raise ValueError("Utiliser source_title et target_title pour un autre couple")
+        return value
+
+    @property
+    def pair(self) -> LanguagePair:
+        return LanguagePair(
+            source_language=self.source_language, target_language=self.target_language
+        )
+
     @model_validator(mode="after")
     def required_text(self) -> Bibliography:
-        if not all((self.title_ru, self.title_fr, self.author)):
+        if not all((self.source_title, self.target_title, self.author)):
             raise ValueError("Titres et auteur obligatoires")
         return self
 
@@ -194,7 +262,7 @@ class Paragraph(Unit):
         )
 
     @property
-    def translation_fr(self) -> str | None:
+    def translation_text(self) -> str | None:
         return self.current.text if self.current else None
 
     @property
@@ -203,7 +271,7 @@ class Paragraph(Unit):
 
     @model_validator(mode="after")
     def check_history(self) -> Paragraph:
-        if self.source_hash != digest(self.source_text_ru):
+        if self.source_hash != digest(self.source_text):
             raise ValueError("Empreinte du paragraphe incohérente")
         approved = False
         for revision in self.translation_revision:
@@ -229,11 +297,25 @@ class Chapter(Model):
 
 
 class Book(Model):
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     metadata: Bibliography
     source_id: Hash
     chapters: list[Chapter] = Field(min_length=1)
     issues: list[Issue] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.schema_version == 1:
+            metadata = data["metadata"]
+            metadata["title_ru"] = metadata.pop("source_title")
+            metadata["title_fr"] = metadata.pop("target_title")
+            metadata.pop("target_language")
+            for chapter in data["chapters"]:
+                for section in chapter["sections"]:
+                    for paragraph in section["paragraphs"]:
+                        paragraph["source_text_ru"] = paragraph.pop("source_text")
+        return data
 
     def paragraphs(self) -> Iterator[Paragraph]:
         for chapter in self.chapters:
@@ -242,6 +324,8 @@ class Book(Model):
 
     @model_validator(mode="after")
     def check_structure(self) -> Book:
+        if self.schema_version == 1 and self.metadata.pair != LEGACY_PAIR:
+            raise ValueError("Le schéma v1 est réservé au couple russe–français")
         identifiers: set[str] = set()
 
         def unique(identifier: str) -> None:

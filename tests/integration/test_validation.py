@@ -72,7 +72,7 @@ def test_optional_annotations(prepared: Book, work: Workspace) -> None:
         with ZipFile(path) as archive:
             root = ET.fromstring(archive.read("EPUB/" + p.chapter_id + ".xhtml"))
         paragraphs = root.findall(f".//{{{XHTML}}}div/*")
-        assert paragraphs[0].text == p.source_text_ru
+        assert paragraphs[0].text == p.source_text
         assert ("Проло́г" in [node.text for node in paragraphs]) == enriched
         assert ("Une note" in [node.text for node in paragraphs]) == enriched
 
@@ -95,7 +95,7 @@ def test_epubcheck_rejection(
 
 
 def test_cases_keep_russian_and_legend_separate(prepared: Book, work: Workspace) -> None:
-    paragraph = next(p for p in prepared.paragraphs() if p.source_text_ru == "Море было тихим.")
+    paragraph = next(p for p in prepared.paragraphs() if p.source_text == "Море было тихим.")
     revision = Revision(
         stage="faithful",
         status="translated",

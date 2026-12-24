@@ -253,7 +253,7 @@ def review_book(
                 ),
                 None,
             )
-            russian = paragraph.source_text_ru
+            russian = paragraph.source_text
             french = base.text if base and paragraph.translation_status != "failed" else None
             terms = select_terms(russian, rules.glossary)
             verse = paragraph.paragraph_type == "verse"
@@ -275,7 +275,7 @@ def review_book(
                 verse=verse,
             )
             outcomes.append(result)
-            if not result.final or result.final == paragraph.translation_fr:
+            if not result.final or result.final == paragraph.translation_text:
                 continue
             verification = result.verification
             step = verification or result.correction

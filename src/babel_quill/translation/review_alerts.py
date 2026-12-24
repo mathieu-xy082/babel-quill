@@ -38,7 +38,7 @@ def scan_book(book: Book, rules: Rules, chapters: Iterable[str] = ()) -> AlertRe
         if scope and paragraph.chapter_id not in scope:
             continue
         current = paragraph.current
-        russian = paragraph.source_text_ru
+        russian = paragraph.source_text
         passages.append(
             PassageAlerts(
                 id=paragraph.paragraph_id,
@@ -46,7 +46,7 @@ def scan_book(book: Book, rules: Rules, chapters: Iterable[str] = ()) -> AlertRe
                 translation_model=current.provider_metadata.model if current else None,
                 alerts=alerts_for(
                     russian,
-                    paragraph.translation_fr,
+                    paragraph.translation_text,
                     select_terms(russian, rules.glossary),
                     verse=paragraph.paragraph_type == "verse",
                 ),

@@ -92,7 +92,7 @@ def build_glossary(
     work: Workspace, book: Book, rules: Rules, provider: LlamaCppProvider, limit: int
 ) -> GeneratedGlossary:
     candidates = glossary_candidates(
-        ((p.paragraph_id, p.source_text_ru) for p in book.paragraphs()), rules.glossary, limit
+        ((p.paragraph_id, p.source_text) for p in book.paragraphs()), rules.glossary, limit
     )
     entries = []
     unresolved = {}

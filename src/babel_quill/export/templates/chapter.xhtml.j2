@@ -18,9 +18,9 @@
   <p class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ pair.fr }}</p>
   {% endfor %}
   {% else %}
-  <{{ tag }} class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ marked[0] if marked else p.source_text_ru }}</{{ tag }}>
-  {% if p.translation_fr %}
-  <{{ tag }} class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ p.translation_fr }}</{{ tag }}>
+  <{{ tag }} class="ru {{ p.paragraph_type }}" lang="ru" xml:lang="ru">{{ marked[0] if marked else p.source_text }}</{{ tag }}>
+  {% if p.translation_text %}
+  <{{ tag }} class="fr {{ p.paragraph_type }}" lang="fr" xml:lang="fr">{{ p.translation_text }}</{{ tag }}>
   {% else %}
   <p class="fr" lang="fr" xml:lang="fr">[Traduction en attente]</p>
   {% endif %}
