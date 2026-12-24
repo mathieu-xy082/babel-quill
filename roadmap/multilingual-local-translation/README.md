@@ -27,3 +27,9 @@ La durée et le pic RSS proviennent de `/usr/bin/time -v`. La durée inclut la v
 - **Russe–français.** Les deux bateaux, la lumière encore allumée et l’attente de cinq minutes sont conservés. Le modèle traduit d’abord le nom de la baie par *golfe Rychoua*. L’ajout de la forme fléchie `Рыжую бухту` au glossaire a rétabli *baie Rousse*. Le modèle a alors traduit `фонарь` par *phare*, là où *lanterne* convenait au récit.
 
 Ces extraits vérifient le parcours de bout en bout et illustrent les effets du glossaire. L’évaluation de la fidélité sur des passages littéraires plus longs et la mesure du 7B sur ces deux nouvelles directions restent à faire.
+
+## Extension au catalogue GGUF
+
+Le fournisseur génère les directions à partir des 102 langues et écritures publiées dans les deux fiches GGUF, plutôt que d’enregistrer chaque couple. La recette contrôle la résolution des deux rôles de chaque entrée et conserve les distinctions entre écritures du chinois, du kazakh et du mongol. [Catalogue du 7B](https://huggingface.co/tencent/Hy-MT3-7B-GGUF#supported-languages) · [Catalogue du 1.8B](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF#supported-languages)
+
+Deux nouveaux extraits fictifs importés en TXT ont été traduits avec le 1.8B `Q4_K_M` sur CPU. Le 7B a été écarté par le contrôle de la RAM. L’espagnol `es-ES` vers `zh-Hant-TW` a produit du chinois traditionnel et conservé la lecture de la lettre après la tombée de la nuit ainsi que les trois bateaux. L’arabe `ar` vers le français a conservé l’arrivée de Layla après le coucher du soleil et les deux enfants près du bateau. L’export laisse le lecteur déduire le sens du texte pour chaque passage. EPUBCheck a validé les deux EPUB complets sans erreur ni avertissement.

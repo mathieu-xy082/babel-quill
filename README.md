@@ -1,6 +1,6 @@
 # babel-quill
 
-Créez un EPUB bilingue depuis un PDF, un TXT ou un EPUB 3 à mise en page adaptable et sans DRM. Sur votre liseuse, chaque passage original est suivi de sa traduction. Traduisez hors ligne du russe vers le français, ou de l’allemand et du japonais vers l’anglais.
+Créez un EPUB bilingue depuis un PDF, un TXT ou un EPUB 3 à mise en page adaptable et sans DRM. Sur votre liseuse, chaque passage original est suivi de sa traduction. Traduisez hors ligne entre les langues du catalogue Hy‑MT3. [Langues et écritures disponibles](docs/user_guide.md#première-passe-avec-hymt3)
 
 > У старого маяка Анна открыла книгу.\
 > *Près du vieux phare, Anna a ouvert un livre.*
@@ -44,7 +44,7 @@ Vous pouvez aussi importer une traduction existante sous forme de réponses JSON
 
 La traduction locale **russe–français** a été éprouvée sur *L’Heure du Taureau* d’Ivan Efremov. Le PDF, les traductions de travail et les EPUB générés sont conservés dans les dossiers locaux. [Comparaison des modèles sur 1 808 passages](roadmap/local-translation-model-selection/measurements.md)
 
-L’**allemand–anglais** et le **japonais–anglais** ont été vérifiés avec Hy‑MT3 sur des extraits fictifs jusqu’à l’export EPUB. Le tableau illustre ces couples et d’autres langues envisagées. [Recette de traduction locale multilingue](roadmap/multilingual-local-translation/README.md)
+L’**allemand–anglais**, le **japonais–anglais**, l’**espagnol–chinois traditionnel** et l’**arabe–français** ont été vérifiés avec Hy‑MT3 sur des extraits fictifs jusqu’à l’export EPUB. Le tableau illustre plusieurs langues du catalogue. [Recette de traduction locale multilingue](roadmap/multilingual-local-translation/README.md)
 
 | Langue source | Texte original | English translation |
 | --- | --- | --- |
@@ -53,8 +53,6 @@ L’**allemand–anglais** et le **japonais–anglais** ont été vérifiés ave
 | Japonais | 霧が晴れると、沖に小さな島が見えた。波の音だけが聞こえた。 | When the fog lifted, a small island came into view offshore. The only sound was the waves. |
 | Hindi | अन्ना ने अपने भाई को चित्र दिखाया। फिर दोनों देर तक समुद्र के बारे में बातें करते रहे। | Anna showed her brother the drawing. Then the two of them talked about the sea for a long time. |
 | Français | Au crépuscule, le phare s’est allumé. Une barque a traversé son faisceau. | At dusk, the lighthouse lit up. A small boat passed through its beam. |
-
-L’espagnol reste une piste d’extension. Un futur catalogue pourrait pointer vers des éditions du domaine public vérifiées à mesure que chaque langue est prise en charge.
 
 ## Documentation
 
