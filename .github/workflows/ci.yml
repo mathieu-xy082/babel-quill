@@ -18,10 +18,12 @@ jobs:
           python -m pip install 'pdm[locked]==2.29.4'
           pdm lock --check
           pdm sync -G dev -G gui
-      - name: Install OCR and EPUBCheck
+      - name: Install OCR, EPUBCheck and Qt runtime dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y tesseract-ocr-rus tesseract-ocr fonts-dejavu-core
+          # Qt still needs its shared libraries when tests use the offscreen platform.
+          sudo apt-get install -y tesseract-ocr-rus tesseract-ocr fonts-dejavu-core \
+            libdbus-1-3 libegl1 libgl1 libxkbcommon0
           curl --fail --location --silent --show-error \
             https://github.com/w3c/epubcheck/releases/download/v5.3.0/epubcheck-5.3.0.zip \
             -o "$RUNNER_TEMP/epubcheck.zip"

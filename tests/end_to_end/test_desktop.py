@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event, Thread
 
 import pytest
+from test_epub_import import source_epub
 
 from babel_quill.gui.library import Library
 from babel_quill.models.document import LanguagePair
@@ -20,9 +21,11 @@ def test_desktop_stops_and_resumes_after_reopening(
 ) -> None:
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6.QtWidgets")
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtCore import QTimer, QUrl
+    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QPushButton
 
-    from babel_quill.gui.window import Window
+    from babel_quill.gui.window import AddBook, Window
 
     app = QApplication.instance() or QApplication([])
 
@@ -34,11 +37,18 @@ def test_desktop_stops_and_resumes_after_reopening(
             time.sleep(0.01)
 
     library = Library(tmp_path / "bibliothèque")
-    source = tmp_path / "livre fictif.txt"
-    source.write_text("Der Wind wehte.\n\nDas Haus stand still.\n", encoding="utf-8")
-    pair = LanguagePair(source_language="de", target_language="en")
-    first = library.add(source, "Alphabet", "Alphabet", "Auteur fictif", pair, False)
-    library.add(source, "Second ouvrage", "Second book", "Auteur fictif", pair, False)
+    source = tmp_path / "livre fictif.epub"
+    source_epub(source)
+    pair = LanguagePair(source_language="de", target_language="ja")
+    second = library.add(source, "Second ouvrage", "Second book", "Auteur fictif", pair, False)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(source), ""))
+    opened: list[Path] = []
+
+    def open_url(url: QUrl) -> bool:
+        opened.append(Path(url.toLocalFile()))
+        return True
+
+    monkeypatch.setattr(QDesktopServices, "openUrl", open_url)
     model = tmp_path / "fake.gguf"
     model.write_bytes(b"fictitious model")
     config = tmp_path / "test settings.yaml"
@@ -76,7 +86,7 @@ def test_desktop_stops_and_resumes_after_reopening(
                     "model": settings.model,
                     "choices": [
                         {
-                            "message": {"content": f"Translation {len(calls)}."},
+                            "message": {"content": f"試訳 {len(calls)}。"},
                             "finish_reason": "stop",
                         }
                     ],
@@ -97,11 +107,32 @@ def test_desktop_stops_and_resumes_after_reopening(
         reopened = None
         try:
             window.show()
+
+            def fill_import() -> None:
+                dialog = window.findChild(AddBook)
+                dialog.title.setText("Der Leuchtturm")
+                dialog.target_title.setText("灯台")
+                dialog.source_language.setCurrentIndex(dialog.source_language.findData("de"))
+                dialog.target_language.setCurrentIndex(dialog.target_language.findData("ja"))
+                box = dialog.findChild(QDialogButtonBox)
+                box.button(QDialogButtonBox.StandardButton.Ok).click()
+
+            add = next(
+                button
+                for button in window.findChildren(QPushButton)
+                if button.accessibleName() == "Ajouter un ouvrage"
+            )
+            QTimer.singleShot(0, fill_import)
+            add.click()
+            first, other = library.editions()
+            assert first.source == source.resolve() and first.metadata.pair == pair
+            assert other.id == second.id
             assert window.selected_id() == first.id
+            assert window.languages.text() == "Allemand → Japonais"
             window.action.click()
             wait_until(first_request.is_set)
             window.items.setCurrentRow(1)
-            assert window.title.text() == "Second ouvrage"
+            assert window.selected_id() == second.id
             assert not window.action.isEnabled()
             window.items.setCurrentRow(0)
             assert window.action.text() == "Arrêter"
@@ -123,9 +154,13 @@ def test_desktop_stops_and_resumes_after_reopening(
             wait_until(lambda: reopened.active_id is None, timeout=30)
             assert reopened.state.text() == "EPUB prêt", reopened.message.text()
             assert reopened.open_epub.isVisible()
-            assert len(calls) == 2 and calls[0] != calls[1]
-            assert library.output(first.id).is_file()
-            assert library.status(first.id).done == library.status(first.id).total == 2
+            assert len(calls) == len(set(calls)) == 6
+            output = library.output(first.id)
+            assert output.is_file()
+            assert library.status(first.id).done == library.status(first.id).total == 6
+            reopened.open_epub.click()
+            reopened.open_folder.click()
+            assert opened == [output, output.parent]
         finally:
             release.set()
             for view in (window, reopened):

@@ -334,6 +334,7 @@ class Window(QMainWindow):
             dialog.exec()
             if dialog.edition is not None:
                 self.refresh(dialog.edition.id)
+            dialog.deleteLater()
 
     def translate_or_stop(self) -> None:
         edition_id = self.selected_id()

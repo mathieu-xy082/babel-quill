@@ -14,6 +14,14 @@ La fenêtre reste organisée en deux zones. À gauche, la bibliothèque liste le
 
 Le premier prototype Qt Widgets permettra de retrouver les ouvrages après redémarrage et fera tourner une traduction à la fois. La recette d’usage couvrira l’ajout d’un ouvrage, le passage à un autre pendant la traduction, l’arrêt, la reprise après réouverture et l’accès à l’EPUB final.
 
+## Recette du prototype sous Ubuntu
+
+La recette sur Ubuntu 24.04 en session X11 part d’un EPUB fictif en allemand. Le sélecteur Qt ouvre la source et le formulaire configure la traduction vers le français. Hy‑MT3 1.8B sur CPU a repris après 2 passages sur 6 et EPUBCheck a accepté le résultat. Le bouton **Ouvrir l’EPUB** a affiché le livre dans Okular, associé temporairement au format EPUB pour cet essai.
+
+Le scénario automatisé exécute la même reprise avec une paire allemand–japonais, un serveur llama.cpp simulé et un vrai contrôle EPUBCheck. Il vérifie qu’aucun passage déjà traduit n’est renvoyé et que les deux boutons transmettent les bons chemins au système. [Test de bout en bout](../../tests/end_to_end/test_desktop.py)
+
+Le prototype conserve la sélection automatique du profil à l’écran et ouvre le résultat dans le lecteur associé. Le choix du profil depuis l’interface et le besoin d’un aperçu intégré seront évalués lors de l’essai d’usage.
+
 ## Architecture des tests
 
 | Système cible | Environnement des tests automatisés |
