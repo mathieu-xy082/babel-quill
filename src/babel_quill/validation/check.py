@@ -18,8 +18,11 @@ def same_units(book: Book, normalized: Normalized) -> bool:
     return (
         book.metadata.pair == normalized.pair
         and book.source_id == normalized.source_id
-        and [(p.source_text, p.paragraph_type, p.source_locations) for p in book.paragraphs()]
-        == [(u.source_text, u.paragraph_type, u.source_locations) for u in normalized.units]
+        and book.epub_toc == normalized.epub_toc
+        and [
+            (p.source_text, p.paragraph_type, p.source_locations, p.epub) for p in book.paragraphs()
+        ]
+        == [(u.source_text, u.paragraph_type, u.source_locations, u.epub) for u in normalized.units]
     )
 
 
@@ -47,7 +50,7 @@ def check(book: Book, normalized: Normalized, *, preview: bool = False) -> tuple
     for paragraph in book.paragraphs():
         current = paragraph.current
         problems = list(current.issues) if current else []
-        if not current:
+        if not current and paragraph.translatable:
             missing += 1
             problems.append(
                 Issue(
@@ -56,7 +59,7 @@ def check(book: Book, normalized: Normalized, *, preview: bool = False) -> tuple
                     message=f"{paragraph.paragraph_id} : traduction manquante",
                 )
             )
-        elif current.provider_metadata.synthetic:
+        elif current and current.provider_metadata.synthetic:
             problems.append(
                 Issue(
                     code="synthetic",
@@ -64,7 +67,7 @@ def check(book: Book, normalized: Normalized, *, preview: bool = False) -> tuple
                     message=f"{paragraph.paragraph_id} : résultat de test synthétique",
                 )
             )
-        elif len(translations[" ".join((paragraph.translation_text or "").casefold().split())]) > 1:
+        elif current and len(translations[" ".join((current.text or "").casefold().split())]) > 1:
             problems.append(
                 Issue(
                     code="suspected_duplicate",

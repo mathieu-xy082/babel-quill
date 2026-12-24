@@ -37,18 +37,23 @@ def segment(normalized: Normalized, metadata: Bibliography, previous: Book | Non
     paragraphs: list[Paragraph] = []
     chapter_id = identity("ch", "")
     section_id = identity("sec", chapter_id)
+    resource = None
 
     for index, unit in enumerate(normalized.units):
-        if unit.paragraph_type == "chapter":
+        location = unit.epub_location
+        new_resource = location is not None and location.resource != resource
+        if new_resource or (location is None and unit.paragraph_type == "chapter"):
             if paragraphs:
                 sections.append(Section(section_id=section_id, paragraphs=paragraphs))
                 paragraphs = []
             if sections:
                 chapters.append(Chapter(chapter_id=chapter_id, sections=sections))
                 sections = []
-            chapter_id = identity("ch", unit.source_text)
+            chapter_id = identity("ch", location.resource if location else unit.source_text)
             section_id = identity("sec", chapter_id)
-        elif unit.paragraph_type == "section":
+        if location:
+            resource = location.resource
+        if unit.paragraph_type == "section" and not new_resource:
             if paragraphs:
                 sections.append(Section(section_id=section_id, paragraphs=paragraphs))
                 paragraphs = []
@@ -87,4 +92,5 @@ def segment(normalized: Normalized, metadata: Bibliography, previous: Book | Non
         source_id=normalized.source_id,
         chapters=chapters,
         issues=normalized.issues,
+        epub_toc=normalized.epub_toc,
     )

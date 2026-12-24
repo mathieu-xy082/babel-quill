@@ -13,8 +13,17 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from markupsafe import Markup
 
 from babel_quill.export.cases import CASE_LABELS, CaseAnnotations, annotate
+from babel_quill.export.epub_source import illustrations, render_source
 from babel_quill.export.segments import ReadingAlignment
-from babel_quill.models.document import LEGACY_PAIR, Book, Chapter, LanguagePair
+from babel_quill.models.document import (
+    LEGACY_PAIR,
+    Book,
+    Chapter,
+    EpubAddress,
+    EpubTocEntry,
+    LanguagePair,
+    epub_targets,
+)
 from babel_quill.storage.local import Workspace, atomic_bytes
 from babel_quill.validation.check import Report
 
@@ -48,12 +57,37 @@ def chapter_titles(chapter: Chapter, index: int, pair: LanguagePair) -> tuple[st
     return f"{source_label} {index}".strip(), f"{target_label} {index}".strip()
 
 
-def navigation(chapters: list[Chapter], pair: LanguagePair) -> bytes:
+def navigation(
+    chapters: list[Chapter],
+    pair: LanguagePair,
+    toc: list[EpubTocEntry] | None,
+    targets: dict[EpubAddress, str],
+) -> bytes:
     html = ET.Element("html", {"xmlns": XHTML, "xmlns:epub": EPUB, "lang": "fr", XML_LANG: "fr"})
     ET.SubElement(ET.SubElement(html, "head"), "title").text = "Table des matières"
     nav = ET.SubElement(ET.SubElement(html, "body"), "nav", {"epub:type": "toc", "id": "toc"})
     ET.SubElement(nav, "h1").text = "Table des matières"
     listing = ET.SubElement(nav, "ol")
+
+    def imported(entries: list[EpubTocEntry], parent: ET.Element) -> None:
+        for entry in entries:
+            href = targets.get(entry.target) if entry.target else None
+            children = ET.Element("ol")
+            imported(entry.children, children)
+            if not href and not len(children):
+                continue
+            item = ET.SubElement(parent, "li")
+            attrs = {"lang": pair.source_language, XML_LANG: pair.source_language}
+            if href:
+                attrs["href"] = href
+            ET.SubElement(item, "a" if href else "span", attrs).text = entry.label
+            if len(children):
+                item.append(children)
+
+    if toc:
+        imported(toc, listing)
+        if len(listing):
+            return xml(html)
     for i, chapter in enumerate(chapters, 1):
         source, target = chapter_titles(chapter, i, pair)
         link = ET.SubElement(
@@ -80,6 +114,7 @@ def package(
     cover: tuple[str, str] | None,
     segmented: bool,
     case_colored: bool,
+    source_images: dict[str, tuple[str, str, bytes]],
 ) -> bytes:
     pair = book.metadata.pair
     root = ET.Element(
@@ -137,14 +172,21 @@ def package(
             for chapter in chapters
         ),
         *([("cover", cover[0], cover[1], "cover-image")] if cover else []),
+        *((f"img-{key}", path, media, None) for key, (path, media, _) in source_images.items()),
     ]:
         attrs = {"id": id_, "href": href, "media-type": media}
         if props:
             attrs["properties"] = props
         ET.SubElement(manifest, "item", attrs)
     spine = ET.SubElement(root, "spine")
-    for id_ in ["titlepage", "nav", *(chapter.chapter_id for chapter in chapters)]:
+    for id_ in ("titlepage", "nav"):
         ET.SubElement(spine, "itemref", {"idref": id_})
+    for chapter in chapters:
+        attrs = {"idref": chapter.chapter_id}
+        location = chapter.sections[0].paragraphs[0].epub_location
+        if location and not location.linear:
+            attrs["linear"] = "no"
+        ET.SubElement(spine, "itemref", attrs)
     return xml(root)
 
 
@@ -170,11 +212,19 @@ def write_archive(
     modified: str,
     alignment: ReadingAlignment | None,
     cases: CaseAnnotations | None,
+    source_images: dict[str, tuple[str, str, bytes]],
 ) -> None:
     if datetime.strptime(modified, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y-%m-%dT%H:%M:%SZ") != modified:
         raise ValueError("Date EPUB attendue sous la forme AAAA-MM-JJThh:mm:ssZ")
     chosen = [p for c in chapters for s in c.sections for p in s.paragraphs]
     anchors = {p.paragraph_id: f"{p.chapter_id}.xhtml#{p.paragraph_id}" for p in chosen}
+    targets = {
+        address: anchors[p.paragraph_id]
+        for address, p in epub_targets(book.paragraphs()).items()
+        if p.paragraph_id in anchors
+    }
+    image_paths = {key: value[0] for key, value in source_images.items()}
+    rich = {p.paragraph_id: render_source(p, targets, image_paths) for p in chosen if p.epub}
     backlinks: dict[str, list[str]] = {}
     for paragraph in chosen:
         for reference in paragraph.note_references:
@@ -237,10 +287,11 @@ def write_archive(
                 (image[0], image[1]) if image else None,
                 alignment is not None,
                 bool(colored),
+                source_images,
             ),
         )
         pair = book.metadata.pair
-        add("EPUB/nav.xhtml", navigation(chapters, pair))
+        add("EPUB/nav.xhtml", navigation(chapters, pair, book.epub_toc, targets))
         add("EPUB/titlepage.xhtml", front)
         css = ENV.loader.get_source(ENV, "bilingual.css")[0]  # type: ignore[union-attr]
         if colored:
@@ -248,6 +299,8 @@ def write_archive(
         add("EPUB/bilingual.css", css)
         if image:
             add("EPUB/" + image[0], image[2])
+        for image_path, _, payload in source_images.values():
+            add("EPUB/" + image_path, payload)
         for i, chapter in enumerate(chapters, 1):
             add(
                 "EPUB/" + chapter.chapter_id + ".xhtml",
@@ -263,6 +316,7 @@ def write_archive(
                     backlinks=backlinks,
                     segments=segments,
                     colored=colored,
+                    rich=rich,
                 ),
             )
 
@@ -292,6 +346,15 @@ def export(
     chapters = [c for c in book.chapters if not chapter_ids or c.chapter_id in chapter_ids]
     if not chapters or (chapter_ids and chapter_ids != {c.chapter_id for c in chapters}):
         raise ValueError("Sélection de chapitres inconnue")
+    if book.epub_toc is not None and (alignment or cases):
+        raise ValueError(
+            "Source EPUB : les segments courts et les couleurs de cas sont indisponibles"
+        )
+    source_images = illustrations(
+        work,
+        book,
+        (p for chapter in chapters for section in chapter.sections for p in section.paragraphs),
+    )
     if alignment:
         alignment.verify(book)
     if cases:
@@ -325,6 +388,7 @@ def export(
             modified=modified,
             alignment=alignment,
             cases=cases,
+            source_images=source_images,
         )
         if checker:
             try:

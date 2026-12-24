@@ -11,11 +11,13 @@ from babel_quill.models.document import (
     Book,
     Extracted,
     Issue,
+    Location,
     Normalized,
     Paragraph,
     ProviderMetadata,
     Revision,
     digest,
+    epub_targets,
 )
 from babel_quill.preprocessing.normalize import normalize
 from babel_quill.segmentation.segment import segment
@@ -46,6 +48,11 @@ def import_source(
         else None
     )
     pair = previous.metadata.pair if previous else (extraction.pair if extraction else LEGACY_PAIR)
+    if source.suffix.lower() == ".epub":
+        if ocr:
+            raise ValueError("L’import EPUB utilise le texte XHTML : retirer --ocr")
+        if not (metadata or previous or extraction):
+            raise ValueError("Indiquer --metadata au premier import EPUB")
     if metadata:
         if previous and previous.metadata.book_id != metadata.book_id:
             raise ValueError("Utiliser un espace de travail distinct par ouvrage")
@@ -85,9 +92,26 @@ def current_book(work: Workspace) -> Book:
 
 
 def note_references(book: Book, rules: Rules) -> dict[str, list[str]]:
+    if book.epub_toc is not None:
+        if rules.note_links:
+            raise ValueError("Les corrections par page ne s’appliquent pas à une source EPUB")
+        targets = epub_targets(book.paragraphs())
+        return {
+            p.paragraph_id: list(
+                dict.fromkeys(
+                    targets[run.link].paragraph_id
+                    for run in p.epub.runs
+                    if run.noteref and run.link
+                )
+            )
+            for p in book.paragraphs()
+            if p.epub
+        }
     addresses: dict[tuple[int, int], list[Paragraph]] = defaultdict(list)
     for paragraph in book.paragraphs():
-        for key in {(location.page, location.order) for location in paragraph.source_locations}:
+        for key in {
+            (loc.page, loc.order) for loc in paragraph.source_locations if isinstance(loc, Location)
+        }:
             addresses[key].append(paragraph)
 
     def locate(location: BlockAddress) -> Paragraph:
@@ -240,6 +264,8 @@ def approve(work: Workspace, paragraph_id: str, text_path: Path) -> None:
     paragraph = next((p for p in book.paragraphs() if p.paragraph_id == paragraph_id), None)
     if paragraph is None:
         raise ValueError("Paragraphe inconnu")
+    if not paragraph.translatable:
+        raise ValueError("Ce bloc EPUB ne contient pas de texte à traduire")
     revision = Revision(
         stage="manual",
         status="approved",

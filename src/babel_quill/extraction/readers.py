@@ -14,6 +14,7 @@ from typing import Protocol
 import pymupdf
 
 from babel_quill.config import Rules
+from babel_quill.extraction.epub import MAX_ARCHIVE, read_epub
 from babel_quill.language_profiles import RUSSIAN, LanguageProfile, profile_for
 from babel_quill.models.document import (
     LEGACY_PAIR,
@@ -258,6 +259,26 @@ EXTRACTORS: dict[str, Extractor] = {".pdf": pdf, ".txt": txt}
 def extract(
     path: Path, rules: Rules, *, ocr: OCR | None = None, pair: LanguagePair = LEGACY_PAIR
 ) -> Extracted:
+    if path.suffix.lower() == ".epub":
+        if ocr:
+            raise ValueError("L’import EPUB utilise le texte XHTML : retirer --ocr")
+        if rules.block_order or rules.boundaries or rules.note_links:
+            raise ValueError("Les corrections par page ne s’appliquent pas à une source EPUB")
+        try:
+            with path.open("rb") as source:
+                data = source.read(MAX_ARCHIVE + 1)
+            if len(data) > MAX_ARCHIVE:
+                raise ValueError("Taille maximale du fichier EPUB dépassée")
+            source_id = hashlib.sha256(data).hexdigest()
+            return Extracted(
+                schema_version=3,
+                languages=pair,
+                source_id=source_id,
+                source_filename=path.name,
+                epub=read_epub(data, source_id, pair.source_language),
+            )
+        except (OSError, UnicodeError) as exc:
+            raise ValueError(f"EPUB absent ou illisible : {path.name} ({exc})") from exc
     extractor = EXTRACTORS.get(path.suffix.lower())
     if extractor is None:
         raise ValueError(f"Format non pris en charge : {path.suffix}")

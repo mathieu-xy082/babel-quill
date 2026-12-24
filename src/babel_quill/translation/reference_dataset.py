@@ -20,6 +20,7 @@ from babel_quill.models.document import (
     Hash,
     Identifier,
     Kind,
+    Location,
     Model,
     Revision,
     Text,
@@ -82,6 +83,8 @@ class Manifest(Model):
 def load_corpus(book: Book, epub: Path, rules: Rules) -> tuple[Corpus, list[str]]:
     if book.metadata.pair != LEGACY_PAIR:
         raise ValueError("Le corpus de référence v1 est réservé au couple russe–français")
+    if book.epub_toc is not None:
+        raise ValueError("Le corpus de référence v1 requiert une provenance paginée")
     ns = {"x": XHTML}
     chapters = {chapter.chapter_id + ".xhtml": chapter for chapter in book.chapters}
     units = []
@@ -129,7 +132,13 @@ def load_corpus(book: Book, epub: Path, rules: Rules) -> tuple[Corpus, list[str]
                         chapter_id=chapter.chapter_id,
                         kind=paragraph.paragraph_type,
                         sequence_index=paragraph.sequence_index,
-                        pages=sorted({loc.page for loc in paragraph.source_locations}),
+                        pages=sorted(
+                            {
+                                loc.page
+                                for loc in paragraph.source_locations
+                                if isinstance(loc, Location)
+                            }
+                        ),
                         russian=paragraph.source_text,
                         revision=revision,
                         glossary_references=paragraph.glossary_references,
