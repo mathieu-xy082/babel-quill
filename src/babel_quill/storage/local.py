@@ -2,9 +2,12 @@
 
 import os
 import tempfile
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+import portalocker
 
 from babel_quill.models.document import Model
 
@@ -20,7 +23,15 @@ def atomic_bytes(path: Path, content: bytes) -> None:
             handle.flush()
             os.fsync(handle.fileno())
             handle.close()
-            temp.replace(path)
+            for attempt in range(6):
+                try:
+                    temp.replace(path)
+                    break
+                except PermissionError as error:
+                    # Windows readers can briefly prevent replacement of an open snapshot.
+                    if attempt == 5 or getattr(error, "winerror", None) not in (5, 32, 33):
+                        raise
+                    time.sleep(0.02)
         finally:
             temp.unlink(missing_ok=True)
 
@@ -49,14 +60,17 @@ class Workspace:
 
     @contextmanager
     def locked(self) -> Iterator[None]:
-        import fcntl
-
-        with self.path(".lock").open("a") as handle:
+        with self.path(".lock").open("a+b") as handle:
             try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
+                portalocker.lock(handle, portalocker.LOCK_EX | portalocker.LOCK_NB)
+            except portalocker.AlreadyLocked as exc:
                 raise ValueError("Un autre processus utilise cet espace de travail") from exc
-            yield
+            except portalocker.LockException as exc:
+                raise ValueError(f"Impossible de verrouiller {self.root} · {exc}") from exc
+            try:
+                yield
+            finally:
+                portalocker.unlock(handle)
 
     def save(self, name: str, model: Model) -> None:
         atomic_bytes(self.path(name), (model.model_dump_json(indent=2) + "\n").encode("utf-8"))

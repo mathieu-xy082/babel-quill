@@ -2,8 +2,11 @@ import csv
 import io
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+import psutil
 
 MIB = 1024**2
 
@@ -97,4 +100,10 @@ def available_gpus() -> tuple[GPU, ...]:
 
 
 def detect_hardware() -> Hardware:
-    return Hardware(available_ram(), available_gpus())
+    if sys.platform == "linux":
+        return Hardware(available_ram(), available_gpus())
+    try:
+        available = psutil.virtual_memory().available
+    except (OSError, psutil.Error) as error:
+        raise ValueError("RAM disponible indéterminable pour le mode automatique") from error
+    return Hardware(available // MIB)
