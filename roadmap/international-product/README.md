@@ -1,20 +1,20 @@
 # Feuille de route internationale — édition bilingue autonome
 
-Date : 8 décembre 2026  
-Branche : `roadmap/international-product`  
-Base : `main` (b5dc15c9487f681817682f15facb5db02f092558)
+L’audit de la branche `roadmap/international-product` prend pour base la v0.5.0 de `main` (`1f3db74`).
 
-**Étude complémentaire :** [Analyse concurrentielle et stratégie produit — les neuf sections](market-analysis.md), incluant le comparatif fonctionnel, les offres commerciales, les mesures matérielles, les segments de marché et les pistes de nom.
+L’étude du 8 décembre 2026 conserve le comparatif fonctionnel, les offres commerciales, les mesures matérielles et les hypothèses de marché de la discussion initiale. [Analyse concurrentielle et stratégie produit](market-analysis.md)
+
+Le jalon M0 documente les hypothèses russe–français de la v0.5.0 et fixe les périmètres et critères de validation des trois branches P0. [Audit M0](audit-m0.md) · [Décision sur les langues et les profils](../../docs/decisions/002-language-profiles.md)
 
 ## Vision et positionnement
 
-Faire évoluer ruslit-bilingual vers un atelier d’édition bilingue multilingue, autonome, confidentiel et pédagogique, optimisé pour des ordinateurs personnels ordinaires. Le format de référence reste l’EPUB 3 reflowable : passage original suivi immédiatement de sa traduction, avec séparation visuelle et métadonnées linguistiques. La traduction locale est le chemin privilégié ; les services distants restent facultatifs et soumis à autorisation explicite.
+Faire évoluer Babel Quill vers un atelier d’édition bilingue multilingue, autonome, confidentiel et pédagogique, optimisé pour des ordinateurs personnels ordinaires. Le format de référence est l’EPUB 3 reflowable, où chaque passage original est suivi de sa traduction, avec séparation visuelle et métadonnées linguistiques. La traduction locale est le parcours privilégié. Les services distants sont facultatifs et soumis à autorisation explicite.
 
-Publics à explorer : apprenants de langues, lecteurs d’œuvres étrangères, utilisateurs de documents confidentiels, enseignants, traducteurs et petits éditeurs. Aucun changement de nom n’est décidé : les propositions (dont BabelForge) nécessitent une recherche d’antériorité ; BabelForge semble déjà utilisé dans le domaine.
+Les publics à explorer sont les apprenants de langues, les lecteurs d’œuvres étrangères, les utilisateurs de documents confidentiels, les enseignants, les traducteurs et les petits éditeurs.
 
 ## État de départ
 
-La version 0.3.0 fournit déjà PDF/TXT, OCR russe, segmentation et corrections éditoriales, EPUB 3 alterné et EPUBCheck, traduction locale Hy-MT3 via llama.cpp, reprise, glossaire, sélection des modèles selon les ressources CPU/GPU, corpus de référence et tests. La révision littéraire locale fait l’objet d’un travail distinct ; ne pas réimplémenter ce qui existe. Le README et certaines règles (OCR, motifs de chapitres, métadonnées et prompts) restent orientés russe–français. Voir le [guide](../../docs/user_guide.md), le [changelog](../../CHANGELOG.md) et les [mesures](../local-translation-model-selection/measurements.md).
+La v0.5.0 fournit l’import PDF/TXT, l’OCR russe, la segmentation et les corrections éditoriales, l’export EPUB 3 alterné validé par EPUBCheck et un installateur Ubuntu. La traduction locale Hy‑MT3 via llama.cpp dispose déjà d’une reprise, d’un glossaire et d’une sélection de modèle selon les ressources CPU/GPU. Les alertes et la relecture locale ciblée du russe–français sont disponibles depuis la v0.4.0. Les prompts, les métadonnées et plusieurs règles du pipeline portent encore les hypothèses de ce couple. [Guide utilisateur](../../docs/user_guide.md) · [Changelog](../../CHANGELOG.md) · [Audit du pipeline](audit-m0.md#hypothèses-relevées)
 
 Les mesures internes sur 1 808 unités russes–françaises donnent chrF2 58,25 (1.8B) et 61,94 (7B hybride), avec un pic VRAM de 2 230 Mio pour le 7B. La relecture appariée de 72 unités estime les passages avec erreur majeure à 25,1 % et 8,3 % respectivement. Ces résultats ne sont pas une validation indépendante ni multilingue ; ne pas les généraliser. Le plafond de 2 500 Mo (2 384 Mio) demeure la cible de référence du profil contraint, à distinguer d’une garantie matérielle universelle.
 
@@ -26,8 +26,8 @@ Les mesures internes sur 1 808 unités russes–françaises donnent chrF2 58,25 
 | P0 | Import EPUB natif | Lecture des EPUB sans DRM en respectant OPF, spine, navigation, paragraphes, dialogues, emphases, notes, liens et images autorisées ; conservation de l’ordre et provenance ; erreurs explicites pour les éléments non pris en charge ; fixtures EPUB synthétiques et tests d’intégrité/export. |
 | P0 | Traduction locale automatisée | Consolider le chemin existant de bout en bout pour plusieurs langues, détection des capacités, choix du modèle, repli CPU, reprise et diagnostic d’OOM ; vérifier l’absence de trafic externe une fois les ressources installées ; conserver le budget mémoire configurable et la traçabilité des poids. |
 | P1 | Interface graphique intuitive | Import, choix des langues, choix du profil local, progression, annulation/reprise, aperçu et export ; UI indépendante du moteur métier ; parcours utilisateur testables sans réseau ni œuvres protégées. |
-| P1 | Installation simplifiée et modèles | Installation guidée et téléchargement explicite des binaires/poids, contrôle des licences et SHA-256, reprise du téléchargement et installation hors ligne ultérieure ; échec sûr en cas de checksum incorrect. |
-| P1 | Révision littéraire locale multipasse | Traduction fidèle, révision stylistique, vérification bilingue, harmonisation ; conserver l’historique, les corrections approuvées, les identifiants et les alertes ; comparer les gains à une première passe seule. Coordonner avec feat/local-translation-review. |
+| P1 | Installation simplifiée et modèles | Étendre l’installateur Ubuntu existant. Vérifier les licences, la reprise des téléchargements et l’installation à partir de ressources déjà disponibles hors ligne. Conserver le refus des fichiers dont l’empreinte SHA‑256 est incorrecte. |
+| P1 | Révision littéraire locale multipasse | Étendre les passes existantes de première traduction, de relecture ciblée et de vérification. Évaluer la révision stylistique et l’harmonisation sur les couples retenus. Conserver l’historique, les corrections approuvées, les identifiants et les alertes. Comparer les gains à une première passe seule. |
 | P1 | Benchmark multilingue et multimodèle | Corpus légal et versionné, splits fixes, chrF/COMET si pertinents, relecture bilingue, débit, mémoire, troncatures, omissions et terminologie ; évaluer à réglages documentés, sans prétendre qu’un score suffit à valider la fidélité littéraire. |
 | P2 | Enrichissement pédagogique par langue | Interface de modules facultatifs ; russe (cas, accents, aspects), allemand (cas, genre), chinois (segmentation, pinyin), japonais (furigana), arabe (voyelles, racines), anglais (expressions), français (accords) comme pistes ; conserver le texte canonique et vérifier les modes avec/sans annotations. |
 | P2 | Plugin Calibre | Intégrer le moteur via une API/CLI stable sans dupliquer sa logique ; import/export, choix des langues, traitement local, gestion des erreurs ; tester avec un livre synthétique. |
@@ -38,8 +38,8 @@ Les priorités représentent des axes produit, pas des exigences déjà satisfai
 
 ## Jalons et dépendances
 
-1. **M0 — audit internationalisation** : inventorier les hypothèses russes–françaises dans le code, la configuration, les prompts, les tests et la documentation ; prendre une décision d’architecture sur les profils de langue. Rebaser ou coordonner avec les branches d’internationalisation éventuellement en cours, sans écraser leurs travaux.
-2. **M1 — socle P0** : généraliser les langues et ajouter l’import EPUB, consolider le mode local ; obtenir un pipeline hors ligne sur les nouvelles paires et sur le cas historique.
+1. **M0 — audit internationalisation.** L’inventaire et la décision sur les profils sont documentés. Les critères de reprise des données v1 et les tests de bout en bout sont précisés dans l’audit. [Audit et plan P0](audit-m0.md)
+2. **M1 — socle P0.** Livrer `feat/language-profiles` puis partir de ce socle pour `feat/epub-import` et `feat/multilingual-local-translation`. Vérifier le pipeline hors ligne sur les nouvelles paires et sur le cas historique. [Périmètres et critères des trois branches](audit-m0.md#branches-p0)
 3. **M2 — qualité et accessibilité P1** : évaluer la révision multipasse et les modèles, simplifier l’installation, développer une première interface graphique au-dessus du cœur stable.
 4. **M3 — différenciation P2** : alignement d’éditions existantes, modules pédagogiques et intégration Calibre.
 5. **M4 — exploration P3** : évaluer la TTS locale ; ne l’industrialiser qu’après validation des usages principaux.
@@ -65,7 +65,7 @@ La génération de livres alternés et la traduction hors ligne ne sont pas iné
 - Respecter AGENTS.md : Python 3.12+, PDM, Ruff, mypy et pytest. Ne pas introduire de régressions dans le cas russe–français.
 - Vérifier manuellement le rendu dans Thorium, Foliate et Readest (langues, italique, notes, navigation, redimensionnement, écrans en niveaux de gris).
 - Aucune œuvre protégée, traduction intégrale, clé API ou poids de modèle dans Git. Utiliser des fixtures synthétiques ou autorisées. Vérifier les licences des modèles et dépendances avant redistribution.
-- Maintenir le dépôt privé ; aucun changement de visibilité, de nom, de licence du code ou de publication commerciale dans cette branche.
+- Garder les espaces de travail, les œuvres et les traductions dans les dossiers locaux ignorés par Git. Traiter les décisions de licence et de diffusion commerciale dans un chantier dédié.
 
 ## Hors périmètre de cette branche
 
