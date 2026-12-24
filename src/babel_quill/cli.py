@@ -30,11 +30,8 @@ from babel_quill.translation.glossary_build import (
     with_generated_glossary,
 )
 from babel_quill.translation.jobs import Job, Results, plan
-from babel_quill.translation.providers.llama_cpp import (
-    LlamaCppProvider,
-    LlamaSettings,
-    hymt_languages,
-)
+from babel_quill.translation.providers.hymt_languages import hymt_languages
+from babel_quill.translation.providers.llama_cpp import LlamaCppProvider, LlamaSettings
 from babel_quill.translation.providers.llama_hardware import detect_hardware
 from babel_quill.translation.providers.llama_runtime import managed_provider
 from babel_quill.translation.providers.llama_selection import AutoSettings, select

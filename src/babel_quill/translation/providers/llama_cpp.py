@@ -16,20 +16,14 @@ from babel_quill.models.document import (
     ProviderMetadata,
     digest,
 )
-from babel_quill.models.language import LANGTAG
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.glossary import select_terms
 from babel_quill.translation.jobs import Batch, Result, Results, match
+from babel_quill.translation.providers.hymt_languages import hymt_languages, uses_word_spaces
 
 PROMPT_VERSION = "hy-mt3-faithful-1"
 MULTILINGUAL_PROMPT_VERSION = "hy-mt3-faithful-2"
 SAMPLING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05, "seed": 42}
-SUPPORTED_PAIRS = {
-    ("ru", "fr"): ("Russian", "French"),
-    ("de", "en"): ("German", "English"),
-    ("ja", "en"): ("Japanese", "English"),
-}
-SCRIPTS = {"ru": "cyrl", "fr": "latn", "de": "latn", "en": "latn", "ja": "jpan"}
 
 
 class LlamaSettings(Model):
@@ -85,19 +79,6 @@ class Checkpoint(Model):
     metadata: ProviderMetadata
 
 
-def hymt_languages(pair: LanguagePair) -> tuple[str, str]:
-    source, target = pair.source_language, pair.target_language
-    bases = source.split("-", 1)[0], target.split("-", 1)[0]
-    names = SUPPORTED_PAIRS.get(bases)
-    if names and all(
-        (match := LANGTAG.fullmatch(tag.lower())) and match["script"] in (None, SCRIPTS[base])
-        for tag, base in zip((source, target), bases, strict=True)
-    ):
-        return names
-    supported = ", ".join(f"{src} → {dst}" for src, dst in SUPPORTED_PAIRS)
-    raise ValueError(f"Couple Hy‑MT3 indisponible : {source} → {target} · Couples : {supported}")
-
-
 def completion_payload(
     model: str,
     max_tokens: int,
@@ -130,8 +111,9 @@ def matching_terms(batch: Batch, source_text: str) -> dict[str, str]:
         if isinstance(entry.get("source_term", entry.get("russian")), str)
         and isinstance(entry.get("preferred"), str)
     )
-    japanese = batch.pair.source_language.split("-", 1)[0] == "ja"
-    return select_terms(source_text, entries, standalone_forms=not japanese)
+    return select_terms(
+        source_text, entries, standalone_forms=uses_word_spaces(batch.pair.source_language)
+    )
 
 
 def verify_weights(settings: LlamaSettings) -> None:
@@ -242,7 +224,8 @@ class LlamaCppProvider:
         issues = []
         words = len(item.source_text.split())
         if (
-            pair.source_language.split("-", 1)[0] != "ja"
+            uses_word_spaces(pair.source_language)
+            and uses_word_spaces(pair.target_language)
             and words >= 20
             and len(text.split()) * 4 < words
         ):

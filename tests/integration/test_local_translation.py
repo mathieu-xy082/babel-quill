@@ -195,11 +195,12 @@ def test_run_uses_configured_local_provider(
 
 
 @pytest.mark.parametrize(
-    ("source_language", "language_name", "paragraphs", "term", "form"),
+    ("source_language", "target_language", "language_names", "paragraphs", "term", "form"),
     [
         (
             "de-DE",
-            "German",
+            "en-GB",
+            "German text into English",
             (
                 "Der Hafen war heute still.",
                 "Am Nordufer flüsterte sie.",
@@ -210,7 +211,8 @@ def test_run_uses_configured_local_provider(
         ),
         (
             "ja-Jpan-JP",
-            "Japanese",
+            "en-GB",
+            "Japanese text into English",
             (
                 "夜明けの港は静かだった。",
                 "月影に着いたとき雨はやんでいた。",
@@ -218,6 +220,14 @@ def test_run_uses_configured_local_provider(
             ),
             "月影町",
             "月影",
+        ),
+        (
+            "ar",
+            "zh-Hant-TW",
+            "Arabic text into Traditional Chinese",
+            ("كان الميناء هادئا.", "وصلت القوارب إلى الشاطئ.", "بقي الماء هادئا بعد الظهر."),
+            "قارب",
+            "القوارب",
         ),
     ],
 )
@@ -227,7 +237,8 @@ def test_multilingual_local_run_resumes_with_glossary_and_approval(
     work: Workspace,
     settings: LlamaSettings,
     source_language: str,
-    language_name: str,
+    target_language: str,
+    language_names: str,
     paragraphs: tuple[str, str, str],
     term: str,
     form: str,
@@ -245,7 +256,7 @@ def test_multilingual_local_run_resumes_with_glossary_and_approval(
                 "target_title": "The harbour",
                 "author": "Fictif",
                 "source_language": source_language,
-                "target_language": "en-GB",
+                "target_language": target_language,
             }
         )
     )
@@ -264,7 +275,12 @@ def test_multilingual_local_run_resumes_with_glossary_and_approval(
     prepared = runner.invoke(app, run)
     assert prepared.exit_code == 0, prepared.exception
     approved_file = tmp_path / "approved.txt"
-    approved_file.write_text("The harbour was quiet.")
+    translations = (
+        ("港口很安靜。", "小船抵達岸邊。", "午後水面依然平靜。")
+        if target_language == "zh-Hant-TW"
+        else ("The harbour was quiet.", "She reached Riverbank at dawn.", "The water was still.")
+    )
+    approved_file.write_text(translations[0])
     first = next(workflow.current_book(work).paragraphs())
     workflow.approve(work, first.paragraph_id, approved_file)
     approved = next(workflow.current_book(work).paragraphs())
@@ -277,15 +293,15 @@ def test_multilingual_local_run_resumes_with_glossary_and_approval(
         assert "tools" not in payload and len(payload["messages"]) == 1
         prompt = payload["messages"][0]["content"]
         prompts.append(prompt)
-        assert f"{language_name} text into English" in prompt
+        assert language_names in prompt
         assert paragraphs[0] not in prompt
         if prompt.endswith(paragraphs[1]):
             assert f"{form} translates to Riverbank" in prompt and "unrelated" not in prompt
-            return response(settings, "She reached Riverbank at dawn.")
+            return response(settings, translations[1])
         assert prompt.endswith(paragraphs[2])
         if len(prompts) == 2:
             return response(settings, "Incomplete", "length")
-        return response(settings, "The water was still.")
+        return response(settings, translations[2])
 
     monkeypatch.setattr(LlamaCppProvider, "request", request)
     book = workflow.current_book(work)
@@ -309,17 +325,19 @@ def test_multilingual_local_run_resumes_with_glossary_and_approval(
     assert len(final[1].translation_revision) == len(final[2].translation_revision) == 1
     provenance = final[1].current.provider_metadata
     assert provenance.configuration["source_language"] == source_language
-    assert provenance.configuration["target_language"] == "en-GB"
+    assert provenance.configuration["target_language"] == target_language
     assert provenance.prompt_version == "hy-mt3-faithful-2"
     assert runner.invoke(app, [*options, "validate"]).exit_code == 0
     with ZipFile(work.path("harbor-preview.epub")) as archive:
         chapter = ET.fromstring(archive.read(f"EPUB/{book.chapters[0].chapter_id}.xhtml"))
     assert chapter.get("lang") == source_language
-    assert [p.text for p in chapter.findall(f".//{{{XHTML}}}p[@lang='en-GB']")] == [
-        "The harbour was quiet.",
-        "She reached Riverbank at dawn.",
-        "The water was still.",
-    ]
+    assert [p.text for p in chapter.findall(f".//{{{XHTML}}}p[@lang='{target_language}']")] == list(
+        translations
+    )
+    assert all(
+        p.get("dir") == "auto"
+        for p in chapter.findall(f".//{{{XHTML}}}p[@lang='{source_language}']")
+    )
 
 
 def test_multilingual_local_checkpoints_are_separate_for_full_language_pairs(
@@ -366,7 +384,7 @@ def test_local_run_rejects_unsupported_pair_and_review_before_extraction(
         "target_title": "The harbour",
         "author": "Fictif",
         "source_language": "de",
-        "target_language": "fr",
+        "target_language": "tlh",
     }
     runner = CliRunner()
     run = [
@@ -381,7 +399,7 @@ def test_local_run_rejects_unsupported_pair_and_review_before_extraction(
     ]
     metadata.write_text(json.dumps(data))
     unsupported = runner.invoke(app, run)
-    assert "Couple Hy‑MT3 indisponible : de → fr" in str(unsupported.exception)
+    assert "Langue Hy‑MT3 indisponible : tlh" in str(unsupported.exception)
     assert not work.path(workflow.EXTRACTED).exists()
     metadata.write_text(json.dumps({**data, "target_language": "en"}))
     unsupported_review = runner.invoke(app, [*run, "--local-review", str(tmp_path / "review.yaml")])

@@ -77,7 +77,7 @@ def navigation(
             if not href and not len(children):
                 continue
             item = ET.SubElement(parent, "li")
-            attrs = {"lang": pair.source_language, XML_LANG: pair.source_language}
+            attrs = {"lang": pair.source_language, XML_LANG: pair.source_language, "dir": "auto"}
             if href:
                 attrs["href"] = href
             ET.SubElement(item, "a" if href else "span", attrs).text = entry.label
@@ -94,13 +94,17 @@ def navigation(
             ET.SubElement(listing, "li"), "a", {"href": chapter.chapter_id + ".xhtml"}
         )
         span = ET.SubElement(
-            link, "span", {"lang": pair.source_language, XML_LANG: pair.source_language}
+            link,
+            "span",
+            {"lang": pair.source_language, XML_LANG: pair.source_language, "dir": "auto"},
         )
         span.text = source
         if target:
             span.tail = " · "
             ET.SubElement(
-                link, "span", {"lang": pair.target_language, XML_LANG: pair.target_language}
+                link,
+                "span",
+                {"lang": pair.target_language, XML_LANG: pair.target_language, "dir": "auto"},
             ).text = target
     return xml(html)
 
