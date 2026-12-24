@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "book_id": "historic",
+  "batches": [
+    {
+      "stage": "faithful",
+      "context": {
+        "chapter": "Пролог",
+        "summary": "",
+        "characters": [],
+        "places": [],
+        "glossary": [],
+        "style": "",
+        "before": [
+          "Звезда мерцала над морем."
+        ],
+        "after": []
+      },
+      "items": [
+        {
+          "id": "p-703107d2f6b60407d2397d99-1",
+          "paragraph_id": "p-703107d2f6b60407d2397d99-1",
+          "source_hash": "7632f75962947b849b3a3df7cacaa50ce1de1dcebcf61c2484aa4c008c54d42a",
+          "history_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "part": 1,
+          "parts": 1,
+          "russian": "Лодка качалась у берега.",
+          "previous_french": null
+        }
+      ]
+    }
+  ]
+}

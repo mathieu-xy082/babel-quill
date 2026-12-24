@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+  "extraction_hash": "d2549d18cdabdaa7a32ddc01d113ec6d5513a3ca94ab5996a288591446ca8dfb",
+  "units": [
+    {
+      "paragraph_type": "chapter",
+      "source_locations": [
+        {
+          "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+          "page": 1,
+          "order": 1,
+          "bbox": null,
+          "method": "txt",
+          "confidence": null
+        }
+      ],
+      "source_text_ru": "Пролог"
+    },
+    {
+      "paragraph_type": "paragraph",
+      "source_locations": [
+        {
+          "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+          "page": 1,
+          "order": 2,
+          "bbox": null,
+          "method": "txt",
+          "confidence": null
+        }
+      ],
+      "source_text_ru": "Звезда мерцала над морем."
+    },
+    {
+      "paragraph_type": "paragraph",
+      "source_locations": [
+        {
+          "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+          "page": 1,
+          "order": 3,
+          "bbox": null,
+          "method": "txt",
+          "confidence": null
+        }
+      ],
+      "source_text_ru": "Лодка качалась у берега."
+    }
+  ],
+  "audit": [
+    {
+      "action": "normalize",
+      "source_locations": [
+        {
+          "source_id": "a2bc7bdbbd4fca70549b151fb7466a5e6f543d42f90b87d3a0fbfbe1ea3cb0fe",
+          "page": 1,
+          "order": 3,
+          "bbox": null,
+          "method": "txt",
+          "confidence": null
+        }
+      ],
+      "before": "Лодка качалась у берега.\n",
+      "after": "Лодка качалась у берега."
+    }
+  ],
+  "issues": []
+}
