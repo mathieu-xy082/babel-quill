@@ -8,6 +8,7 @@ from pydantic import Field
 
 from babel_quill.config import Rules
 from babel_quill.models.document import (
+    LEGACY_PAIR,
     Book,
     Hash,
     Identifier,
@@ -228,6 +229,8 @@ def review_book(
     settings: ReviewSettings,
     chapters: Iterable[str] = (),
 ) -> tuple[Book, ReviewReport]:
+    if book.metadata.pair != LEGACY_PAIR:
+        raise ValueError("La relecture locale est réservée au couple russe–français")
     scope = set(chapters)
     if scope - {chapter.chapter_id for chapter in book.chapters}:
         raise ValueError("Chapitre inconnu")

@@ -310,6 +310,8 @@ def glossary_local(
     settings = ReviewSettings.model_validate(yaml_data(config))
     work, rules = state(ctx)
     book = workflow.current_book(work)
+    if book.metadata.pair != LEGACY_PAIR:
+        raise ValueError("Le glossaire automatique est réservé au couple russe–français")
     with review_provider(work, settings) as provider:
         if provider is None:
             raise ValueError("Indiquer un modèle local pour fabriquer le glossaire")
@@ -334,6 +336,12 @@ def translate_local(
     else:
         settings = LlamaSettings.model_validate(data)
     if dry_run:
+        work, _ = state(ctx)
+        if (
+            work.path(workflow.BOOK).exists()
+            and work.read(workflow.BOOK, Book).metadata.pair != LEGACY_PAIR
+        ):
+            raise ValueError("Le fournisseur Hy‑MT3 prend actuellement en charge le russe–français")
         if isinstance(settings, AutoSettings):
             selection = select(settings, detect_hardware())
             for reason in selection.reasons:

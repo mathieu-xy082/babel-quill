@@ -1,8 +1,10 @@
 from collections import defaultdict
+from functools import partial
 from pathlib import Path
 
 from babel_quill.config import BlockAddress, Rules
 from babel_quill.extraction.readers import extract, tesseract
+from babel_quill.language_profiles import profile_for
 from babel_quill.models.document import (
     LEGACY_PAIR,
     Bibliography,
@@ -52,7 +54,8 @@ def import_source(
                 "Utiliser un espace de travail distinct pour un autre couple de langues"
             )
         pair = metadata.pair
-    result = extract(source, rules, ocr=tesseract if ocr else None, pair=pair)
+    reader = partial(tesseract, profile=profile_for(pair.source_language)) if ocr else None
+    result = extract(source, rules, ocr=reader, pair=pair)
     work.save(EXTRACTED, result)
     return result
 

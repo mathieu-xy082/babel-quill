@@ -78,10 +78,10 @@ class NoteLink(Model):
 
 
 class Rules(Model):
-    min_letters: int = Field(default=12, ge=1)
+    min_letters: int | None = Field(default=None, ge=1)
     layout: Literal["auto", "single", "double"] = "auto"
-    chapter_pattern: str = r"(?i)^(глава\s+.+|пролог|эпилог)$"
-    section_pattern: str = r"(?i)^часть\s+.+$"
+    chapter_pattern: str | None = None
+    section_pattern: str | None = None
     separator_pattern: str = r"^(?:\*\s*){3,}$"
     block_order: dict[PositiveInt, list[PositiveInt]] = Field(default_factory=dict)
     boundaries: list[Boundary] = Field(default_factory=list)

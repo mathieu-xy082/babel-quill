@@ -14,6 +14,7 @@ from typing import Protocol
 import pymupdf
 
 from babel_quill.config import Rules
+from babel_quill.language_profiles import RUSSIAN, LanguageProfile, profile_for
 from babel_quill.models.document import (
     LEGACY_PAIR,
     Block,
@@ -48,20 +49,23 @@ def txt(data: bytes, source_id: str, rules: Rules, ocr: OCR | None) -> list[Page
     return [Page(number=1, needs_ocr=False, blocks=blocks)]
 
 
-def tesseract(page: pymupdf.Page) -> list[RawBlock]:
+def tesseract(page: pymupdf.Page, *, profile: LanguageProfile = RUSSIAN) -> list[RawBlock]:
     image = page.get_pixmap(dpi=300)
     try:
         result = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", "rus", "tsv"],
+            ["tesseract", "stdin", "stdout", "-l", profile.ocr_model, "tsv"],
             input=image.tobytes("png"),  # type: ignore[no-untyped-call]
             capture_output=True,
             check=True,
             timeout=120,
         )
     except FileNotFoundError as exc:
-        raise ValueError("OCR indisponible : installer Tesseract et le modèle rus") from exc
+        raise ValueError(
+            f"OCR indisponible : installer Tesseract et le modèle {profile.ocr_model}"
+        ) from exc
     except subprocess.CalledProcessError as exc:
-        raise ValueError(f"OCR russe en échec : {exc.stderr.decode(errors='replace')}") from exc
+        message = exc.stderr.decode(errors="replace")
+        raise ValueError(f"OCR en échec pour le modèle {profile.ocr_model} : {message}") from exc
     except subprocess.TimeoutExpired as exc:
         raise ValueError("Délai OCR dépassé") from exc
     groups: dict[tuple[str, str], dict[str, list[dict[str, str]]]] = defaultdict(
@@ -81,7 +85,10 @@ def tesseract(page: pymupdf.Page) -> list[RawBlock]:
         blocks.append(
             (
                 (left * 72 / 300, top * 72 / 300, right * 72 / 300, bottom * 72 / 300),
-                "\n".join(" ".join(word["text"] for word in line) for line in lines.values()),
+                "\n".join(
+                    profile.word_separator.join(word["text"] for word in line)
+                    for line in lines.values()
+                ),
                 confidence if confidence >= 0 else None,
             )
         )
@@ -182,7 +189,8 @@ def pdf(data: bytes, source_id: str, rules: Rules, ocr: OCR | None) -> list[Page
             letters = sum(char.isalpha() for char in raw_text)
             images = page.get_image_info()
             needs_ocr = (
-                letters < rules.min_letters or raw_text.count("\ufffd") > max(2, letters // 10)
+                letters < (rules.min_letters or RUSSIAN.min_letters)
+                or raw_text.count("\ufffd") > max(2, letters // 10)
             ) and bool(raw_text.strip() or images or page.get_drawings())
             used_ocr = needs_ocr and ocr is not None
             raw = ocr(page) if needs_ocr and ocr is not None else native
@@ -253,6 +261,9 @@ def extract(
     extractor = EXTRACTORS.get(path.suffix.lower())
     if extractor is None:
         raise ValueError(f"Format non pris en charge : {path.suffix}")
+    profile = profile_for(pair.source_language)
+    if rules.min_letters is None:
+        rules = rules.model_copy(update={"min_letters": profile.min_letters})
     try:
         data = path.read_bytes()
         source_id = hashlib.sha256(data).hexdigest()

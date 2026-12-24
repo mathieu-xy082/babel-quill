@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from babel_quill.config import GlossaryEntry, Rules
-from babel_quill.models.document import Book, Hash, Identifier, Model, NonEmpty
+from babel_quill.models.document import LEGACY_PAIR, Book, Hash, Identifier, Model, NonEmpty
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.providers.llama_cpp import LlamaCppProvider
 from babel_quill.translation.review_model import InvalidReview, structured_review
@@ -91,6 +91,8 @@ def glossary_candidates(
 def build_glossary(
     work: Workspace, book: Book, rules: Rules, provider: LlamaCppProvider, limit: int
 ) -> GeneratedGlossary:
+    if book.metadata.pair != LEGACY_PAIR:
+        raise ValueError("Le glossaire automatique est réservé au couple russe–français")
     candidates = glossary_candidates(
         ((p.paragraph_id, p.source_text) for p in book.paragraphs()), rules.glossary, limit
     )
@@ -147,7 +149,7 @@ def build_glossary(
 
 
 def with_generated_glossary(work: Workspace, book: Book, rules: Rules) -> Rules:
-    if not work.path(GLOSSARY_FILE).exists():
+    if book.metadata.pair != LEGACY_PAIR or not work.path(GLOSSARY_FILE).exists():
         return rules
     generated = work.read(GLOSSARY_FILE, GeneratedGlossary)
     if generated.source_id != book.source_id:
