@@ -143,13 +143,18 @@ def main() -> None:
     app = QApplication([])
     print(f"Native Qt platform: {app.platformName()}", flush=True)
     epub = translate(worker, home)
-    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(epub))):
+    print("Opening the validated EPUB through the system association", flush=True)
+    if sys.platform == "darwin":
+        # Bound the Launch Services call on the CI runner independently of Qt.
+        subprocess.run(["/usr/bin/open", str(epub)], check=True, timeout=30)
+    elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(epub))):
         raise RuntimeError("Qt could not open the EPUB in the associated reader")
-    wait_for(
-        lambda: reader_opened(reader_config / "viewer-webengine.json", epub),
-        90,
-        lambda: f"calibre did not record opening {epub}",
-    )
+    settings = reader_config / "viewer-webengine.json"
+    deadline = time.monotonic() + 90
+    while not reader_opened(settings, epub):
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"calibre did not record opening {epub}")
+        time.sleep(0.25)
     print(f"EPUB opened in calibre through the system association: {epub}", flush=True)
 
 
