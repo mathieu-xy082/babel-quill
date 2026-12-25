@@ -10,7 +10,7 @@ Le concept B fonctionne sur le parcours de référence sous Ubuntu. Au commit `f
 
 ### Points restants
 
-1. **Confirmer la recette réelle du paquet macOS ARM64.** Traduire un texte fictif sur CPU, vérifier l’arrêt et la reprise avec un chemin contenant des espaces et des accents, puis ouvrir le résultat validé dans le lecteur associé.
+1. **Confirmer l’ouverture de l’EPUB sur macOS ARM64.** La traduction CPU, l’arrêt, la reprise et la validation EPUBCheck ont réussi. La vérification de l’ouverture dans le lecteur associé est suspendue.
 2. **Faire l’essai d’usage.** Observer une personne qui découvre le produit lors de l’import, du choix des langues, de l’arrêt, de la reprise et de l’ouverture de l’EPUB. Évaluer ensuite le choix manuel du profil et l’aperçu intégré.
 
 ## Concept B retenu pour le prototype
@@ -35,7 +35,7 @@ Le prototype conserve la sélection automatique du profil à l’écran et ouvre
 
 Le portage conserve le fichier de verrou `.lock` et les espaces existants. La détection utilise la RAM disponible avec psutil sous macOS et Windows. Sous Linux, elle tient compte du plafond des cgroups et conserve la sélection CUDA. L’installation Python choisit l’archive llama.cpp épinglée pour macOS ARM64 ou Windows x64 et conserve les bibliothèques à côté de l’exécutable. EPUBCheck peut être lancé directement avec Java. [Archives llama.cpp b12977](https://github.com/ggml-org/llama.cpp/releases/tag/b12977)
 
-La matrice vérifie la concurrence entre processus et le cycle de vie du serveur simulé sur les quatre cibles. Les archives officielles macOS et Windows ont été vérifiées et extraites sous Linux. La traduction CPU réelle sur ces deux systèmes figure parmi les points restants. [Préparation du moteur](../../docs/user_guide.md#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
+La matrice vérifie la concurrence entre processus et le cycle de vie du serveur simulé sur les quatre cibles. Les paquets Windows et macOS ont également produit un EPUB validé avec Hy‑MT3 1.8B sur CPU. [Préparation du moteur](../../docs/user_guide.md#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
 
 ## Architecture des tests
 
@@ -60,7 +60,9 @@ Sous Windows et macOS, la CI installe les dépendances verrouillées et EPUBChec
 
 L’option manuelle `validate_cpu` du workflow d’empaquetage décompresse l’archive sur les runners Windows et macOS et lance son installateur de moteur. La recette vérifie la reprise, les métadonnées CPU, le résultat EPUBCheck et l’ouverture de l’EPUB par l’association système configurée sur calibre. [Recette CPU](../../ci/desktop_cpu_recipe.py)
 
-Sur Windows x64, la recette au commit `be8dc01` a interrompu Hy‑MT3 1.8B après deux passages sur trois, puis a terminé la traduction sur CPU. EPUBCheck a accepté le résultat et l’historique de calibre a confirmé que le lecteur associé a ouvert le fichier. [Recette Windows x64](https://github.com/mathieu-xy082/babel-quill/actions/runs/51831292775/job/160240507245)
+Sur Windows x64, la recette au commit `a73d13f` a interrompu Hy‑MT3 1.8B après deux passages sur trois, puis a terminé la traduction sur CPU. EPUBCheck a accepté le résultat et l’historique de calibre a confirmé que le lecteur associé a ouvert le fichier. [Recette Windows x64](https://github.com/mathieu-xy082/babel-quill/actions/runs/51834020439/job/160249189728)
+
+Sur macOS ARM64, la recette au commit `be8dc01` a repris après deux passages sur trois, terminé la traduction CPU et obtenu la validation EPUBCheck. L’étape a dépassé son délai pendant le contrôle de l’ouverture. La recette au commit `a73d13f`, qui utilise la commande système `open`, a été annulée pendant la traduction. [Première recette macOS](https://github.com/mathieu-xy082/babel-quill/actions/runs/51831292775/job/160240507152) · [Relance macOS](https://github.com/mathieu-xy082/babel-quill/actions/runs/51834020439/job/160249189919)
 
 Avant une diffusion, construire le paquet sur chaque système cible et vérifier qu’il produit un EPUB avec une courte traduction réelle sur CPU. Une recette de bureau complète les essais automatisés pour les dialogues de fichiers, l’ouverture de l’EPUB et les accélérateurs CUDA et Metal. Elle inclut Windows 11 pour le paquet Windows x64.
 
