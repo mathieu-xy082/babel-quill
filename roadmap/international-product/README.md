@@ -18,6 +18,10 @@ La v0.5.0 fournit l’import PDF/TXT, l’OCR russe, la segmentation et les corr
 
 Les mesures internes sur 1 808 unités russes–françaises donnent chrF2 58,25 (1.8B) et 61,94 (7B hybride), avec un pic VRAM de 2 230 Mio pour le 7B. La relecture appariée de 72 unités estime les passages avec erreur majeure à 25,1 % et 8,3 % respectivement. Ces résultats ne sont pas une validation indépendante ni multilingue ; ne pas les généraliser. Le plafond de 2 500 Mo (2 384 Mio) demeure la cible de référence du profil contraint, à distinguer d’une garantie matérielle universelle.
 
+## État du plan
+
+Le socle P0 est livré dans les versions 0.6.0 à 0.8.0. Les langues sont configurables, l’import EPUB natif est disponible et la première passe locale couvre le catalogue Hy‑MT3. La branche d’interface graphique a livré le prototype du concept B et ses paquets de validation. Les recettes des paquets natifs et l’essai d’usage constituent la suite immédiate. [Changelog](../../CHANGELOG.md) · [Jalon interface graphique](../graphical-interface/README.md#points-restants)
+
 ## Priorités fonctionnelles
 
 | Priorité | Axe | Résultat et critères d’acceptation proposés |
@@ -25,7 +29,7 @@ Les mesures internes sur 1 808 unités russes–françaises donnent chrF2 58,25 
 | P0 | Internationalisation du pipeline | Langues source/cible configurables avec tags BCP 47 ; règles d’OCR, segmentation, normalisation et prompts par langue ; métadonnées et attributs de langue corrects dans l’EPUB. Tests de non-régression russe–français et corpus synthétiques pour au moins deux autres paires, dont un script non latin. |
 | P0 | Import EPUB natif | Lecture des EPUB sans DRM en respectant OPF, spine, navigation, paragraphes, dialogues, emphases, notes, liens et images autorisées ; conservation de l’ordre et provenance ; erreurs explicites pour les éléments non pris en charge ; fixtures EPUB synthétiques et tests d’intégrité/export. |
 | P0 | Traduction locale automatisée | Consolider le chemin existant de bout en bout pour plusieurs langues, détection des capacités, choix du modèle, repli CPU, reprise et diagnostic d’OOM ; vérifier l’absence de trafic externe une fois les ressources installées ; conserver le budget mémoire configurable et la traçabilité des poids. |
-| P1 | Interface graphique intuitive | Import, choix des langues, choix du profil local, progression, annulation/reprise, aperçu et export ; UI indépendante du moteur métier ; parcours utilisateur testables sans réseau ni œuvres protégées. |
+| P1 | Interface graphique intuitive | Import, choix des langues, suivi du profil local, progression, arrêt et reprise, export et ouverture de l’EPUB. Évaluer le choix manuel du profil et l’aperçu intégré lors de l’essai d’usage. L’interface réutilise le moteur et la recette automatisée s’exécute sur des œuvres fictives. |
 | P1 | Installation simplifiée et modèles | Étendre l’installateur Ubuntu existant. Vérifier les licences, la reprise des téléchargements et l’installation à partir de ressources déjà disponibles hors ligne. Conserver le refus des fichiers dont l’empreinte SHA‑256 est incorrecte. |
 | P1 | Révision littéraire locale multipasse | Étendre les passes existantes de première traduction, de relecture ciblée et de vérification. Évaluer la révision stylistique et l’harmonisation sur les couples retenus. Conserver l’historique, les corrections approuvées, les identifiants et les alertes. Comparer les gains à une première passe seule. |
 | P1 | Benchmark multilingue et multimodèle | Corpus légal et versionné, splits fixes, chrF/COMET si pertinents, relecture bilingue, débit, mémoire, troncatures, omissions et terminologie ; évaluer à réglages documentés, sans prétendre qu’un score suffit à valider la fidélité littéraire. |
@@ -39,8 +43,8 @@ Les priorités représentent des axes produit, pas des exigences déjà satisfai
 ## Jalons et dépendances
 
 1. **M0 — audit internationalisation.** L’inventaire et la décision sur les profils sont documentés. Les critères de reprise des données v1 et les tests de bout en bout sont précisés dans l’audit. [Audit et plan P0](audit-m0.md)
-2. **M1 — socle P0.** Livrer `feat/language-profiles` puis partir de ce socle pour `feat/epub-import` et `feat/multilingual-local-translation`. Vérifier le pipeline hors ligne sur les nouvelles paires et sur le cas historique. [Périmètres et critères des trois branches](audit-m0.md#branches-p0)
-3. **M2 — qualité et accessibilité P1** : évaluer la révision multipasse et les modèles, simplifier l’installation, développer une première interface graphique au-dessus du cœur stable.
+2. **M1 — socle P0 livré.** `feat/language-profiles` a fourni le socle à `feat/epub-import` et à `feat/multilingual-local-translation`. Les recettes couvrent de nouvelles paires et le cas historique. [Périmètres et critères des trois branches](audit-m0.md#branches-p0)
+3. **M2 — qualité et accessibilité P1 en cours.** Finaliser la qualification de l’interface de bureau et des paquets. Les évaluations de qualité et l’installation restent des axes de travail propres au P1.
 4. **M3 — différenciation P2** : alignement d’éditions existantes, modules pédagogiques et intégration Calibre.
 5. **M4 — exploration P3** : évaluer la TTS locale ; ne l’industrialiser qu’après validation des usages principaux.
 
@@ -67,6 +71,6 @@ La génération de livres alternés et la traduction hors ligne ne sont pas iné
 - Aucune œuvre protégée, traduction intégrale, clé API ou poids de modèle dans Git. Utiliser des fixtures synthétiques ou autorisées. Vérifier les licences des modèles et dépendances avant redistribution.
 - Garder les espaces de travail, les œuvres et les traductions dans les dossiers locaux ignorés par Git. Traiter les décisions de licence et de diffusion commerciale dans un chantier dédié.
 
-## Hors périmètre de cette branche
+## Plans d’implémentation
 
-Cette branche documente la roadmap et ses critères proposés. Elle n’implémente pas les fonctionnalités, ne modifie pas les interfaces existantes et ne fusionne aucune branche. Les travaux seront répartis dans des branches dédiées après audit et priorisation.
+Les branches d’implémentation détaillent les travaux, leurs résultats et les critères de validation. [Plans de travail par branche](../README.md)

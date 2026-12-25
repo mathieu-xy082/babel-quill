@@ -2,7 +2,7 @@
 
 ## Profils de référence
 
-Les deux profils utilisent les poids GGUF `Q4_K_M` publiés par Tencent et le serveur llama.cpp `b12977`. Le 1.8B est déjà couvert par le guide d’installation. Le 7B est téléchargé séparément, puis vérifié avant d’être renommé. Les poids et les sorties restent sous `.babel-quill-work/`. [Installation du moteur et du 1.8B](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale)
+Les deux profils utilisent les poids GGUF `Q4_K_M` publiés par Tencent et le serveur llama.cpp `b12977`. Les essais ont utilisé des poids vérifiés. L’installateur actuel peut préparer chacun des modèles ou les deux. Les poids et les sorties restent sous `.babel-quill-work/`. [Installation du moteur local](../../docs/user_guide.md#installer-le-moteur-de-traduction-locale)
 
 | Profil | Taille en octets | SHA‑256 |
 | --- | ---: | --- |

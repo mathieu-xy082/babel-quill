@@ -1,0 +1,181 @@
+name: Package desktop
+on:
+  push:
+    paths:
+      - .github/workflows/package-desktop.yml
+      - ci/**
+      - src/babel_quill/**
+      - tests/end_to_end/test_desktop.py
+      - tests/end_to_end/test_epub_import.py
+      - tests/fixtures/llama_server_stub.py
+      - tests/integration/test_llama_runtime.py
+      - tests/integration/test_workspace_lock.py
+      - pdm.lock
+      - pyproject.toml
+  pull_request:
+    paths:
+      - .github/workflows/package-desktop.yml
+      - ci/**
+      - src/babel_quill/**
+      - tests/end_to_end/test_desktop.py
+      - tests/end_to_end/test_epub_import.py
+      - tests/fixtures/llama_server_stub.py
+      - tests/integration/test_llama_runtime.py
+      - tests/integration/test_workspace_lock.py
+      - pdm.lock
+      - pyproject.toml
+  workflow_dispatch:
+    inputs:
+      retain_artifacts:
+        description: Upload the validation archives to this workflow run
+        type: boolean
+        default: false
+      validate_cpu:
+        description: Translate a sample on CPU and open the EPUB on Windows and macOS
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  package-linux:
+    name: Package / ${{ matrix.label }} (Docker)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu
+            target: ubuntu-24.04-x64
+            label: Ubuntu 24.04
+          - distro: fedora
+            target: fedora-45-x64
+            label: Fedora 45
+    env:
+      DISTRO: ${{ matrix.distro }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the native bundle
+        run: |
+          docker build --platform linux/amd64 --file ci/desktop.Dockerfile \
+            --target distribution --build-arg "DISTRO=$DISTRO" --tag "babel-quill-package:$DISTRO" .
+      - name: Verify the packaged window and worker
+        run: docker run --rm --network none "babel-quill-package:$DISTRO"
+      - name: Create the validation archive
+        run: |
+          mkdir -p dist/artifacts
+          docker run --rm --network none --volume "$PWD/dist/artifacts:/out" \
+            "babel-quill-package:$DISTRO" pdm run python ci/archive_desktop.py "$TARGET" --output /out
+      - uses: actions/upload-artifact@v4
+        if: inputs.retain_artifacts
+        with:
+          name: babel-quill-validation-${{ matrix.target }}
+          path: dist/artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  package-windows:
+    name: Package / Windows x64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked build dependencies
+        run: |
+          python -m pip install 'pdm[locked]==2.29.4'
+          pdm lock --check
+          pdm sync -G dev -G gui -G packaging
+      - name: Install EPUBCheck
+        run: pdm run python -m babel_quill.installation epubcheck
+      - name: Build the native bundle
+        run: pdm run pyinstaller --noconfirm --distpath dist/native --workpath dist/build ci/desktop.spec
+      - name: Verify the packaged window and worker
+        run: pdm run python ci/desktop_tests.py --package dist/native
+      - name: Create the validation archive
+        run: pdm run python ci/archive_desktop.py windows-x64
+      - name: Associate EPUB with the calibre viewer
+        if: inputs.validate_cpu
+        run: |
+          choco install calibre --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $viewer = Join-Path $env:ProgramFiles 'Calibre2\ebook-viewer.exe'
+          if (-not (Test-Path -LiteralPath $viewer)) { throw "Missing $viewer" }
+          $association = 'BabelQuill.Calibre.Epub'
+          $key = New-Item -Path "HKCU:\Software\Classes\$association\shell\open\command" -Force
+          Set-Item -LiteralPath $key.PSPath -Value ('"{0}" "%1"' -f $viewer)
+          $key = New-Item -Path 'HKCU:\Software\Classes\.epub' -Force
+          Set-Item -LiteralPath $key.PSPath -Value $association
+      - name: Translate on CPU and open the EPUB
+        if: inputs.validate_cpu
+        timeout-minutes: 20
+        run: |
+          $archive = (Get-ChildItem dist/artifacts/babel-quill-*-windows-x64.zip).FullName
+          pdm run python ci/desktop_cpu_recipe.py $archive --work "$env:RUNNER_TEMP\babel-quill-cpu"
+      - uses: actions/upload-artifact@v4
+        if: inputs.retain_artifacts
+        with:
+          name: babel-quill-validation-windows-x64
+          path: dist/artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  package-macos:
+    name: Package / macOS ARM64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: arm64
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked build dependencies
+        run: |
+          python -m pip install 'pdm[locked]==2.29.4'
+          pdm lock --check
+          pdm sync -G dev -G gui -G packaging
+      - name: Install EPUBCheck
+        run: pdm run python -m babel_quill.installation epubcheck
+      - name: Build the native application bundle
+        run: pdm run pyinstaller --noconfirm --distpath dist/native --workpath dist/build ci/desktop.spec
+      - name: Verify the packaged window and worker
+        run: pdm run python ci/desktop_tests.py --package dist/native
+      - name: Create the validation archive
+        run: pdm run python ci/archive_desktop.py macos-arm64
+      - name: Associate EPUB with the calibre viewer
+        if: inputs.validate_cpu
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install --cask calibre
+          brew install duti
+          viewer=/Applications/calibre.app/Contents/ebook-viewer.app
+          test -d "$viewer"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$viewer"
+          duti -s com.calibre-ebook.ebook-viewer .epub all
+          duti -x epub
+      - name: Translate on CPU and open the EPUB
+        if: inputs.validate_cpu
+        timeout-minutes: 20
+        run: |
+          pdm run python ci/desktop_cpu_recipe.py dist/artifacts/babel-quill-*-macos-arm64.tar.gz \
+            --work "$RUNNER_TEMP/babel-quill-cpu"
+      - uses: actions/upload-artifact@v4
+        if: inputs.retain_artifacts
+        with:
+          name: babel-quill-validation-macos-arm64
+          path: dist/artifacts/
+          if-no-files-found: error
+          retention-days: 7

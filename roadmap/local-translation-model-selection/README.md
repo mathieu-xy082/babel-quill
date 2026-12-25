@@ -1,10 +1,10 @@
 # Choix automatique du modèle de traduction locale
 
-Branche `feat/local-translation-model-selection`, issue de `main` à la version `v0.2.0`.
+Bilan de `feat/local-translation-model-selection`, livrée en v0.3.0. [Sélection automatique actuelle](../../docs/user_guide.md#choix-automatique-du-modèle-local)
 
 Le mode automatique privilégie **Hy‑MT3‑7B en `Q4_K_M`** lorsque la machine peut le faire tourner dans les limites configurées. **Hy‑MT3‑1.8B en `Q4_K_M`** prend le relais lorsque les ressources sont plus serrées. llama.cpp répartit les couches entre GPU et CPU selon la VRAM et la RAM disponibles. Le choix reste explicable et l’exécution se fait hors ligne avec les poids installés localement.
 
-Sur FLORES‑200 à 33 langues, Tencent rapporte un score TransRubric de 90,45 pour le 7B et de 81,16 pour le 1.8B à quantification identique. Ce résultat motive la priorité donnée au 7B. Le gain de fidélité et le coût de l’exécution hybride seront mesurés sur les mêmes passages d’Efremov. Le 1.8B constitue la référence locale déjà mesurée. [Résultats de Tencent](https://arxiv.org/html/2611.27673v2#S3.SS9) · [Mesures locales sur Efremov](../local-translation/README.md)
+Sur FLORES‑200 à 33 langues, Tencent rapporte un score TransRubric de 90,45 pour le 7B et de 81,16 pour le 1.8B à quantification identique. Ce résultat motive la priorité donnée au 7B. Le gain de fidélité et le coût de l’exécution hybride ont été mesurés sur les mêmes passages d’Efremov, avec le 1.8B comme référence. [Mesures comparées](measurements.md) [Résultats de Tencent](https://arxiv.org/html/2611.27673v2#S3.SS9) · [Mesures locales sur Efremov](../local-translation/README.md)
 
 Chaque jalon donne lieu à au moins un commit. Découper les changements selon ce qui peut être relu et vérifié séparément.
 

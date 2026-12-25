@@ -1,5 +1,36 @@
 # Guide utilisateur
 
+## Essayer l’interface de bureau
+
+Depuis un clone avec Python 3.12 à 3.14, préparez les outils de traduction et les modèles selon votre système. Sous Ubuntu, ajoutez le dossier des lanceurs au `PATH` comme indiqué dans la procédure d’installation. Lancez ensuite ces commandes depuis la racine du dépôt. [Installer sous Ubuntu](#installer-et-préparer-un-ouvrage) · [Préparer macOS ou Windows](#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
+
+```bash
+pdm sync -G gui
+pdm run babel-quill-gui
+```
+
+Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses langues. **Traduire** lance Hy‑MT3 avec la configuration locale produite par l’installateur. **Arrêter** attend la fin de l’opération en cours. **Reprendre** réutilise le travail déjà enregistré. Une fois l’EPUB validé, ouvrez-le dans le lecteur associé depuis la fiche de l’ouvrage.
+
+Depuis un clone, la bibliothèque se trouve par défaut dans `.babel-quill-work/desktop/`. Les ouvrages restent accessibles après fermeture. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. `--library` change le dossier de bibliothèque et `--local-config` sélectionne un autre fichier de profil pour le lancement de l’application. La fiche de l’ouvrage affiche le profil retenu et ouvre l’EPUB final dans le lecteur associé.
+
+Pour repartir de zéro après un arrêt, choisissez **Supprimer la traduction** et confirmez. L’application efface la progression et les fichiers de travail et conserve la source. Ajoutez de nouveau le fichier avec **+**. Le modèle sera choisi au prochain lancement selon les ressources disponibles.
+
+## Essayer un paquet de validation
+
+Les archives Ubuntu 24.04 et Fedora 45 ont passé une traduction réelle sur CPU. Les paquets Windows x64 et macOS ARM64 sont destinés à la qualification. [État des paquets](../roadmap/graphical-interface/README.md#paquets-de-validation)
+
+Après extraction, lancez `babel-quill` sous Linux, `babel-quill.exe` sous Windows ou `Babel Quill.app` sous macOS. Les paquets de validation embarquent l’interpréteur Python et Qt. La bibliothèque et les modèles sont conservés dans le répertoire de données de l’utilisateur. Vous pouvez définir `BABEL_QUILL_HOME` sur un autre répertoire parent de `.babel-quill-work`, par exemple un clone déjà configuré.
+
+Pour préparer la traduction locale, rendez d’abord `curl` et `java` accessibles dans le `PATH`. Lancez ensuite le worker du paquet avec `--setup-tools`. Il installe EPUBCheck, llama.cpp pour le CPU et Hy‑MT3 1.8B dans le répertoire de données. Le premier lancement de cette commande nécessite une connexion et télécharge environ 1,35 Go de poids. L’option `--model 7b` permet d’installer le 7B.
+
+| Plateforme | Commande depuis le dossier d’extraction |
+| --- | --- |
+| Linux | `./babel-quill/babel-quill-worker --setup-tools` |
+| Windows | `.\babel-quill\babel-quill-worker.exe --setup-tools` |
+| macOS | `"./Babel Quill.app/Contents/MacOS/babel-quill-worker" --setup-tools` |
+
+Pour l’OCR, installez aussi Tesseract et le modèle de langue souhaité. Sous Windows, le moteur demande le runtime Visual C++ x64. [Construction des archives](../roadmap/graphical-interface/README.md#paquets-de-validation)
+
 ## Installer et préparer un ouvrage
 
 Depuis la racine du dépôt, sur Ubuntu 24.04 x86-64, lancez l’installateur.
@@ -20,6 +51,21 @@ Vous pouvez relancer l’installation après une interruption. Le script réutil
 Dans un clone existant, relancez l’installateur pour reprendre les données locales. Si seul `.ruslit-work/` existe, le script crée `.babel-quill-work` comme lien symbolique vers ce dossier. Les deux chemins donnent alors accès aux mêmes ouvrages, poids et points de reprise.
 
 Sur une autre distribution Linux, la démo peut aussi se lancer avec Python 3.12 ou plus récent et PDM. Exécutez `pdm sync --prod` puis `pdm run python examples/demo.py`.
+
+### Préparer le moteur sur macOS Apple Silicon et Windows x64
+
+Pour essayer le portage CPU, partez d’un clone de développement. Installez Python 3.12 à 3.14 et PDM, puis rendez `curl` et `java` accessibles dans le `PATH`. Sous Windows, installez aussi le runtime Visual C++ x64 requis par llama.cpp. [Runtime Visual C++](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
+
+Depuis la racine du dépôt, ces commandes installent EPUBCheck, le binaire llama.cpp correspondant à la machine et le modèle Hy‑MT3 1.8B.
+
+```bash
+pdm sync -G gui
+pdm run python -m babel_quill.installation epubcheck
+pdm run python -m babel_quill.installation translation cpu 1.8b
+pdm run babel-quill-gui
+```
+
+Le moteur charge le profil `.babel-quill-work/local-translation/installed-auto.yaml` et lance EPUBCheck avec Java lorsqu’aucune commande `epubcheck` n’est déjà dans le `PATH`. Pour l’OCR des PDF numérisés, installez également Tesseract et le modèle correspondant à la langue source. Vérifiez sa présence avec `tesseract --list-langs`. [Installation de Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)
 
 ### Préparer un ouvrage
 
@@ -110,7 +156,7 @@ Le champ facultatif `forms` associe des formes fléchies ou des sigles à la tra
 
 ## Installer le moteur de traduction locale
 
-L’installation complète prépare llama.cpp `b12977`, les bibliothèques CUDA 12.8 si nécessaire, et les poids GGUF Hy‑MT3 `Q4_K_M`. Le profil créé dans `.babel-quill-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. Son lanceur charge les bibliothèques requises. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
+L’installation prépare llama.cpp `b12977` et les poids GGUF Hy‑MT3 `Q4_K_M`. Sous Ubuntu, l’installateur ajoute les bibliothèques CUDA 12.8 lorsqu’il choisit le moteur CUDA. Le parcours de validation Windows et macOS utilise le CPU. Le profil `.babel-quill-work/local-translation/installed-auto.yaml` démarre et arrête le serveur pour chaque commande de traduction. [Binaires officiels llama.cpp](https://github.com/ggml-org/llama.cpp/releases/tag/b12977) · [Révisions et empreintes des poids](../roadmap/local-translation-model-selection/measurements.md#profils-de-référence)
 
 ## Traduire et réviser
 
@@ -158,7 +204,7 @@ pdm run babel-quill --workspace .babel-quill-work/mon-livre translate-local \
   .babel-quill-work/local-translation/installed-auto.yaml --chapter CHAPITRE
 ```
 
-Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. Sans GPU NVIDIA mesurable, la décision s’appuie sur la RAM et les profils CPU.
+Le même fichier fonctionne avec `run SOURCE METADATA --local-config CHEMIN`. L’aperçu indique les ressources et le profil prévu sans démarrer le serveur ni calculer les empreintes des poids. En exécution normale, le 7B en `Q4_K_M` est essayé en premier quand ses poids et au moins un profil tiennent dans l’enveloppe disponible. Le 1.8B prend le relais quand le 7B est absent, trop gourmand ou échoue au chargement. La répartition CUDA est disponible sous Linux avec un GPU NVIDIA mesurable. La sélection sous Windows et macOS ainsi que le repli Linux s’appuient sur la RAM disponible et les profils CPU.
 
 Le budget GPU par défaut est de 2 500 Mo (2 384 Mio). Le sélecteur tient compte de la VRAM libre et conserve une marge pour le reste du système. La répartition s’appuie sur des estimations mesurées avec un créneau de 3 072 tokens, 1 200 tokens en sortie et des lots de calcul de 128 tokens. Le budget filtre les profils avant chargement. L’occupation instantanée peut évoluer pendant l’exécution.
 

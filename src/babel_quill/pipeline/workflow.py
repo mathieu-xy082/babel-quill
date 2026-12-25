@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -204,7 +205,14 @@ def persist_failure(work: Workspace, book: Book, batch: Batch, error: ProviderEr
     )
 
 
-def translate(work: Workspace, book: Book, job: Job, provider: TranslationProvider) -> Book:
+def translate(
+    work: Workspace,
+    book: Book,
+    job: Job,
+    provider: TranslationProvider,
+    *,
+    on_saved: Callable[[Book], None] | None = None,
+) -> Book:
     if job.book_id != book.metadata.book_id or job.pair != book.metadata.pair:
         raise ValueError("Tâche destinée à un autre ouvrage ou couple de langues")
     assembler = Assembler()
@@ -216,6 +224,8 @@ def translate(work: Workspace, book: Book, job: Job, provider: TranslationProvid
             raise
         book = assembler.apply(book, batch, results, meta)
         work.save(BOOK, book)
+        if on_saved is not None:
+            on_saved(book)
     if assembler.parts:
         raise ValueError("Sous-segments incomplets")
     return book

@@ -24,10 +24,14 @@ Ouvrez l’un des EPUB indiqués par la commande dans votre application de lectu
 
 La traduction de la démo est fournie. Après l’installation Python, cet aperçu se génère hors ligne, sans compte, clé API, GPU ni téléchargement de modèle. [Code et texte de la démo](examples/demo.py)
 
-## Traduire votre propre texte
+## Essayer l’interface de bureau
+
+La bibliothèque permet d’ajouter un ouvrage, de choisir les langues, de suivre la traduction locale et de la reprendre après fermeture. Elle ouvre l’EPUB validé dans le lecteur associé. Les archives de validation Ubuntu et Fedora ont été testées avec une traduction réelle sur CPU. [Lancer l’interface ou essayer un paquet](docs/user_guide.md#essayer-linterface-de-bureau) · [État du jalon](roadmap/graphical-interface/README.md#points-restants)
+
+## Traduire votre propre texte en ligne de commande
 
 1. Préparez un PDF, un TXT UTF-8 ou un EPUB 3 et renseignez les langues, les titres et l’auteur de votre ouvrage. [Métadonnées](docs/user_guide.md#choisir-les-langues) · [Sources EPUB prises en charge](docs/user_guide.md#importer-un-epub)
-2. Lancez `./scripts/install.sh` pour installer l’OCR, EPUBCheck, llama.cpp et les poids Hy‑MT3. L’installateur prépare le profil automatique, qui choisit le 7B ou le 1.8B d’après les ressources disponibles. Pour un téléchargement plus léger, utilisez `./scripts/install.sh --model 1.8b`. [Options d’installation](docs/user_guide.md#installer-et-préparer-un-ouvrage)
+2. Sous Ubuntu 24.04 x86-64, lancez `./scripts/install.sh` pour installer l’OCR, EPUBCheck, llama.cpp et les poids Hy‑MT3. L’installateur prépare le profil automatique, qui choisit le 7B ou le 1.8B d’après les ressources disponibles. Pour un téléchargement plus léger, utilisez `./scripts/install.sh --model 1.8b`. [Options d’installation](docs/user_guide.md#installer-et-préparer-un-ouvrage)
 3. Créez l’aperçu en remplaçant les chemins vers le texte et les métadonnées. Ajoutez `--ocr` pour un PDF scanné.
 
    ```bash
@@ -58,4 +62,4 @@ L’**allemand–anglais**, le **japonais–anglais**, l’**espagnol–chinois 
 
 - [Guide utilisateur](docs/user_guide.md) pour l’installation, l’OCR, la traduction et l’export.
 - [Architecture](docs/architecture.md) et [contrôles qualité](docs/quality_assurance.md) pour contribuer.
-- [Changelog](CHANGELOG.md) et [plans de travail par branche](roadmap/README.md) pour suivre le projet.
+- [Changelog](CHANGELOG.md) et [feuille de route](docs/roadmap.md) pour suivre le projet.

@@ -5,14 +5,26 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from socketserver import TCPServer, ThreadingMixIn
 from threading import Event
+
+
+class LoopbackHTTPServer(HTTPServer):
+    def server_bind(self) -> None:
+        # Keep the numeric address instead of resolving a name through DNS.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class ThreadingLoopbackHTTPServer(ThreadingMixIn, LoopbackHTTPServer):
+    daemon_threads = True
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--events", type=Path, required=True)
     parser.add_argument(
-        "--mode", choices=("normal", "startup-timeout", "request-timeout", "interrupt")
+        "--mode", choices=("normal", "startup-timeout", "request-timeout", "cancel", "interrupt")
     )
     parser.add_argument("--host", choices=("127.0.0.1",), required=True)
     parser.add_argument("--port", type=int, required=True)
@@ -88,7 +100,7 @@ def main() -> None:
                 },
             )
 
-    with HTTPServer((settings.host, settings.port), Handler) as server:
+    with LoopbackHTTPServer((settings.host, settings.port), Handler) as server:
         event(f"pid:{os.getpid()}")
         server.serve_forever()
 

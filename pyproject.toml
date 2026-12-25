@@ -14,17 +14,24 @@ dependencies = [
   "jinja2>=3.1,<4",
   "typer>=0.15,<1",
   "pyyaml>=6,<7",
+  "portalocker>=4.4.2,<5",
+  "psutil>=7.2,<8",
 ]
+
+[project.optional-dependencies]
+gui = ["PySide6-Essentials==6.11.3; python_version < '3.15'"]
 
 [project.scripts]
 babel-quill = "babel_quill.cli:main"
+babel-quill-gui = "babel_quill.gui.__main__:main"
 
 [dependency-groups]
 dev = [
   "pytest>=8,<10", "pytest-cov>=6,<8", "hypothesis>=6,<7",
-  "ruff>=0.11,<1", "mypy>=1.15,<3", "types-pyyaml>=6,<7",
+  "ruff>=0.11,<1", "mypy>=1.15,<3", "types-pyyaml>=6,<7", "types-psutil>=7.2,<8",
 ]
 benchmark = ["sacrebleu==2.6.0"]
+packaging = ["pyinstaller==6.22.3; python_version < '3.15'"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/babel_quill"]

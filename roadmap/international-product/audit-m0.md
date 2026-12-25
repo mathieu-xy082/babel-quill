@@ -1,6 +1,6 @@
 # M0 — Audit du pipeline international
 
-L’audit porte sur Babel Quill v0.5.0, au commit `1f3db74` de `main`. Il suit les commandes d’import, de normalisation, de segmentation, de traduction et d’export, ainsi que les fichiers échangés entre elles. Le couple russe–français est le cas de référence pour la non-régression. [Changelog](../../CHANGELOG.md) · [Décision sur les langues et les profils](../../docs/decisions/002-language-profiles.md)
+L’audit porte sur Babel Quill v0.5.0, au commit `1f3db74` de `main`. Il suit les commandes d’import, de normalisation, de segmentation, de traduction et d’export, ainsi que les fichiers échangés entre elles. Le couple russe–français est le cas de référence pour la non-régression. Cet audit conserve le point de départ. Le [plan produit](README.md#état-du-plan) donne l’état des jalons livrés. [Changelog](../../CHANGELOG.md) · [Décision sur les langues et les profils](../../docs/decisions/002-language-profiles.md)
 
 ## Hypothèses relevées
 

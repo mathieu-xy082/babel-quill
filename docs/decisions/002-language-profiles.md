@@ -1,6 +1,6 @@
 # 002 — Langues de l’ouvrage et profils de traitement
 
-Décision de conception du jalon M0, à mettre en œuvre dans les branches P0. [Audit et critères de validation](../../roadmap/international-product/audit-m0.md)
+Décision de conception du jalon M0 mise en œuvre par les trois branches P0, livrées en versions 0.6.0 à 0.8.0. [Audit et critères de validation](../../roadmap/international-product/audit-m0.md)
 
 ## Choisir les langues à l’import
 

@@ -1,21 +1,17 @@
 # Étude concurrentielle et stratégie produit
 
-**Date de référence : 8 décembre 2026.** Ce document reprend les neuf sections de l’analyse présentée dans notre conversation ChatGPT, en complément de la [roadmap opérationnelle](README.md). Les fonctionnalités des concurrents, leurs statistiques GitHub et leurs offres tarifaires correspondent à cette analyse datée ; elles n'ont pas fait l’objet d’une nouvelle vérification ni d'essais comparatifs pour cette transcription. Les propositions de positionnement et de nom ne sont pas des décisions validées.
+**Babel Quill au 25 décembre 2026, en préparation de la v0.9.0.** Les fonctionnalités, les étoiles GitHub et les tarifs des concurrents proviennent du relevé du 8 décembre 2026. Leur vérification et les essais comparatifs figurent dans le programme de validation produit. [Roadmap opérationnelle](README.md)
 
-## 1. État actuel de notre projet
+## 1. État du projet
 
-Le dépôt [ruslit-bilingual](https://github.com/mathieu-xy082/ruslit-bilingual), dans son état 0.3.0 sur main (b5dc15c9487f681817682f15facb5db02f092558), contient :
+Le dépôt public a pris le nom Babel Quill à la v0.5.0. Les versions 0.6.0 à 0.8.0 ont livré le socle multilingue et la branche de préparation de la v0.9.0 ajoute le parcours de bureau. [Dépôt Babel Quill](https://github.com/mathieu-xy082/babel-quill)
 
-- Un pipeline d'extraction, de normalisation et de segmentation (PDF/TXT et OCR russe).
-- Un générateur EPUB 3 avec des passages originaux et traduits alternés.
-- Un moteur de traduction locale reposant sur llama.cpp.
-- Des mécanismes de sélection automatique des modèles selon les ressources matérielles.
-- Un banc d'essai de traduction et un système de constitution de corpus de référence.
-- Des tests unitaires, d'intégration et de bout en bout.
-- Une matrice de traçabilité des exigences fonctionnelles.
-- Des aides pédagogiques facultatives, dont la coloration des cas grammaticaux russes.
+- **Édition bilingue.** Importer des PDF, des TXT ou des EPUB 3 à mise en page adaptable et sans DRM. Exporter un EPUB 3 avec des passages alternés et le vérifier avec EPUBCheck. Des annotations facultatives permettent de colorer les cas grammaticaux russes.
+- **Traduction locale.** Choisir la paire dans les 102 langues et variantes d’écriture communes aux modèles Hy‑MT3 1.8B et 7B. Babel Quill sélectionne le modèle selon les ressources, lance llama.cpp et reprend à partir des passages déjà enregistrés.
+- **Interface de bureau.** Ajouter une source, choisir les langues, suivre la première traduction, l’arrêter, la reprendre ou supprimer une traduction inachevée pour repartir de zéro. Ouvrir l’EPUB validé dans le lecteur associé.
+- **Paquets de validation.** Ubuntu 24.04, Fedora 45, Windows x64 et macOS ARM64 ont passé une traduction réelle sur CPU et EPUBCheck. La recette Windows a aussi confirmé l’ouverture dans calibre. Ce contrôle reste à terminer sur macOS.
 
-Les branches relatives à la sélection des modèles locaux et à la révision des traductions illustrent l'évolution vers un moteur de production éditoriale bilingue. Le multilingue générique reste en cours de développement. Voir le [changelog](../../CHANGELOG.md), le [guide utilisateur](../../docs/user_guide.md) et la [matrice de traçabilité](../../docs/requirements_traceability.md).
+Le parcours local fonctionne hors ligne une fois les outils et les modèles installés. Les glossaires fournis sont pris en charge dans la première passe et la relecture ciblée reste principalement éprouvée sur le couple russe–français. [Guide utilisateur](../../docs/user_guide.md) · [Changelog](../../CHANGELOG.md) · [Résultats de la qualification des paquets](../graphical-interface/README.md#architecture-des-tests)
 
 ## 2. Les principaux concurrents open source
 
@@ -57,25 +53,25 @@ Ces tarifs sont des indications relevées lors de l'analyse du 8 décembre et re
 
 ## 4. Comparaison fonctionnelle avec notre projet
 
-Légende : Oui = fonctionnalité identifiée dans l'analyse ; ? = non confirmée (ne signifie pas absente) ; — = non applicable ; À faire / En cours = état de notre projet au moment de l'analyse.
+La colonne Babel Quill décrit le périmètre préparé pour la v0.9.0. Les colonnes concurrentes reprennent le relevé du 8 décembre 2026. Le symbole « ? » indique une fonctionnalité à vérifier et « — » un critère sans objet.
 
-| Fonctionnalité | Ruslit | Book Maker | Calibre Translator | TranslateBooksWithLLMs | Easy Book Translation |
+| Fonctionnalité | Babel Quill | Book Maker | Calibre Translator | TranslateBooksWithLLMs | Easy Book Translation |
 | --- | --- | --- | --- | --- | --- |
 | EPUB à paragraphes alternés | Oui | Oui | Oui | Oui | Oui |
 | Import PDF | Oui | Oui | Via Calibre | Oui | Oui |
-| Import EPUB | À faire | Oui | Oui | Oui | Oui |
+| Import EPUB | EPUB 3 adaptable sans DRM | Oui | Oui | Oui | Oui |
 | Traduction hors ligne | Oui | Oui | Selon moteur | Oui | Non |
 | Sans abonnement obligatoire | Oui | Oui | Oui | Oui | Oui |
-| Multilingue générique | En cours | Oui | Oui | Oui | Oui |
+| Multilingue générique | Catalogue Hy‑MT3 | Oui | Oui | Oui | Oui |
 | Glossaire terminologique | Oui | Oui | Partiel | Oui | Oui |
 | Reprise après interruption | Oui | Oui | Oui | Oui | Oui |
-| Sélection automatique du modèle selon la VRAM | Oui | ? | ? | ? | — |
-| Répartition CPU/GPU pilotée par l'application | Oui | ? | ? | ? | — |
+| Sélection automatique selon les ressources | RAM et, sous Linux CUDA, VRAM | ? | ? | ? | — |
+| Répartition CPU/GPU pilotée par l'application | Hybride sous Linux CUDA | ? | ? | ? | — |
 | Validation EPUBCheck intégrée | Oui | ? | ? | ? | ? |
 | Corpus de référence littéraire | Oui | ? | ? | ? | ? |
 | Traçabilité exigences-tests | Oui | ? | ? | ? | ? |
 | Coloration des cas grammaticaux russes | Oui (annotations) | ? | ? | ? | ? |
-| Interface graphique | À faire | CLI | Oui | Oui | Oui |
+| Interface graphique | Bibliothèque de bureau | CLI | Oui | Oui | Oui |
 
 Sans abonnement ne signifie pas gratuit : certains services facturent chaque livre ou des appels API. La génération bilingue et la traduction locale sont déjà proposées par des concurrents. L'originalité éventuelle réside dans leur combinaison avec l'optimisation matérielle, le contrôle éditorial et la pédagogie ; elle doit encore être démontrée.
 
@@ -99,7 +95,7 @@ Le pic VRAM du processus 7B a atteint **2 230 Mio** sur le corpus complet, sous 
 
 La réduction estimée du taux de passages avec erreur majeure est d'un facteur proche de trois. Il s'agit d'une relecture appariée de 72 unités, avec une seule relecture assistée, non validée indépendamment. Les exécutions complètes ont utilisé des nombres de créneaux différents (1.8B : trois ; 7B : un). Le pilote à un créneau par modèle est la comparaison directe des débits. Ne pas généraliser à d'autres langues ou ouvrages sans nouveaux benchmarks. Les chiffres mesurent le processus, pas toute la consommation de VRAM du système.
 
-Objectif produit : sélection et répartition automatiques des modèles, arbitrage explicite vitesse/qualité, profil contraint à 2 500 Mo et repli CPU, avec reprise fiable et diagnostics.
+Le profil automatique préfère le 7B si les ressources le permettent et se replie sur le 1.8B si la mémoire manque ou si le chargement échoue. Le profil de référence sous Linux CUDA utilise un budget GPU de 2 500 Mo. La recette Windows et macOS couvre l’inférence sur CPU. Le choix manuel d’un profil dans l’interface reste à évaluer avec les utilisateurs. [Choix du modèle](../../docs/user_guide.md#choix-automatique-du-modèle-local) · [Jalon interface graphique](../graphical-interface/README.md#points-restants)
 
 ## 6. Le marché sur lequel positionner notre projet
 
@@ -128,59 +124,43 @@ Ces fonctionnalités sont des pistes, non un engagement de livraison. Les annota
 
 ## 7. Les fonctionnalités à prioriser
 
-| Priorité | Fonctionnalité | Intérêt stratégique |
+| Priorité | Fonctionnalité | État et suite |
 | --- | --- | --- |
-| P0 | Internationalisation du pipeline | Fondamental |
-| P0 | Import EPUB natif avec conservation de la structure | Fondamental |
-| P0 | Traduction locale entièrement automatisée | Fondamental |
-| P1 | Interface graphique intuitive | Très élevé |
-| P1 | Installation simplifiée et téléchargement automatique des modèles | Très élevé |
-| P1 | Révision littéraire locale multipasse | Très élevé |
-| P1 | Benchmark multilingue et multimodèle | Très élevé |
-| P2 | Système d'enrichissement grammatical par langue | Différenciant |
-| P2 | Plugin Calibre | Accès à une communauté existante |
-| P2 | Alignement de deux éditions monolingues existantes | Différenciant |
-| P3 | Génération d'audiolivres bilingues par TTS locale | Extension intéressante |
+| P0 | Internationalisation du pipeline | Livrée à partir de la v0.6.0 |
+| P0 | Import EPUB natif avec conservation de la structure | Livré en v0.7.0 |
+| P0 | Traduction locale entièrement automatisée | Livrée en v0.8.0 pour le catalogue Hy‑MT3 |
+| P1 | Interface graphique intuitive | Parcours de bureau préparé pour la v0.9.0, ouverture dans le lecteur associé sur macOS et essai d’usage à qualifier |
+| P1 | Installation simplifiée et téléchargement automatique des modèles | Installateur Ubuntu et installation des outils depuis les paquets de validation disponibles, distribution à qualifier |
+| P1 | Révision littéraire locale multipasse | Relecture ciblée disponible en russe–français, extension à éprouver |
+| P1 | Benchmark multilingue et multimodèle | Corpus russe–français et recettes multilingues disponibles, évaluation élargie à mener |
+| P2 | Système d'enrichissement grammatical par langue | Aides russes facultatives, extensions à étudier |
+| P2 | Plugin Calibre | Intégration à étudier pour accéder à la communauté Calibre |
+| P2 | Alignement de deux éditions monolingues existantes | Différenciation à évaluer |
+| P3 | Génération d'audiolivres bilingues par TTS locale | Piste exploratoire |
 
 L'alignement d'éditions existantes permettrait de réutiliser une traduction littéraire humaine lorsqu'elle est disponible et que son traitement est autorisé, sans imposer une retraduction. [Bilingual EPUB Creator](https://github.com/auroflow/bilingual-epub) travaille déjà sur l'alignement hors ligne.
 
 La [roadmap opérationnelle](README.md#priorités-fonctionnelles) contient les critères d'acceptation et les jalons M0–M4. Elle reste la référence pour les branches d'implémentation et la traçabilité des exigences.
 
-## 8. Faut-il renommer notre projet ?
+## 8. Nom et présentation internationale
 
-ruslit-bilingual devient restrictif à mesure que le projet se généralise à d'autres langues.
-
-| Nom proposé | Positionnement |
-| --- | --- |
-| PolyLit | Littérature multilingue |
-| BabelPress | Chaîne de production éditoriale |
-| LinguaPress | Édition numérique multilingue |
-| ParallelLit | Littérature en textes parallèles |
-| PolyglotForge | Fabrication d'ouvrages multilingues |
-| LinguaForge | Plateforme linguistique extensible |
-| ParallelReads | Lecture bilingue |
-
-PolyLit et BabelPress étaient les préférences initiales de l'assistant, non des choix arrêtés.
-
-**Complément de la discussion suivante : BabelForge.** Proposition de Mathieu, associant la diversité linguistique à la fabrication éditoriale. L'analyse suivante a signalé un risque d'antériorité dans le même secteur, notamment [Foundby](https://foundby.kr/en). BabelSmith, PolyLitForge, LexiForge, ParallelForge, BabelQuill, BabelFoundry et LitForge sont des variantes à examiner. Aucun nom, domaine, marque INPI/EUIPO ou identifiant de paquet n'est confirmé disponible. Effectuer une recherche d'antériorité avant tout renommage.
+**Babel Quill** est le nom du projet depuis la v0.5.0. Le dépôt et la commande utilisent `babel-quill`. [Renommage dans le changelog](../../CHANGELOG.md#050---2026-12-09---merge-branch-ecbabel-quill-into-main)
 
 ### Description internationale proposée
 
-> An autonomous, privacy-first multilingual publishing engine for creating bilingual EPUB 3 books using local AI translation, literary refinement and language-learning annotations. Optimized for consumer hardware.
+> Babel Quill creates bilingual EPUBs from supported books and documents. It translates locally with Hy‑MT3 and places each translation after the original passage for reading in your preferred EPUB reader.
 
-Cette description exprime la cible produit, et non la disponibilité actuelle de toutes les fonctions.
+Les aides pédagogiques et la relecture littéraire peuvent compléter cette présentation selon la langue et le parcours utilisés.
 
 ## 9. Évaluation du potentiel du projet
 
 Le marché existe et il est concurrentiel. Le projet ne doit pas se réduire à un traducteur EPUB supplémentaire. L'hypothèse de positionnement est celle d'un **atelier d'édition bilingue intelligent, autonome et pédagogique, optimisé pour des ordinateurs personnels ordinaires**.
 
-### Promesse produit envisagée
+### Promesse produit à tester
 
-> Any book. Any language.  
-> Your computer. Your library.  
-> No cloud required. No subscription required.
+> Create bilingual EPUBs on your computer. Read a translation with the original close at hand.
 
-Cette signature est une ambition marketing : limiter les affirmations publiques aux formats, langues, modèles et configurations effectivement pris en charge, et aux contenus que l'utilisateur est autorisé à traiter.
+Le parcours local fonctionne sans abonnement ni clé API après installation. La proposition vise les personnes qui peuvent traiter leurs sources et qui souhaitent lire l’original avec sa traduction dans le même EPUB.
 
 ### Validation avant commercialisation
 
@@ -189,4 +169,4 @@ Cette signature est une ambition marketing : limiter les affirmations publiques 
 - Évaluer les coûts de maintenance, les licences des dépendances et des modèles, les options de distribution et de support.
 - Conserver les œuvres protégées hors du dépôt, ne jamais contourner les DRM, et vérifier les droits de traduction, reproduction et distribution avant tout usage commercial.
 
-L'analyse ne repose pas sur des tests exécutés des concurrents, des chiffres de revenus, une étude de marché représentative ou une évaluation indépendante de la qualité. Le potentiel commercial reste donc à valider. Une ouverture future du moteur logiciel peut être étudiée séparément de la bibliothèque et des textes protégés ; aucune décision de licence ou de visibilité n'est prise ici.
+La validation commerciale reste à mener avec des essais comparatifs, des données de marché représentatives et une évaluation indépendante de la qualité. Le dépôt public permet de recueillir des retours sur le moteur et l’interface. Les conditions de redistribution des paquets, des modèles et des œuvres relèvent de la préparation de la distribution. [Qualification de la distribution](../graphical-interface/README.md#paquets-de-validation)

@@ -215,6 +215,7 @@ def translate_local(
     force: bool = False,
     dry_run: bool = False,
     progress: Progress = silent,
+    on_saved: Callable[[Book], None] | None = None,
 ) -> None:
     if dry_run:
         if work.path(workflow.BOOK).exists():
@@ -242,6 +243,8 @@ def translate_local(
         force=force,
         chapters=set(chapters),
     )
+    if on_saved is not None:
+        on_saved(book)
     try:
         if job.batches:
             server = (
@@ -250,7 +253,7 @@ def translate_local(
                 else nullcontext(LlamaCppClient(settings))
             )
             with server as client:
-                workflow.translate(work, book, job, HyMTProvider(work, client))
+                workflow.translate(work, book, job, HyMTProvider(work, client), on_saved=on_saved)
     finally:
         current = workflow.current_book(work)
         report = scan_book(current, with_generated_glossary(work, current, rules), chapters)
@@ -320,6 +323,7 @@ def run_book(
     local_config: Path | LocalSettings | None = None,
     local_review: Path | ReviewSettings | None = None,
     progress: Progress = silent,
+    on_local_saved: Callable[[Book], None] | None = None,
 ) -> Path:
     if (remote and not allow_network) or (synthetic and allow_network):
         raise ValueError("L’API nécessite --allow-network sans mode synthétique")
@@ -360,7 +364,9 @@ def run_book(
         settings = (
             load_local_settings(local_config) if isinstance(local_config, Path) else local_config
         )
-        translate_local(work, rules, settings, chapters=chapters, progress=progress)
+        translate_local(
+            work, rules, settings, chapters=chapters, progress=progress, on_saved=on_local_saved
+        )
     if review is not None:
         review_local(work, rules, review, chapters=chapters, progress=progress)
     if allow_network:

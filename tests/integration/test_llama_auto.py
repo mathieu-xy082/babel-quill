@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from typer.testing import CliRunner
@@ -14,7 +15,7 @@ from babel_quill.pipeline import workflow
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.providers import llama_hardware, llama_runtime, llama_selection
 from babel_quill.translation.providers.llama_cpp import LlamaCppClient, LlamaSettings
-from babel_quill.translation.providers.llama_hardware import GPU, Hardware, available_ram
+from babel_quill.translation.providers.llama_hardware import GPU, MIB, Hardware, available_ram
 from babel_quill.translation.providers.llama_selection import AutoSettings, Candidate, select
 
 
@@ -50,6 +51,15 @@ def test_chooses_profile_from_resources(
     result = select(auto, Hardware(ram, gpus))
     assert result.candidates[0].model.alias == f"hy-mt3-{model}-q4-k-m"
     assert result.candidates[0].placement.layers == layers
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_portable_cpu_uses_available_memory(monkeypatch: pytest.MonkeyPatch, platform: str) -> None:
+    monkeypatch.setattr(llama_hardware.sys, "platform", platform)
+    monkeypatch.setattr(
+        llama_hardware.psutil, "virtual_memory", lambda: SimpleNamespace(available=7900 * MIB)
+    )
+    assert llama_hardware.detect_hardware() == Hardware(7900)
 
 
 def test_checks_cgroup_parents(tmp_path: Path) -> None:

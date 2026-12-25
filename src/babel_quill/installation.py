@@ -1,8 +1,10 @@
-"""Install the pinned native tools used by the Ubuntu setup script."""
+"""Install pinned native tools for the local translation workflow."""
 
 import argparse
 import hashlib
+import platform
 import shlex
+import shutil
 import subprocess
 import tarfile
 from pathlib import Path
@@ -12,20 +14,32 @@ from zipfile import ZipFile
 import yaml
 
 from babel_quill.config import yaml_data
-from babel_quill.storage.local import atomic_bytes
+from babel_quill.native_tools import EPUBCHECK_JAR, EPUBCHECK_VERSION, TOOLS
+from babel_quill.storage.local import WORKSPACE_DIRECTORY, Workspace, atomic_bytes
 from babel_quill.translation.providers.llama_hardware import available_gpus
 from babel_quill.translation.providers.llama_profiles import HY_MT3_1_8B, HY_MT3_7B, RUNTIME_BUILD
 from babel_quill.translation.providers.llama_selection import AutoSettings
 
-TOOLS = Path(".babel-quill-work/tools")
-LOCAL = Path(".babel-quill-work/local-translation")
+LOCAL = Path(WORKSPACE_DIRECTORY) / "local-translation"
 REFERENCE_CONFIG = Path("roadmap/local-translation-model-selection/llama-auto.yaml")
-EPUBCHECK_VERSION = "5.3.0"
 EPUBCHECK_SHA256 = "6c07e68584b2e2ce2f89fe06e1246dfead3eb36b46b340e7d93524f29dcff6c5"
 LLAMA_SHA256 = {
     "cpu": "59087e9af2e630a53bc41949c297b69a34d8c2b5aa6b60e1aa1fe11804d0a76b",
     "cuda": "894a5a682bf6dd95782b2f3225da8eb042ec99dc1d934b0d6d8ac1088a2b9ef9",
     "cudart": "55bdcd57443b431f9397a7256dc9d292ceb9b001e452405be0d72662bc948964",
+}
+
+PORTABLE_CPU_ASSETS = {
+    ("Darwin", "arm64"): (
+        "macos-arm64.tar.gz",
+        "3eca6041c3a4e1a42c56136c34b88c55f5dc52028b8947f3e688548de1d7b1c9",
+        "llama-server",
+    ),
+    ("Windows", "amd64"): (
+        "win-cpu-x64.zip",
+        "1c61e1b217253870cd32b1f8b066c8d9873776b30a3f26720f33468361dd78f8",
+        "llama-server.exe",
+    ),
 }
 
 
@@ -82,13 +96,15 @@ def install_archive(
     download(url, expected, archive)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as temp:
+        unpacked = Path(temp) / "distribution"
+        unpacked.mkdir()
         if archive.suffix == ".zip":
             with ZipFile(archive) as distribution:
-                distribution.extractall(temp)
+                distribution.extractall(unpacked)
         else:
             with tarfile.open(archive, "r:gz") as distribution:
-                distribution.extractall(temp, filter="data")
-        payload = Path(temp) / folder
+                distribution.extractall(unpacked, filter="data")
+        payload = unpacked / folder
         if not (payload / entry).is_file():
             raise ValueError(f"{entry} introuvable dans {archive.name}")
         payload.rename(target)
@@ -105,9 +121,11 @@ def write_launcher(path: Path, command: str) -> None:
 
 def install_epubcheck() -> None:
     print("Installation d’EPUBCheck", flush=True)
-    folder = f"epubcheck-{EPUBCHECK_VERSION}"
+    if not (java := shutil.which("java")):
+        raise ValueError("EPUBCheck nécessite Java. Ajoutez java au PATH.")
+    jar = EPUBCHECK_JAR
+    folder = jar.parent.name
     archive = TOOLS / f"{folder}.zip"
-    jar = TOOLS / folder / "epubcheck.jar"
     install_archive(
         f"https://github.com/w3c/epubcheck/releases/download/v{EPUBCHECK_VERSION}/{archive.name}",
         EPUBCHECK_SHA256,
@@ -116,10 +134,15 @@ def install_epubcheck() -> None:
         folder,
         jar.name,
     )
-    launcher = TOOLS / "bin/epubcheck"
-    write_launcher(launcher, f'exec java -jar {shlex.quote(str(jar.resolve()))} "$@"\n')
+    if platform.system() != "Windows":
+        launcher = TOOLS / "bin/epubcheck"
+        write_launcher(launcher, f'exec java -jar {shlex.quote(str(jar.resolve()))} "$@"\n')
     version = subprocess.run(
-        [launcher, "--version"], check=True, capture_output=True, text=True, timeout=30
+        [java, "-jar", str(jar.resolve()), "--version"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     if f"EPUBCheck v{EPUBCHECK_VERSION}" not in version.stdout + version.stderr:
         raise ValueError(f"Version EPUBCheck inattendue · {version.stdout}{version.stderr}")
@@ -131,6 +154,34 @@ def install_llama(cuda: bool) -> Path:
     print(f"Installation de llama.cpp {RUNTIME_BUILD} · {backend}", flush=True)
     folder = f"llama-{RUNTIME_BUILD}"
     url = f"https://github.com/ggml-org/llama.cpp/releases/download/{RUNTIME_BUILD}"
+    system, machine = platform.system(), platform.machine().lower()
+    if system == "Linux" and machine in {"x86_64", "amd64"}:
+        server = install_linux_llama(cuda, url, folder)
+    elif not cuda and (asset := PORTABLE_CPU_ASSETS.get((system, machine))):
+        suffix, sha256, entry = asset
+        name = f"{folder}-bin-{suffix}"
+        target = LOCAL / "runtime" / name.removesuffix(".tar.gz").removesuffix(".zip")
+        install_archive(
+            f"{url}/{name}",
+            sha256,
+            LOCAL / "downloads" / name,
+            target,
+            "." if suffix.endswith(".zip") else folder,
+            entry,
+        )
+        server = target / entry
+    else:
+        raise ValueError(f"Distribution llama.cpp indisponible pour {system} {machine} · {backend}")
+
+    version = subprocess.run(
+        [server.resolve(), "--version"], check=True, capture_output=True, text=True, timeout=30
+    )
+    if f"build {RUNTIME_BUILD.removeprefix('b')}," not in version.stdout + version.stderr:
+        raise ValueError(f"Build llama-server inattendu · {version.stdout}{version.stderr}")
+    return server
+
+
+def install_linux_llama(cuda: bool, url: str, folder: str) -> Path:
     runtime = LOCAL / "runtime"
     downloads = LOCAL / "downloads"
     platform = "ubuntu-cuda-12.8-x64" if cuda else "ubuntu-x64"
@@ -164,18 +215,17 @@ def install_llama(cuda: bool) -> Path:
         f'export LD_LIBRARY_PATH={paths}${{LD_LIBRARY_PATH:+:"$LD_LIBRARY_PATH"}}\n'
         f'exec {server} "$@"\n',
     )
-    version = subprocess.run(
-        [launcher, "--version"], check=True, capture_output=True, text=True, timeout=30
-    )
-    if f"build {RUNTIME_BUILD.removeprefix('b')}," not in version.stdout + version.stderr:
-        raise ValueError(f"Build llama-server inattendu · {version.stdout}{version.stderr}")
     return launcher
 
 
 def install_translation(backend: str, model: str) -> None:
-    cuda = backend == "auto" and bool(available_gpus())
+    cuda = backend == "auto" and platform.system() == "Linux" and bool(available_gpus())
     launcher = install_llama(cuda)
-    config = AutoSettings.model_validate(yaml_data(REFERENCE_CONFIG))
+    config = (
+        AutoSettings.model_validate(yaml_data(REFERENCE_CONFIG))
+        if REFERENCE_CONFIG.is_file()
+        else AutoSettings(server_path=launcher)
+    )
     models = {
         "both": (HY_MT3_7B, HY_MT3_1_8B),
         "1.8b": (HY_MT3_1_8B,),
@@ -193,19 +243,20 @@ def install_translation(backend: str, model: str) -> None:
     print(f"Profil de traduction prêt · {target}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="component", required=True)
     commands.add_parser("epubcheck")
     translation = commands.add_parser("translation")
     translation.add_argument("backend", choices=("auto", "cpu"))
     translation.add_argument("model", choices=("both", "1.8b", "7b"))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        if args.component == "epubcheck":
-            install_epubcheck()
-        else:
-            install_translation(args.backend, args.model)
+        with Workspace(TOOLS / ".installation").locked():
+            if args.component == "epubcheck":
+                install_epubcheck()
+            else:
+                install_translation(args.backend, args.model)
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
         parser.exit(1, f"Installation interrompue · {error}\n")
 

@@ -1,6 +1,5 @@
 """Small deterministic EPUB 3 container with XML generated from trusted structure."""
 
-import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +23,7 @@ from babel_quill.models.document import (
     LanguagePair,
     epub_targets,
 )
+from babel_quill.native_tools import epubcheck_command
 from babel_quill.storage.local import Workspace, atomic_bytes
 from babel_quill.validation.check import Report
 
@@ -371,7 +371,7 @@ def export(
         ):
             raise ValueError("Aucune annotation de cas dans les chapitres sélectionnés")
     check = not preview or check_preview
-    checker = shutil.which("epubcheck") if check else None
+    checker = epubcheck_command() if check else None
     if check and not checker:
         raise ValueError("EPUBCheck est requis pour cet export")
     suffix = (
@@ -397,7 +397,7 @@ def export(
         if checker:
             try:
                 result = subprocess.run(
-                    [checker, str(candidate)],
+                    [*checker, str(candidate)],
                     capture_output=True,
                     timeout=180,
                     check=False,

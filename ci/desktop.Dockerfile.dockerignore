@@ -1,0 +1,14 @@
+**
+!README.md
+!pyproject.toml
+!pdm.lock
+!src/
+!src/**
+!tests/
+!tests/**
+!ci/
+!ci/desktop_tests.py
+!ci/desktop.spec
+!ci/desktop_worker.py
+!ci/archive_desktop.py
+**/__pycache__/

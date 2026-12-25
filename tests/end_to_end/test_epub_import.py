@@ -1,5 +1,4 @@
 import json
-import shutil
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_STORED, ZipFile
@@ -10,6 +9,7 @@ from test_cli import cli
 
 from babel_quill.export.epub import EPUB, OPF, XHTML
 from babel_quill.models.document import Book, Extracted, Paragraph
+from babel_quill.native_tools import epubcheck_command
 from babel_quill.pipeline.workflow import BOOK, EXTRACTED
 
 NS = {"x": XHTML, "p": OPF}
@@ -195,7 +195,7 @@ def test_native_epub_roundtrip(tmp_path: Path, epub_metadata: Path) -> None:
             "Traduction en attente" not in archive.read(f"EPUB/{first.chapter_id}.xhtml").decode()
         )
 
-    if shutil.which("epubcheck"):
+    if epubcheck_command():
         cli(work, "export")
         assert (work / "lighthouse.epub").is_file()
         cli(work, "export", "--preview", "--check-preview", "--chapter", first.chapter_id)

@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Add a desktop library with `babel-quill-gui`. Import an EPUB, PDF, or TXT file, choose the source and target languages, and follow the progress and selected model of an offline translation. Pause a translation, resume it after reopening the library, or delete an unfinished translation to start over with the same source file.
+- Support CPU translation on Windows x64 and macOS ARM64 with the pinned llama.cpp runtime and Java-based EPUBCheck.
+- Build standalone validation bundles for Ubuntu 24.04, Fedora 45, Windows x64, and macOS ARM64. All four passed CPU translation and EPUBCheck. Windows also passed the associated-reader check, which remains pending on macOS.
+
+### Changed
+
+- Use portable workspace locks and retry brief Windows file-sharing conflicts when saving translation progress.
+- Run desktop acceptance tests on all four targets, including pause and resume, packaged worker startup, and shutdown of the local translation server.
+
 ## [0.8.0] - 2026-12-24 - Merge branch 'feat/multilingual-local-translation' into main
 
 ### Added

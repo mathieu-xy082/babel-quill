@@ -1,14 +1,19 @@
 # Assurance qualité
 
-Lancer les contrôles ci-dessous. La CI ajoute Tesseract avec le modèle russe et EPUBCheck. Les tests utilisent des textes fictifs, des PDF créés par les tests et un petit EPUB bilingue. Aucune clé API n’est nécessaire.
+Lancer les contrôles depuis la racine du dépôt. La suite utilise des textes fictifs, des PDF créés par les tests et un EPUB de test. L’environnement CI Ubuntu installe Tesseract avec le modèle russe, EPUBCheck et les bibliothèques de Qt hors écran.
 
 ```bash
 pdm lock --check
+pdm sync -G dev -G gui
 pdm run ruff check .
 pdm run ruff format --check .
 pdm run mypy src
 pdm run pytest -ra --cov=babel_quill --cov-report=term-missing
 ```
+
+Ajouter `-G benchmark` à `pdm sync` pour activer les tests qui utilisent SacreBLEU. Le job de qualité standard les traite comme facultatifs.
+
+Le [workflow CI](../.github/workflows/ci.yml) lance la suite complète sous Ubuntu et la recette de bureau sur Ubuntu et Fedora dans Docker, ainsi que sur les runners Windows x64 et macOS ARM64. Le [workflow d’empaquetage](../.github/workflows/package-desktop.yml) exerce cette recette avec le worker empaqueté. Les deux utilisent un serveur simulé sur la boucle locale et le contrôle EPUBCheck. Les validations CPU réelles et les essais de lecteur suivent la [roadmap de l’interface](../roadmap/graphical-interface/README.md#points-restants).
 
 Appliquer la [matrice de traçabilité](requirements_traceability.md) aux changements fonctionnels. Pour les données d’un ouvrage, vérifier d’abord `normalized.json`, puis `validation.json` et le journal EPUBCheck. Conserver et examiner les avertissements. La conformité contrôlée par EPUBCheck reste distincte d’une approbation éditoriale.
 

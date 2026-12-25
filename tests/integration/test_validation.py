@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -83,10 +84,11 @@ def test_epubcheck_rejection(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    binary = tmp_path / "epubcheck"
-    binary.write_text("#!/bin/sh\necho 'error epub' >&2\nexit 1\n")
-    binary.chmod(0o700)
-    monkeypatch.setenv("PATH", str(tmp_path))
+    script = tmp_path / "epubcheck.py"
+    script.write_text("import sys\nsys.exit('error epub')\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "babel_quill.export.epub.epubcheck_command", lambda: [sys.executable, str(script)]
+    )
     _, report = check(prepared, work.read(NORMALIZED, Normalized), preview=True)
     with pytest.raises(ValueError, match="EPUBCheck a rejeté"):
         export(work, prepared, report, preview=True, check_preview=True)
