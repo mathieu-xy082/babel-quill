@@ -1,0 +1,32 @@
+name: Tâche de développement pour Hermes
+description: Décrire un changement que l’agent peut préparer dans une pull request.
+body:
+  - type: markdown
+    attributes:
+      value: Un mainteneur ajoute le label `agent:ready` après avoir relu le périmètre et les critères d’acceptation.
+  - type: textarea
+    id: objectif
+    attributes:
+      label: Résultat attendu
+      description: Décris le résultat observable et la personne qui en bénéficie.
+    validations:
+      required: true
+  - type: textarea
+    id: perimetre
+    attributes:
+      label: Périmètre
+      description: Indique les parties du projet concernées, les contraintes et la roadmap associée.
+    validations:
+      required: true
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères d’acceptation
+      description: Indique les contrôles ou la recette qui permettront de vérifier le résultat.
+    validations:
+      required: true
+  - type: textarea
+    id: contexte
+    attributes:
+      label: Contexte et dépendances
+      description: Lie les issues, les PR ou les données fictives utiles à la réalisation.

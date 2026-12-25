@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Add a GitHub issue form and a project skill for Hermes. Use the `agent:ready` label to select approved issues and resume work on the same branch and pull request across scheduled runs.
+- Add a launcher for scheduled runs on a VPS. It updates the reference checkout by fast-forward, skips an empty queue, prevents overlapping runs, and limits each run to 30 minutes. The setup guide covers scheduling and verifying the first two runs.
+
 ## [0.9.0] - 2026-12-25 - Merge branch 'feat/graphical-interface' into main
 
 ### Added
