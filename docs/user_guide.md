@@ -13,6 +13,8 @@ Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses lang
 
 Depuis un clone, la bibliothèque se trouve par défaut dans `.babel-quill-work/desktop/`. Les ouvrages restent accessibles après fermeture. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. `--library` change le dossier de bibliothèque et `--local-config` sélectionne un autre fichier de profil pour le lancement de l’application. La fiche de l’ouvrage affiche le profil retenu et ouvre l’EPUB final dans le lecteur associé.
 
+Pour repartir de zéro après un arrêt, choisissez **Supprimer la traduction** et confirmez. L’application efface la progression et les fichiers de travail et conserve la source. Ajoutez de nouveau le fichier avec **+**. Le modèle sera choisi au prochain lancement selon les ressources disponibles.
+
 ## Essayer un paquet de validation
 
 Les archives Ubuntu 24.04 et Fedora 45 ont passé une traduction réelle sur CPU. Les paquets Windows x64 et macOS ARM64 sont destinés à la qualification. [État des paquets](../roadmap/graphical-interface/README.md#paquets-de-validation)

@@ -11,10 +11,67 @@ import pytest
 from fixtures.llama_server_stub import ThreadingLoopbackHTTPServer
 from test_epub_import import source_epub
 
-from babel_quill.gui.library import Library
+from babel_quill.gui.library import STATUS, Library, Status
 from babel_quill.models.document import LanguagePair
 from babel_quill.native_tools import epubcheck_command
 from babel_quill.translation.providers.llama_cpp import LlamaSettings
+
+
+def test_desktop_removes_a_paused_translation_and_allows_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    from babel_quill.gui.window import Window
+
+    app = QApplication.instance() or QApplication([])
+    library = Library(tmp_path / "bibliothèque")
+    source = tmp_path / "livre fictif.txt"
+    source.write_text("Ein fiktiver Text.", encoding="utf-8")
+    pair = LanguagePair(source_language="de", target_language="fr")
+    paused = library.add(source, "Premier ouvrage", "Premier livre", "Auteur fictif", pair, False)
+    other = library.add(source, "Second ouvrage", "Second livre", "Auteur fictif", pair, False)
+    work = library.work(paused.id)
+    work.save(STATUS, Status(phase="paused", done=1, total=3))
+    work.path("llama-checkpoints").mkdir()
+    with library.workspace.locked(), pytest.raises(ValueError, match="Un autre processus"):
+        library.remove(paused.id)
+
+    window = Window(library, tmp_path / "local.yaml")
+    try:
+        window.show()
+        assert window.selected_id() == paused.id
+        assert window.remove.isVisible() and window.remove.isEnabled()
+
+        def respond(role: QMessageBox.ButtonRole) -> None:
+            dialog = app.activeModalWidget()
+            assert isinstance(dialog, QMessageBox)
+            next(button for button in dialog.buttons() if dialog.buttonRole(button) == role).click()
+
+        QTimer.singleShot(0, lambda: respond(QMessageBox.ButtonRole.RejectRole))
+        window.remove.click()
+        assert window.selected_id() == paused.id and work.root.is_dir()
+
+        QTimer.singleShot(0, lambda: respond(QMessageBox.ButtonRole.DestructiveRole))
+        window.remove.click()
+        assert window.items.count() == 1
+        assert window.selected_id() == other.id
+        assert not work.root.exists()
+        assert list(library.workspace.root.glob(".deleted-*")) == []
+        assert source.read_text(encoding="utf-8") == "Ein fiktiver Text."
+
+        restarted = library.add(
+            source, "Premier ouvrage", "Premier livre", "Auteur fictif", pair, False
+        )
+        window.refresh(restarted.id)
+        assert restarted.id != paused.id
+        assert window.action.text() == "Traduire"
+        assert library.status(restarted.id) == Status()
+    finally:
+        window.close()
 
 
 @pytest.mark.skipif(epubcheck_command() is None, reason="EPUBCheck requis pour le scénario")
@@ -139,8 +196,10 @@ def test_desktop_stops_and_resumes_after_reopening(
             window.items.setCurrentRow(1)
             assert window.selected_id() == second.id
             assert not window.action.isEnabled()
+            assert not window.remove.isEnabled()
             window.items.setCurrentRow(0)
             assert window.action.text() == "Arrêter"
+            assert not window.remove.isVisible()
             window.action.click()
             wait_until(lambda: window.worker.bytesToWrite() == 0)
             release.set()

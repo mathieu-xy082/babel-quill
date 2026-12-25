@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from shutil import rmtree
 from typing import Literal
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ STATUS = "desktop-status.json"
 WORK_ID = re.compile(r"ouvrage-[0-9a-f]{32}")
 
 type Phase = Literal["new", "running", "paused", "failed", "ready"]
+REMOVABLE_PHASES = ("new", "paused", "failed")
 
 
 class Edition(Model):
@@ -74,6 +76,20 @@ class Library:
         work = Workspace(self.workspace.path(edition.id))
         work.save(EDITION, edition)
         return edition
+
+    def remove(self, edition_id: str) -> None:
+        with self.workspace.locked():
+            work = self.work(edition_id)
+            edition = work.read(EDITION, Edition)
+            if self.status(edition_id).phase not in REMOVABLE_PHASES:
+                raise ValueError("Seule une traduction inachevée et à l’arrêt peut être supprimée.")
+            if edition.source.resolve().is_relative_to(work.root):
+                raise ValueError("Le fichier source se trouve dans le dossier de la traduction.")
+
+            # Keep a partially deleted workspace out of the library if cleanup fails.
+            removed = self.workspace.path(f".deleted-{edition_id}-{uuid4().hex}")
+            work.root.rename(removed)
+            rmtree(removed)
 
     def editions(self) -> list[Edition]:
         editions = [

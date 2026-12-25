@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from babel_quill.gui.bundle import worker_command
-from babel_quill.gui.library import Edition, Library, Status
+from babel_quill.gui.library import REMOVABLE_PHASES, Edition, Library, Status
 from babel_quill.models.document import LanguagePair
 from babel_quill.translation.providers.hymt_languages import LANGUAGE_NAMES
 
@@ -231,9 +231,12 @@ class Window(QMainWindow):
         self.open_epub.clicked.connect(lambda: self.open_output(folder=False))
         self.open_folder = QPushButton("Afficher dans le dossier")
         self.open_folder.clicked.connect(lambda: self.open_output(folder=True))
+        self.remove = QPushButton("Supprimer la traduction")
+        self.remove.clicked.connect(self.remove_translation)
         for button in (self.action, self.open_epub, self.open_folder):
             buttons.addWidget(button)
         buttons.addStretch()
+        buttons.addWidget(self.remove)
         body.addLayout(buttons)
         detail.addWidget(self.card)
         detail.addStretch()
@@ -324,6 +327,8 @@ class Window(QMainWindow):
         self.action.setEnabled(not busy and not (active and self.stopping))
         self.open_epub.setVisible(ready)
         self.open_folder.setVisible(ready)
+        self.remove.setVisible(status.phase in REMOVABLE_PHASES)
+        self.remove.setEnabled(self.active_id is None)
 
     def add_book(self) -> None:
         source, _ = QFileDialog.getOpenFileName(
@@ -335,6 +340,34 @@ class Window(QMainWindow):
             if dialog.edition is not None:
                 self.refresh(dialog.edition.id)
             dialog.deleteLater()
+
+    def remove_translation(self) -> None:
+        edition_id = self.selected_id()
+        if edition_id is None or self.active_id is not None:
+            return
+        title = self.editions[edition_id].metadata.source_title
+        dialog = QMessageBox(
+            QMessageBox.Icon.Warning,
+            "Supprimer la traduction",
+            f"Supprimer la traduction de « {title} » ?\n\n"
+            "La progression et les fichiers de travail seront effacés. "
+            "Le fichier source sera conservé.",
+            QMessageBox.StandardButton.Cancel,
+            self,
+        )
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.button(QMessageBox.StandardButton.Cancel).setText("Annuler")
+        dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        remove = dialog.addButton("Supprimer", QMessageBox.ButtonRole.DestructiveRole)
+        dialog.exec()
+        confirmed = dialog.clickedButton() == remove
+        dialog.deleteLater()
+        if confirmed:
+            try:
+                self.library.remove(edition_id)
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(self, "Impossible de supprimer la traduction", str(error))
+            self.refresh()
 
     def translate_or_stop(self) -> None:
         edition_id = self.selected_id()
