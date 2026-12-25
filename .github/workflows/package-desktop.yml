@@ -5,6 +5,11 @@ on:
       - .github/workflows/package-desktop.yml
       - ci/**
       - src/babel_quill/**
+      - tests/end_to_end/test_desktop.py
+      - tests/end_to_end/test_epub_import.py
+      - tests/fixtures/llama_server_stub.py
+      - tests/integration/test_llama_runtime.py
+      - tests/integration/test_workspace_lock.py
       - pdm.lock
       - pyproject.toml
   pull_request:
@@ -12,12 +17,21 @@ on:
       - .github/workflows/package-desktop.yml
       - ci/**
       - src/babel_quill/**
+      - tests/end_to_end/test_desktop.py
+      - tests/end_to_end/test_epub_import.py
+      - tests/fixtures/llama_server_stub.py
+      - tests/integration/test_llama_runtime.py
+      - tests/integration/test_workspace_lock.py
       - pdm.lock
       - pyproject.toml
   workflow_dispatch:
     inputs:
       retain_artifacts:
         description: Upload the validation archives to this workflow run
+        type: boolean
+        default: false
+      validate_cpu:
+        description: Translate a sample on CPU and open the EPUB on Windows and macOS
         type: boolean
         default: false
 
@@ -88,6 +102,24 @@ jobs:
         run: pdm run python ci/desktop_tests.py --package dist/native
       - name: Create the validation archive
         run: pdm run python ci/archive_desktop.py windows-x64
+      - name: Associate EPUB with the calibre viewer
+        if: inputs.validate_cpu
+        run: |
+          choco install calibre --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $viewer = Join-Path $env:ProgramFiles 'Calibre2\ebook-viewer.exe'
+          if (-not (Test-Path -LiteralPath $viewer)) { throw "Missing $viewer" }
+          $association = 'BabelQuill.Calibre.Epub'
+          $key = New-Item -Path "HKCU:\Software\Classes\$association\shell\open\command" -Force
+          Set-Item -LiteralPath $key.PSPath -Value ('"{0}" "%1"' -f $viewer)
+          $key = New-Item -Path 'HKCU:\Software\Classes\.epub' -Force
+          Set-Item -LiteralPath $key.PSPath -Value $association
+      - name: Translate on CPU and open the EPUB
+        if: inputs.validate_cpu
+        timeout-minutes: 20
+        run: |
+          $archive = (Get-ChildItem dist/artifacts/babel-quill-*-windows-x64.zip).FullName
+          pdm run python ci/desktop_cpu_recipe.py $archive --work "$env:RUNNER_TEMP\babel-quill-cpu"
       - uses: actions/upload-artifact@v4
         if: inputs.retain_artifacts
         with:
@@ -122,6 +154,24 @@ jobs:
         run: pdm run python ci/desktop_tests.py --package dist/native
       - name: Create the validation archive
         run: pdm run python ci/archive_desktop.py macos-arm64
+      - name: Associate EPUB with the calibre viewer
+        if: inputs.validate_cpu
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install --cask calibre
+          brew install duti
+          viewer=/Applications/calibre.app/Contents/ebook-viewer.app
+          test -d "$viewer"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$viewer"
+          duti -s com.calibre-ebook.ebook-viewer .epub all
+          duti -x epub
+      - name: Translate on CPU and open the EPUB
+        if: inputs.validate_cpu
+        timeout-minutes: 20
+        run: |
+          pdm run python ci/desktop_cpu_recipe.py dist/artifacts/babel-quill-*-macos-arm64.tar.gz \
+            --work "$RUNNER_TEMP/babel-quill-cpu"
       - uses: actions/upload-artifact@v4
         if: inputs.retain_artifacts
         with:

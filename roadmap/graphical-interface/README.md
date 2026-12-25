@@ -6,13 +6,12 @@ L’[analyse des choix techniques](technology-analysis.md) compare les options, 
 
 ## État du jalon
 
-Le concept B fonctionne sur le parcours de référence sous Ubuntu. La matrice de bureau est verte sur les quatre cibles au commit `264a0b8`, y compris macOS ARM64 après le correctif des serveurs simulés. Les paquets Ubuntu et Fedora ont produit un EPUB après une traduction réelle sur CPU. Le paquet Windows a passé la recette automatisée sur le runner, avec un serveur simulé. [CI après correctif](https://github.com/mathieu-xy082/babel-quill/actions/runs/51624156427) · [Dernière recette empaquetée](https://github.com/mathieu-xy082/babel-quill/actions/runs/51621988100)
+Le concept B fonctionne sur le parcours de référence sous Ubuntu. Au commit `f46b005`, la construction, les tests avec le serveur simulé et la création des archives ont réussi sur les quatre cibles, dont macOS ARM64 après le correctif DNS `264a0b8`. Les paquets Ubuntu et Fedora ont également produit un EPUB après une traduction réelle sur CPU. [Emballage macOS ARM64](https://github.com/mathieu-xy082/babel-quill/actions/runs/51830106311/job/160236712563) · [Matrice d’empaquetage](https://github.com/mathieu-xy082/babel-quill/actions/runs/51830106311)
 
 ### Points restants
 
-1. **Confirmer le paquet macOS ARM64 après `264a0b8`.** La dernière construction macOS a lancé la fenêtre et le worker empaquetés avec succès. Les tests de cycle du serveur simulé ont ensuite échoué sur l’ancien délai de résolution de nom. Le correctif ne touchait que les tests, qui ne déclenchent pas le workflow d’empaquetage avec ses filtres actuels. [Journal d’empaquetage macOS](https://github.com/mathieu-xy082/babel-quill/actions/runs/51621988100/job/159559845028) · [Déclencheurs d’empaquetage](../../.github/workflows/package-desktop.yml)
-2. **Faire la recette réelle des paquets Windows x64 et macOS ARM64.** Traduire un EPUB fictif sur CPU, vérifier l’arrêt et la reprise avec un chemin contenant des espaces et des accents, puis ouvrir le résultat validé dans le lecteur associé.
-3. **Faire l’essai d’usage.** Observer une personne qui découvre le produit lors de l’import, du choix des langues, de l’arrêt, de la reprise et de l’ouverture de l’EPUB. Évaluer ensuite le choix manuel du profil et l’aperçu intégré.
+1. **Confirmer la recette réelle des paquets Windows x64 et macOS ARM64.** Traduire un texte fictif sur CPU, vérifier l’arrêt et la reprise avec un chemin contenant des espaces et des accents, puis ouvrir le résultat validé dans le lecteur associé.
+2. **Faire l’essai d’usage.** Observer une personne qui découvre le produit lors de l’import, du choix des langues, de l’arrêt, de la reprise et de l’ouverture de l’EPUB. Évaluer ensuite le choix manuel du profil et l’aperçu intégré.
 
 ## Concept B retenu pour le prototype
 
@@ -58,6 +57,8 @@ docker run --rm --network none babel-quill-desktop:fedora
 ```
 
 Sous Windows et macOS, la CI installe les dépendances verrouillées et EPUBCheck, puis lance `pdm run python ci/desktop_tests.py`. Le test de SIGINT s’applique aux systèmes POSIX. Le test d’annulation et les deux tests de délai s’exécutent aussi sous Windows.
+
+L’option manuelle `validate_cpu` du workflow d’empaquetage décompresse l’archive sur les runners Windows et macOS et lance son installateur de moteur. La recette vérifie la reprise, les métadonnées CPU, le résultat EPUBCheck et l’ouverture de l’EPUB par l’association système configurée sur calibre. [Recette CPU](../../ci/desktop_cpu_recipe.py)
 
 Avant une diffusion, construire le paquet sur chaque système cible et vérifier qu’il produit un EPUB avec une courte traduction réelle sur CPU. Une recette de bureau complète les essais automatisés pour les dialogues de fichiers, l’ouverture de l’EPUB et les accélérateurs CUDA et Metal. Elle inclut Windows 11 pour le paquet Windows x64.
 
