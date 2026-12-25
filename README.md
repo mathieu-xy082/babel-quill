@@ -26,7 +26,7 @@ La traduction de la démo est fournie. Après l’installation Python, cet aper�
 
 ## Essayer l’interface de bureau
 
-La bibliothèque permet d’ajouter un ouvrage, de choisir les langues, de suivre la traduction locale et de la reprendre après fermeture. Elle ouvre l’EPUB validé dans le lecteur associé. Les archives de validation Ubuntu et Fedora ont été testées avec une traduction réelle sur CPU. [Lancer l’interface ou essayer un paquet](docs/user_guide.md#essayer-linterface-de-bureau) · [État du jalon](roadmap/graphical-interface/README.md#points-restants)
+La bibliothèque permet d’ajouter un ouvrage, de choisir les langues, de suivre la traduction locale et de la reprendre après fermeture. Elle ouvre l’EPUB validé dans le lecteur associé. Les paquets de validation Ubuntu 24.04 x86-64, Fedora 45 x86-64, Windows x64 et macOS ARM64 ont passé une traduction réelle sur CPU et la validation EPUBCheck. L’ouverture dans le lecteur associé a été vérifiée sur Windows et reste à vérifier sur macOS. [Lancer l’interface ou essayer un paquet](docs/user_guide.md#essayer-linterface-de-bureau) · [Résultats et points restants](roadmap/graphical-interface/README.md#points-restants)
 
 ## Traduire votre propre texte en ligne de commande
 
