@@ -46,5 +46,5 @@ if [ -d .babel-quill-work/tools/bin ]; then
 fi
 
 exec timeout --kill-after=30s 30m hermes chat --quiet --oneshot \
-    --skills github,babel-quill-development \
+    --skills babel-quill-development \
     --query "Exécute un cycle du skill babel-quill-development sur $repo. Le lanceur détient le verrou du clone de référence. Si le skill est indisponible, signale le blocage avant toute modification."
