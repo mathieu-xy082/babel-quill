@@ -45,6 +45,13 @@ if [ -d .babel-quill-work/tools/bin ]; then
     export PATH="$PWD/.babel-quill-work/tools/bin:$PATH"
 fi
 
+workflow_path=.agents/skills/babel-quill-development/SKILL.md
+if ! workflow=$(git show "HEAD:$workflow_path") || [ -z "$workflow" ]; then
+    echo "Instructions Hermes indisponibles · $workflow_path" >&2
+    exit 1
+fi
+
 exec timeout --kill-after=30s 30m hermes chat --quiet --oneshot \
-    --skills babel-quill-development \
-    --query "Exécute un cycle du skill babel-quill-development sur $repo. Le lanceur détient le verrou du clone de référence. Si le skill est indisponible, signale le blocage avant toute modification."
+    --query "Exécute un cycle de développement sur $repo. Le lanceur détient le verrou du clone de référence. Lis AGENTS.md à la racine et applique les instructions de $workflow_path, reproduites ci-dessous.
+
+$workflow"
