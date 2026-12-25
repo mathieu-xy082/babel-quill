@@ -24,6 +24,8 @@ hermes skills trust "$PWD"
 
 Le lanceur transmet le dossier des outils natifs du clone de référence aux worktrees. Chaque worktree prépare son environnement Python à partir de `pdm.lock`.
 
+Le lanceur charge le skill `babel-quill-development` du dépôt. Le skill utilise directement le CLI `gh` pour lire les issues, ouvrir les PR et suivre la CI. [Skill Babel Quill](../../.agents/skills/babel-quill-development/SKILL.md)
+
 Le profil Hermes doit pouvoir lancer `git`, `gh` et les commandes de test dans les worktrees. Configurer une identité GitHub dédiée au dépôt. Une GitHub App peut disposer de l’écriture sur le contenu et les pull requests, et de la lecture des issues, des checks et des Actions. Fournir l’authentification Git et `gh` à ce profil sur le VPS. Les justificatifs restent dans son gestionnaire de secrets. [Authentification d’une GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation) · [Skills locaux Hermes](https://hermesagent.com/docs/user-guide/features/skills#project-local-skills)
 
 Le mainteneur peut protéger `main` et les tags `v*` avec des règles GitHub qui lui réservent les mises à jour. La CI générale fournit les checks de fusion. Le workflow `Package desktop` s’exécute pour les modifications pertinentes selon ses filtres. [Règles GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) · [Checks omis par les filtres](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs)
