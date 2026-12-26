@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import tarfile
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -14,8 +15,9 @@ from zipfile import ZipFile
 import yaml
 
 from babel_quill.config import yaml_data
-from babel_quill.native_tools import EPUBCHECK_JAR, EPUBCHECK_VERSION, TOOLS
+from babel_quill.native_tools import EPUBCHECK_JAR, EPUBCHECK_VERSION, TOOLS, epubcheck_command
 from babel_quill.storage.local import WORKSPACE_DIRECTORY, Workspace, atomic_bytes
+from babel_quill.translation.providers.llama_cpp import LlamaSettings
 from babel_quill.translation.providers.llama_hardware import available_gpus
 from babel_quill.translation.providers.llama_profiles import HY_MT3_1_8B, HY_MT3_7B, RUNTIME_BUILD
 from babel_quill.translation.providers.llama_selection import AutoSettings
@@ -50,15 +52,98 @@ def matches_sha256(path: Path, expected: str) -> bool:
         return hashlib.file_digest(stream, "sha256").hexdigest() == expected
 
 
-def download(url: str, expected: str, target: Path) -> None:
+def report(message: str, progress: Callable[[str], None] | None = None) -> None:
+    print(message, flush=True)
+    if progress is not None:
+        progress(message)
+
+
+def desktop_ready(config: Path) -> bool:
+    """Check local files without hashing weights or launching subprocesses.
+
+    Explicit LlamaSettings describe an externally managed server. Relative paths
+    retain the application's working directory, including in frozen bundles.
+    """
+    try:
+        data = yaml_data(config)
+        if isinstance(data, dict) and data.get("mode") == "auto":
+            auto = AutoSettings.model_validate(data)
+            ready = auto.server_path.expanduser().is_file() and any(
+                (auto.model_directory.expanduser() / profile.filename).is_file()
+                for profile in (HY_MT3_1_8B, HY_MT3_7B)
+            )
+        else:
+            settings = LlamaSettings.model_validate(data)
+            ready = settings.model_path.expanduser().is_file()
+        return ready and epubcheck_command() is not None
+    except (OSError, ValueError, UnicodeError, yaml.YAMLError):
+        return False
+
+
+def desktop_prerequisites(config: Path) -> list[str]:
+    """Return only system blockers for automatic preparation, not missing assets."""
+    if desktop_ready(config):
+        return []
+    missing = []
+    for executable in ("curl", "java"):
+        if not shutil.which(executable):
+            missing.append(f"Installez {executable} et ajoutez-le au PATH, puis réessayez.")
+    system, machine = platform.system(), platform.machine().lower()
+    if not (
+        system == "Linux"
+        and machine in {"x86_64", "amd64"}
+        or (system, machine) in PORTABLE_CPU_ASSETS
+    ):
+        missing.append(f"Distribution llama.cpp indisponible pour {system} {machine}.")
+    return missing
+
+
+def prepare_desktop(progress: Callable[[str], None]) -> Path:
+    """Install off the UI process; propagate failures and report real progress."""
+    target = LOCAL / "installed-auto.yaml"
+    if missing := desktop_prerequisites(target):
+        raise ValueError("\n".join(missing))
+    with Workspace(TOOLS / ".installation").locked():
+        install_epubcheck(progress=progress)
+        install_translation("auto", "1.8b", progress=progress)
+    return target
+
+
+def run_download(command: list[str], progress: Callable[[str], None] | None) -> int:
+    if progress is None:
+        result = subprocess.run(command, check=False)
+        if result.returncode != 33:
+            result.check_returncode()
+        return result.returncode
+    # Universal-newline decoding exposes curl's carriage-return progress updates.
+    with subprocess.Popen(
+        command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, bufsize=1
+    ) as process:
+        try:
+            assert process.stderr is not None
+            for line in process.stderr:
+                if message := line.strip():
+                    progress(message)
+            code = process.wait()
+        except BaseException:
+            process.kill()
+            raise
+    if code not in (0, 33):
+        raise subprocess.CalledProcessError(code, command)
+    return code
+
+
+def download(
+    url: str, expected: str, target: Path, progress: Callable[[str], None] | None = None
+) -> None:
     """Keep incomplete transfers separate and publish only verified files."""
     if matches_sha256(target, expected):
-        print(f"Fichier déjà vérifié · {target.name}", flush=True)
+        report(f"Fichier déjà vérifié · {target.name}", progress)
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
     if not matches_sha256(partial, expected):
-        print(f"Téléchargement · {target.name}", flush=True)
+        report(f"Téléchargement · {target.name}", progress)
         command = [
             "curl",
             "--fail",
@@ -73,11 +158,13 @@ def download(url: str, expected: str, target: Path) -> None:
             str(partial),
             url,
         ]
-        result = subprocess.run(command, check=False)
-        if result.returncode == 33 and partial.is_file():
+        code = run_download(command, progress)
+        if code == 33 and partial.is_file():
             partial.unlink()
-            result = subprocess.run(command, check=False)
-        result.check_returncode()
+            code = run_download(command, progress)
+        if code:
+            raise subprocess.CalledProcessError(code, command)
+        report(f"Vérification SHA-256 · {target.name}", progress)
         if not matches_sha256(partial, expected):
             partial.unlink()
             raise ValueError(
@@ -87,13 +174,20 @@ def download(url: str, expected: str, target: Path) -> None:
 
 
 def install_archive(
-    url: str, expected: str, archive: Path, target: Path, folder: str, entry: str
+    url: str,
+    expected: str,
+    archive: Path,
+    target: Path,
+    folder: str,
+    entry: str,
+    progress: Callable[[str], None] | None = None,
 ) -> None:
     if (target / entry).is_file():
         return
     if target.exists():
         raise ValueError(f"Installation incomplète dans {target}. Déplacez ce dossier et relancez.")
-    download(url, expected, archive)
+    download(url, expected, archive, progress=progress)
+    report(f"Extraction · {archive.name}", progress)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as temp:
         unpacked = Path(temp) / "distribution"
@@ -119,8 +213,8 @@ def write_launcher(path: Path, command: str) -> None:
         candidate.replace(path)
 
 
-def install_epubcheck() -> None:
-    print("Installation d’EPUBCheck", flush=True)
+def install_epubcheck(progress: Callable[[str], None] | None = None) -> None:
+    report("Installation d’EPUBCheck", progress)
     if not (java := shutil.which("java")):
         raise ValueError("EPUBCheck nécessite Java. Ajoutez java au PATH.")
     jar = EPUBCHECK_JAR
@@ -133,6 +227,7 @@ def install_epubcheck() -> None:
         jar.parent,
         folder,
         jar.name,
+        progress=progress,
     )
     if platform.system() != "Windows":
         launcher = TOOLS / "bin/epubcheck"
@@ -146,17 +241,17 @@ def install_epubcheck() -> None:
     )
     if f"EPUBCheck v{EPUBCHECK_VERSION}" not in version.stdout + version.stderr:
         raise ValueError(f"Version EPUBCheck inattendue · {version.stdout}{version.stderr}")
-    print(f"EPUBCheck {EPUBCHECK_VERSION} prêt")
+    report(f"EPUBCheck {EPUBCHECK_VERSION} prêt", progress)
 
 
-def install_llama(cuda: bool) -> Path:
+def install_llama(cuda: bool, progress: Callable[[str], None] | None = None) -> Path:
     backend = "CUDA 12.8" if cuda else "CPU"
-    print(f"Installation de llama.cpp {RUNTIME_BUILD} · {backend}", flush=True)
+    report(f"Installation de llama.cpp {RUNTIME_BUILD} · {backend}", progress)
     folder = f"llama-{RUNTIME_BUILD}"
     url = f"https://github.com/ggml-org/llama.cpp/releases/download/{RUNTIME_BUILD}"
     system, machine = platform.system(), platform.machine().lower()
     if system == "Linux" and machine in {"x86_64", "amd64"}:
-        server = install_linux_llama(cuda, url, folder)
+        server = install_linux_llama(cuda, url, folder, progress=progress)
     elif not cuda and (asset := PORTABLE_CPU_ASSETS.get((system, machine))):
         suffix, sha256, entry = asset
         name = f"{folder}-bin-{suffix}"
@@ -168,6 +263,7 @@ def install_llama(cuda: bool) -> Path:
             target,
             "." if suffix.endswith(".zip") else folder,
             entry,
+            progress=progress,
         )
         server = target / entry
     else:
@@ -181,7 +277,9 @@ def install_llama(cuda: bool) -> Path:
     return server
 
 
-def install_linux_llama(cuda: bool, url: str, folder: str) -> Path:
+def install_linux_llama(
+    cuda: bool, url: str, folder: str, progress: Callable[[str], None] | None = None
+) -> Path:
     runtime = LOCAL / "runtime"
     downloads = LOCAL / "downloads"
     platform = "ubuntu-cuda-12.8-x64" if cuda else "ubuntu-x64"
@@ -194,6 +292,7 @@ def install_linux_llama(cuda: bool, url: str, folder: str) -> Path:
         target,
         folder,
         "llama-server",
+        progress=progress,
     )
     library_paths = [target.resolve()]
     if cuda:
@@ -205,6 +304,7 @@ def install_linux_llama(cuda: bool, url: str, folder: str) -> Path:
             runtime / libraries,
             libraries,
             "libcudart.so.12",
+            progress=progress,
         )
         library_paths.append((runtime / libraries).resolve())
     paths = shlex.quote(":".join(map(str, library_paths)))
@@ -218,9 +318,11 @@ def install_linux_llama(cuda: bool, url: str, folder: str) -> Path:
     return launcher
 
 
-def install_translation(backend: str, model: str) -> None:
+def install_translation(
+    backend: str, model: str, progress: Callable[[str], None] | None = None
+) -> None:
     cuda = backend == "auto" and platform.system() == "Linux" and bool(available_gpus())
-    launcher = install_llama(cuda)
+    launcher = install_llama(cuda, progress=progress)
     config = (
         AutoSettings.model_validate(yaml_data(REFERENCE_CONFIG))
         if REFERENCE_CONFIG.is_file()
@@ -232,15 +334,21 @@ def install_translation(backend: str, model: str) -> None:
         "7b": (HY_MT3_7B,),
     }
     for profile in models[model]:
-        download(profile.download_url, profile.sha256, config.model_directory / profile.filename)
+        download(
+            profile.download_url,
+            profile.sha256,
+            config.model_directory / profile.filename,
+            progress=progress,
+        )
     settings = config.model_copy(
         update={"server_path": launcher, "vram_limit_mib": config.vram_limit_mib if cuda else 0}
     )
     target = LOCAL / "installed-auto.yaml"
+    target.parent.mkdir(parents=True, exist_ok=True)
     atomic_bytes(
         target, yaml.safe_dump(settings.model_dump(mode="json"), sort_keys=False).encode("utf-8")
     )
-    print(f"Profil de traduction prêt · {target}")
+    report(f"Profil de traduction prêt · {target}", progress)
 
 
 def main(argv: list[str] | None = None) -> None:

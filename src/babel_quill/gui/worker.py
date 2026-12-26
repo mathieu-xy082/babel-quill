@@ -1,13 +1,18 @@
 """Opens one workspace and reports progress as JSON lines on stdout."""
 
 import argparse
+import json
 import os
+import subprocess
 import sys
+import tarfile
 from pathlib import Path
 from threading import Event, Thread
+from zipfile import BadZipFile
 
 from babel_quill.config import Rules
 from babel_quill.gui.library import EDITION, STATUS, Edition, Library, Status
+from babel_quill.installation import prepare_desktop
 from babel_quill.models.document import Book
 from babel_quill.native_tools import epubcheck_command
 from babel_quill.pipeline.application import load_local_settings, run_book
@@ -95,7 +100,26 @@ def translate(library: Library, edition_id: str, config: Path, stop: Event) -> i
         return int(status.phase == "failed")
 
 
+def prepare_tools() -> int:
+    def progress(message: str) -> None:
+        print(json.dumps({"installation_message": message}), flush=True)
+
+    try:
+        config = prepare_desktop(progress)
+    except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError, BadZipFile) as error:
+        detail = str(error)
+        if isinstance(error, subprocess.CalledProcessError) and isinstance(error.stderr, str):
+            detail += "\n" + error.stderr.strip()
+        progress(f"Installation interrompue · {detail}")
+        print(detail, file=sys.stderr, flush=True)
+        return 1
+    print(json.dumps({"installation_config": str(config.resolve())}), flush=True)
+    return 0
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--prepare-local"]:
+        return prepare_tools()
     parser = argparse.ArgumentParser()
     parser.add_argument("library", type=Path)
     parser.add_argument("edition_id")

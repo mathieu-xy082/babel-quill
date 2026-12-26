@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from babel_quill.gui.bundle import worker_command
 from babel_quill.gui.library import REMOVABLE_PHASES, Edition, Library, Status
+from babel_quill.gui.setup import LocalSetup
 from babel_quill.models.document import LanguagePair
 from babel_quill.translation.providers.hymt_languages import LANGUAGE_NAMES
 
@@ -206,6 +207,9 @@ class Window(QMainWindow):
         self.languages = label()
         for widget in (self.title, self.source, self.languages):
             detail.addWidget(widget)
+        self.setup = LocalSetup(config, self)
+        self.setup.changed.connect(self.setup_changed)
+        detail.addWidget(self.setup)
         self.card = QFrame()
         self.card.setObjectName("card")
         body = QVBoxLayout(self.card)
@@ -242,6 +246,12 @@ class Window(QMainWindow):
         detail.addStretch()
         layout.addLayout(detail, 1)
         self.refresh()
+
+    def setup_changed(self) -> None:
+        self.config = self.setup.config
+        self.render_details()
+        if self.closing and not self.setup.busy:
+            self.close()
 
     def selected_id(self) -> str | None:
         item = self.items.currentItem()
@@ -286,6 +296,7 @@ class Window(QMainWindow):
             self.render_details()
 
     def render_details(self) -> None:
+        self.setup.action.setEnabled(self.active_id is None and not self.setup.busy)
         edition_id = self.selected_id()
         self.card.setVisible(edition_id is not None)
         self.languages.setVisible(edition_id is not None)
@@ -324,11 +335,16 @@ class Window(QMainWindow):
         self.action.setText(
             "Arrêter" if active else "Traduire" if status.phase == "new" else "Reprendre"
         )
-        self.action.setEnabled(not busy and not (active and self.stopping))
+        self.action.setEnabled(
+            not self.setup.busy
+            and (self.setup.ready or active)
+            and not busy
+            and not (active and self.stopping)
+        )
         self.open_epub.setVisible(ready)
         self.open_folder.setVisible(ready)
         self.remove.setVisible(status.phase in REMOVABLE_PHASES)
-        self.remove.setEnabled(self.active_id is None)
+        self.remove.setEnabled(self.active_id is None and not self.setup.busy)
 
     def add_book(self) -> None:
         source, _ = QFileDialog.getOpenFileName(
@@ -343,7 +359,7 @@ class Window(QMainWindow):
 
     def remove_translation(self) -> None:
         edition_id = self.selected_id()
-        if edition_id is None or self.active_id is not None:
+        if edition_id is None or self.active_id is not None or self.setup.busy:
             return
         title = self.editions[edition_id].metadata.source_title
         dialog = QMessageBox(
@@ -376,7 +392,7 @@ class Window(QMainWindow):
         if edition_id == self.active_id:
             self.stop()
             return
-        if self.active_id is not None:
+        if self.active_id is not None or self.setup.busy or not self.setup.ready:
             return
         self.active_id = edition_id
         self.update_status(
@@ -453,9 +469,14 @@ class Window(QMainWindow):
             QMessageBox.warning(self, "Ouverture impossible", str(path))
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        if self.active_id is None:
+        if self.active_id is None and not self.setup.busy:
             event.accept()
         else:
             event.ignore()
             self.closing = True
-            self.stop()
+            if self.setup.busy:
+                self.setup.message.setText(
+                    "Fermeture après l’installation en cours. Les téléchargements sont conservés."
+                )
+            else:
+                self.stop()
