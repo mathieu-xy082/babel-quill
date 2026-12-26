@@ -15,3 +15,5 @@ Le concept B de l’interface de bureau est implémenté et la CI de bureau pass
 ## Suite du plan produit
 
 La [roadmap internationale](../roadmap/international-product/README.md#priorités-fonctionnelles) regroupe l’installation et la distribution, l’évaluation multilingue et les pistes de relecture, d’enrichissement pédagogique, d’alignement et d’intégration à Calibre.
+
+La [roadmap Babel Quill Mobile](../roadmap/babel-quill-mobile/README.md) suit séparément le MVP Android hors ligne : traduction sur CPU ARM64 et export EPUB 3 bilingue. Le [premier jalon](decisions/003-android-mobile.md) fixe les choix techniques sans livrer d’application.

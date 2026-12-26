@@ -1,0 +1,60 @@
+# ADR 003 — Babel Quill Mobile sur Android, CPU ARM64
+
+**Statut :** décisions d’architecture pour le MVP ; intégration et qualification non réalisées dans [l’issue #7](https://github.com/mathieu-xy082/babel-quill/issues/7). Voir la [roadmap mobile](../../roadmap/babel-quill-mobile/README.md) et la [matrice](../requirements_traceability.md#babel-quill-mobile).
+
+## Décision et alternatives
+
+| Option | Avantage | Coût / risque | Décision |
+| --- | --- | --- | --- |
+| Kotlin/Compose + JNI/NDK | UI, stockage et cycle de vie Android natifs ; inférence en processus sans réseau | Chaîne native et portage des seules règles utiles ; mémoire native dans le processus de l’app | Retenue. Frontière moteur substituable pour tester sans poids. |
+| Port Python du desktop | Réutilisation directe d’une partie de la normalisation, du pipeline et de l’export | Empaquetage et dépendances natives Python/PySide à qualifier ; adaptation Android et maintenance d’un second runtime | Écarté du MVP. Le desktop reste la référence de parité, pas une dépendance d’exécution. |
+| `llama-server` embarqué via HTTP | Adaptateur desktop conceptuellement réutilisable ; isolation du moteur possible | Distribution et supervision du processus, protocole local, démarrage/arrêt, surface réseau et débogage supplémentaires | Écarté du MVP. Pas de socket, même sur la boucle locale, pour le parcours nominal. |
+
+## Versions de départ
+
+Ce sont des versions **épinglées pour M02/M05**, pas une déclaration de build réussi ni une contrainte Play Store. Centraliser les versions Gradle, vérifier les artefacts et épingler l’empreinte de distribution du wrapper lors de M02.
+
+| Élément | Décision et preuve |
+| --- | --- |
+| Android | `compileSdk = 36`, `targetSdk = 36` (cible de compilation et comportements testés, distincte du système du téléphone), `minSdk = 31`, ABI `arm64-v8a` seule. API 31 correspond au build CPU Android amont épinglé ; définit le plancher du produit. Le [P60 Pro international](https://consumer.huawei.com/ru/phones/p60-pro/specs/) est annoncé sous EMUI 13.1 ; vérifier **le firmware réel** (`adb shell getprop ro.build.version.sdk`, `adb shell getprop ro.product.cpu.abilist`) avant d’affirmer la compatibilité. Si SDK < 31 ou ABI incompatible, réexaminer l’ADR avant de modifier le plancher. Aucun service Google obligatoire. |
+| Chaîne JVM | AGP `8.13.2`, wrapper Gradle `8.13`, JDK `17`, Build Tools `35.0.0` : [matrice AGP 8.13](https://developer.android.com/build/releases/agp-8-13-0-release-notes), [artefact AGP](https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/8.13.2/gradle-8.13.2.pom). Java du build ne signifie pas disponibilité d’une JVM desktop à l’exécution sur Android. |
+| UI | Kotlin `2.2.21` et plugin Compose Compiler `2.2.21`, BOM Compose `2025.10.01` pour aligner les librairies UI ; [tag Kotlin](https://github.com/JetBrains/kotlin/releases/tag/v2.2.21), [règle du compilateur](https://developer.android.com/develop/ui/compose/bom), [artefact BOM](https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/2025.10.01/compose-bom-2025.10.01.pom). |
+| Chaîne native | NDK r28c `28.2.13676358` (alignement ELF 16 Kio par défaut), CMake SDK `3.22.1` (version de départ à exercer en M05), [catalogue SDK](https://dl.google.com/android/repository/repository2-3.xml), [tests d’alignement Android](https://developer.android.com/guide/practices/page-sizes). Vérifier l’APK avec `zipalign` et les segments ELF ; ne pas déduire la compatibilité réelle du seul numéro de NDK. |
+| llama.cpp | Desktop : `b12977`, déjà épinglé dans les [profils Python](../../src/babel_quill/translation/providers/llama_profiles.py). Android : même tag, commit `1579b02545274244eb159d204218d8dfab37baf0`, à compiler en bibliothèque pour JNI. Cette révision [enregistre `hunyuan-dense`](https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/src/llama-arch.cpp), [construit son modèle](https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/src/llama-model.cpp) et publie `llama-b12977-bin-android-arm64.tar.gz` ([release](https://github.com/ggml-org/llama.cpp/releases/tag/b12977), [build amont](https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/.github/workflows/build-android.yml)). Preuves de support dans les sources et d’un artefact ARM64, **pas** d’un chargement réussi via JNI sur le Huawei. Le build CPU Android amont fixe `armv8.5-a+fp16+i8mm` : ne pas reprendre cette exigence pour toute l’ABI. Partir d’un binaire générique avec `GGML_NATIVE=OFF`, sans backend GPU/DSP ni serveur, vérifier effectivement les instructions et le chargement sur l’appareil cible. |
+| Poids | Tencent `Hy-MT3-1.8B-Q4_K_M.gguf`, [révision `02969629feae5b30a9c084179517a5de188f8862`](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/tree/02969629feae5b30a9c084179517a5de188f8862), `1 348 432 160` octets, SHA-256 `bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942` vérifié dans les métadonnées publiées et le profil desktop. Ni téléchargement ni inférence nécessaires pour M01. |
+
+## Composants et contrats
+
+```text
+Utilisateur → :app (Compose, ViewModel, SAF, ouverture EPUB)
+                    ↕ intentions / état observable
+              :core (Kotlin : texte → segments → job → EPUB)
+                 ├── WorkspaceStore → fichiers privés / checkpoints
+                 ├── Engine → :engine-llama (JNI → llama.cpp CPU)
+                 │          └─ FakeEngine dans les tests JVM / UI
+                 └── EpubWriter + contrôles internes → URI d’export
+                                      └─ EPUBCheck JVM externe en CI
+```
+
+- `:app` possède le cycle de vie, les sélecteurs de document et la présentation. `:core` est indépendant d’Android et de JNI ; il tient les contrats et la règle d’intégrité. `:engine-llama` implémente seul la frontière native. Structure sous `mobile/android/` ; aucun changement du package Python ni des workflows desktop.
+- `Engine` : ouvrir un GGUF vérifié avec un profil et un budget, compter les tokens, générer pour une requête identifiée, annuler, fermer (idempotent). Résultat : texte, motif d’arrêt, compteurs, version du moteur, backend et mesures quand disponibles ; un dépassement ou une fin tronquée ne valide pas l’unité. Une session native à la fois, hors thread UI. Les appels JNI valident tailles, arguments et durée de vie des handles ; les chaînes Unicode ne transitent pas en Modified UTF-8 comme si c’était de l’UTF-8 standard.
+- `WorkspaceStore` : lecteurs/écrivains bornés, états `prêt → en cours → suspendu/erreur/terminé`, identité de requête par unité + empreinte de la source, couple, modèle, profil et version des règles de prompt. Le résultat validé est écrit atomiquement avant la progression visible ; à la reprise, ignorer les unités validées compatibles et ne jamais écraser une traduction validée avec une sortie vide ou tronquée. Une seule écriture par ouvrage. Export complet bloqué jusqu’à couverture exacte.
+- M03 part des [contrats desktop](../data_model.md) et de fixtures communes (langues, ordre, provenance, identifiants, prompts). Desktop v1 est historique (russe–français implicite), v2 transporte le couple, v3 peut transporter la structure EPUB. Le MVP ne réimporte aucun workspace v1/v2/v3 ; seul le sous-ensemble décrit et éprouvé par M03 est candidat à échange ultérieur. Pas de roundtrip promis ni de conversion silencieuse. Les formats internes mobiles sont versionnés et rejettent une version inconnue explicitement.
+
+## Cycle de vie, ressources et confidentialité
+
+- Importer un TXT UTF-8 ou recevoir du texte partagé ; conserver les octets source en lecture seule et tracer toute normalisation (par ex. NFC, BOM/CRLF). Le [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) sert à importer et choisir l’export ; aucune permission de stockage générale. Copie par blocs vers le stockage privé hors sauvegarde ; ignorer chemins et tailles non fiables, compter les octets réellement lus et borner l’espace. Le modèle entre par fichier temporaire, validation taille/SHA-256, puis renommage atomique ; échec ou révocation d’URI ne détruit pas un modèle déjà vérifié.
+- MVP : traitement démarré par l’utilisateur, en premier plan, sur un exécuteur dédié ; rotation découplée du job via l’état observable. Quand l’app quitte le premier plan, demander l’arrêt propre ; après mort du processus, reprendre **sur action explicite**, depuis les checkpoints durables. Pas de promesse écran éteint ni de reprise forcée. Le choix futur d’un service au premier plan ou d’un worker long reste distinct, notamment à cause des [quotas des workers longs](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running).
+- Budget initial : un job, un contexte de 2 048 tokens à qualifier, dont la marge de génération compte. Fractionner un texte trop long pour le contexte sans perdre de caractères ; refuser explicitement un fichier ou un modèle qui ne tient pas dans les limites mesurées/d’espace disponible. Alerter en cas de RAM/disque insuffisants, libérer les ressources à l’arrêt et tester la pression thermique. Pas de seuil mémoire ou de débit annoncé avant M10. Le 7B et les accélérateurs ne conditionnent pas le MVP.
+- Menaces : fichiers non fiables, éventuels payloads dans le texte, crash/épuisement de ressources côté natif, exposition des ouvrages. Prévenir les injections de chemins, borner la lecture, utiliser des invites versionnées sans outils ni instructions système issues de la source, et n’accepter que le GGUF de confiance attendu. Ne journaliser ni texte ni URI nominative ; pas de télémétrie, de sauvegarde cloud de l’espace ou d’accès réseau pour le MVP. Exporter sur consentement via SAF ou un `content://` en lecture seule accordé au lecteur choisi. L’import ZIP/EPUB (P1) ajoute limites d’expansion et de nombre d’entrées, rejet des traversées de chemin, du DRM et des entités XML externes.
+
+## Validation EPUB : deux niveaux distincts
+
+- **Sur appareil :** contrôler l’intégrité du contenu (IDs uniques, une traduction non vide par unité, ordre original/traduction, absence d’omission) et du conteneur [EPUB 3](https://www.w3.org/TR/epub-33/) (mimetype premier et non compressé, `container.xml`, OPF, spine, manifeste, nav et liens locaux résolus, XML UTF-8 échappé, langues, noms d’entrées sûrs). Produire et contrôler un nouvel EPUB dans l’espace privé avant partage ; un échec ne remplace jamais l’artefact valide précédent. Afficher « contrôles internes réussis », jamais « validé par EPUBCheck » sans preuve. Vérifier rendu adaptable, sommaire et alternance dans Readest sur appareil.
+- **CI / qualification :** [EPUBCheck 5.3.0](https://github.com/w3c/epubcheck/releases/tag/v5.3.0) en JVM hôte, sur ≥2 exports mobiles synthétiques (RU→FR et un couple non latin/RTL) et sur un EPUB synthétique produit physiquement pour l’alpha. Comparer les invariants au desktop, pas les octets entre deux moteurs. La CI mobile est indépendante et sans modèle de 1,35 Go ni téléphone obligatoire ; un lecteur qui ouvre le fichier ne remplace pas EPUBCheck, et l’inverse ne garantit pas la qualité de rendu.
+
+## Questions et gates avant implémentation / alpha
+
+- **Avant qualification sur téléphone :** confirmer API et ABI du Huawei réel ; établir build M02, compilation/native smoke M05, puis tester le GGUF officiel en mode avion, l’export et Readest. Le signal PocketPal ne qualifie ni ce firmware pour notre APK, ni notre chaîne JNI.
+- **Avant annonce alpha :** mesures de RAM, énergie/temps, débit soutenu, température, reprise après arrêt et règles de budget en M10/M11. Confirmer les vecteurs de parité et l’approche d’ouverture EPUB en M03/M08.
+- **EPUBCheck sur Android :** exécuter le JAR sous ART et identifier/valider ses dépendances Java ne sont pas démontrés. Ce **n’est pas un prérequis MVP** grâce aux contrôles internes et à EPUBCheck hôte. Si une validation complète embarquée est exigée, ouvrir un spike bloquant pour cette promesse ; aucun port Java ni téléchargement d’un runtime n’est prévu ici.
