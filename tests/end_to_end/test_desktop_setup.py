@@ -216,7 +216,12 @@ def test_closing_during_stalled_download_releases_the_installation_lock(
             self.wfile.write(b"x" * (128 * 1024))
             self.wfile.flush()
             self.connection.settimeout(12)
-            if self.connection.recv(1) == b"" and not release.is_set():
+            try:
+                peer_closed = self.connection.recv(1) == b""
+            except ConnectionResetError:
+                # Terminating curl can reset the connection rather than send EOF.
+                peer_closed = True
+            if peer_closed and not release.is_set():
                 disconnected.set()
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
