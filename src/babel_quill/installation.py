@@ -5,11 +5,13 @@ import hashlib
 import platform
 import shlex
 import shutil
+import stat
 import subprocess
 import tarfile
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event, Thread
 from zipfile import ZipFile
 
 import yaml
@@ -58,7 +60,7 @@ def report(message: str, progress: Callable[[str], None] | None = None) -> None:
         progress(message)
 
 
-def desktop_ready(config: Path) -> bool:
+def translation_ready(config: Path) -> bool:
     """Check local files without hashing weights or launching subprocesses.
 
     Explicit LlamaSettings describe an externally managed server. Relative paths
@@ -68,49 +70,103 @@ def desktop_ready(config: Path) -> bool:
         data = yaml_data(config)
         if isinstance(data, dict) and data.get("mode") == "auto":
             auto = AutoSettings.model_validate(data)
-            ready = auto.server_path.expanduser().is_file() and any(
-                (auto.model_directory.expanduser() / profile.filename).is_file()
+            return auto.server_path.expanduser().is_file() and any(
+                available_model(
+                    auto.model_directory.expanduser() / profile.filename, profile.size_bytes
+                )
                 for profile in (HY_MT3_1_8B, HY_MT3_7B)
             )
-        else:
-            settings = LlamaSettings.model_validate(data)
-            ready = settings.model_path.expanduser().is_file()
-        return ready and epubcheck_command() is not None
+        settings = LlamaSettings.model_validate(data)
+        return available_model(settings.model_path.expanduser())
     except (OSError, ValueError, UnicodeError, yaml.YAMLError):
         return False
 
 
-def desktop_prerequisites(config: Path) -> list[str]:
+def available_model(path: Path, size: int | None = None) -> bool:
+    try:
+        info = path.stat()
+    except OSError:
+        return False
+    return (
+        stat.S_ISREG(info.st_mode) and info.st_size > 0 and (size is None or info.st_size == size)
+    )
+
+
+def validator_ready() -> bool:
+    try:
+        return epubcheck_command() is not None
+    except (OSError, ValueError):
+        return False
+
+
+def desktop_ready(config: Path) -> bool:
+    return translation_ready(config) and validator_ready()
+
+
+def desktop_prerequisites(config: Path, *, prepare_translation: bool | None = None) -> list[str]:
     """Return only system blockers for automatic preparation, not missing assets."""
-    if desktop_ready(config):
-        return []
+    if prepare_translation is None:
+        prepare_translation = not translation_ready(config)
+    needs_validator = not validator_ready()
     missing = []
-    for executable in ("curl", "java"):
-        if not shutil.which(executable):
-            missing.append(f"Installez {executable} et ajoutez-le au PATH, puis réessayez.")
-    system, machine = platform.system(), platform.machine().lower()
-    if not (
-        system == "Linux"
-        and machine in {"x86_64", "amd64"}
-        or (system, machine) in PORTABLE_CPU_ASSETS
-    ):
-        missing.append(f"Distribution llama.cpp indisponible pour {system} {machine}.")
+    if (prepare_translation or needs_validator) and not shutil.which("curl"):
+        missing.append("Installez curl et ajoutez-le au PATH, puis réessayez.")
+    if needs_validator and not shutil.which("java"):
+        missing.append("Installez java et ajoutez-le au PATH, puis réessayez.")
+    if prepare_translation:
+        system, machine = platform.system(), platform.machine().lower()
+        if not (
+            system == "Linux"
+            and machine in {"x86_64", "amd64"}
+            or (system, machine) in PORTABLE_CPU_ASSETS
+        ):
+            missing.append(f"Distribution llama.cpp indisponible pour {system} {machine}.")
     return missing
 
 
-def prepare_desktop(progress: Callable[[str], None]) -> Path:
+class InstallationCancelled(Exception):
+    pass
+
+
+def check_cancelled(cancel: Event | None) -> None:
+    if cancel is not None and cancel.is_set():
+        raise InstallationCancelled
+
+
+def prepare_desktop(
+    progress: Callable[[str], None],
+    *,
+    config: Path | None = None,
+    prepare_translation: bool | None = None,
+    cancel: Event | None = None,
+) -> Path:
     """Install off the UI process; propagate failures and report real progress."""
     target = LOCAL / "installed-auto.yaml"
-    if missing := desktop_prerequisites(target):
+    config = target if config is None else config
+    if prepare_translation is None:
+        prepare_translation = not translation_ready(config)
+    if missing := desktop_prerequisites(config, prepare_translation=prepare_translation):
         raise ValueError("\n".join(missing))
     with Workspace(TOOLS / ".installation").locked():
-        install_epubcheck(progress=progress)
-        install_translation("auto", "1.8b", progress=progress)
-    return target
+        check_cancelled(cancel)
+        if not prepare_translation and not translation_ready(config):
+            raise ValueError(
+                "Le profil de traduction n’est plus disponible. Vérifiez-le puis réessayez."
+            )
+        if not validator_ready():
+            install_epubcheck(progress=progress, cancel=cancel)
+        check_cancelled(cancel)
+        if prepare_translation:
+            install_translation("auto", "1.8b", progress=progress, cancel=cancel)
+        check_cancelled(cancel)
+    return target if prepare_translation else config
 
 
-def run_download(command: list[str], progress: Callable[[str], None] | None) -> int:
-    if progress is None:
+def run_download(
+    command: list[str], progress: Callable[[str], None] | None, cancel: Event | None = None
+) -> int:
+    check_cancelled(cancel)
+    if progress is None and cancel is None:
         result = subprocess.run(command, check=False)
         if result.returncode != 33:
             result.check_returncode()
@@ -119,30 +175,53 @@ def run_download(command: list[str], progress: Callable[[str], None] | None) -> 
     with subprocess.Popen(
         command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, bufsize=1
     ) as process:
+        done = Event()
+
+        def watch_cancel(stop: Event) -> None:
+            while not done.wait(0.1):
+                if stop.is_set():
+                    process.kill()
+                    return
+
+        watcher = Thread(target=watch_cancel, args=(cancel,)) if cancel is not None else None
+        if watcher is not None:
+            watcher.start()
         try:
             assert process.stderr is not None
             for line in process.stderr:
-                if message := line.strip():
+                if progress is not None and (message := line.strip()):
                     progress(message)
             code = process.wait()
         except BaseException:
             process.kill()
             raise
+        finally:
+            done.set()
+            if watcher is not None:
+                watcher.join()
+    check_cancelled(cancel)
     if code not in (0, 33):
         raise subprocess.CalledProcessError(code, command)
     return code
 
 
 def download(
-    url: str, expected: str, target: Path, progress: Callable[[str], None] | None = None
+    url: str,
+    expected: str,
+    target: Path,
+    progress: Callable[[str], None] | None = None,
+    *,
+    cancel: Event | None = None,
 ) -> None:
     """Keep incomplete transfers separate and publish only verified files."""
+    check_cancelled(cancel)
     if matches_sha256(target, expected):
         report(f"Fichier déjà vérifié · {target.name}", progress)
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
     if not matches_sha256(partial, expected):
+        check_cancelled(cancel)
         report(f"Téléchargement · {target.name}", progress)
         command = [
             "curl",
@@ -152,24 +231,32 @@ def download(
             "2",
             "--connect-timeout",
             "20",
+            "--speed-limit",
+            "1",
+            "--speed-time",
+            "30",
             "--continue-at",
             "-",
             "--output",
             str(partial),
             url,
         ]
-        code = run_download(command, progress)
+        code = run_download(command, progress, cancel)
+        check_cancelled(cancel)
         if code == 33 and partial.is_file():
             partial.unlink()
-            code = run_download(command, progress)
+            code = run_download(command, progress, cancel)
         if code:
             raise subprocess.CalledProcessError(code, command)
         report(f"Vérification SHA-256 · {target.name}", progress)
-        if not matches_sha256(partial, expected):
+        verified = matches_sha256(partial, expected)
+        check_cancelled(cancel)
+        if not verified:
             partial.unlink()
             raise ValueError(
                 f"Empreinte SHA-256 incorrecte pour {target.name}. Relancez l’installation."
             )
+    check_cancelled(cancel)
     partial.replace(target)
 
 
@@ -181,12 +268,15 @@ def install_archive(
     folder: str,
     entry: str,
     progress: Callable[[str], None] | None = None,
+    *,
+    cancel: Event | None = None,
 ) -> None:
+    check_cancelled(cancel)
     if (target / entry).is_file():
         return
     if target.exists():
         raise ValueError(f"Installation incomplète dans {target}. Déplacez ce dossier et relancez.")
-    download(url, expected, archive, progress=progress)
+    download(url, expected, archive, progress=progress, cancel=cancel)
     report(f"Extraction · {archive.name}", progress)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as temp:
@@ -201,6 +291,7 @@ def install_archive(
         payload = unpacked / folder
         if not (payload / entry).is_file():
             raise ValueError(f"{entry} introuvable dans {archive.name}")
+        check_cancelled(cancel)
         payload.rename(target)
 
 
@@ -213,7 +304,9 @@ def write_launcher(path: Path, command: str) -> None:
         candidate.replace(path)
 
 
-def install_epubcheck(progress: Callable[[str], None] | None = None) -> None:
+def install_epubcheck(
+    progress: Callable[[str], None] | None = None, *, cancel: Event | None = None
+) -> None:
     report("Installation d’EPUBCheck", progress)
     if not (java := shutil.which("java")):
         raise ValueError("EPUBCheck nécessite Java. Ajoutez java au PATH.")
@@ -228,6 +321,7 @@ def install_epubcheck(progress: Callable[[str], None] | None = None) -> None:
         folder,
         jar.name,
         progress=progress,
+        cancel=cancel,
     )
     if platform.system() != "Windows":
         launcher = TOOLS / "bin/epubcheck"
@@ -244,14 +338,16 @@ def install_epubcheck(progress: Callable[[str], None] | None = None) -> None:
     report(f"EPUBCheck {EPUBCHECK_VERSION} prêt", progress)
 
 
-def install_llama(cuda: bool, progress: Callable[[str], None] | None = None) -> Path:
+def install_llama(
+    cuda: bool, progress: Callable[[str], None] | None = None, *, cancel: Event | None = None
+) -> Path:
     backend = "CUDA 12.8" if cuda else "CPU"
     report(f"Installation de llama.cpp {RUNTIME_BUILD} · {backend}", progress)
     folder = f"llama-{RUNTIME_BUILD}"
     url = f"https://github.com/ggml-org/llama.cpp/releases/download/{RUNTIME_BUILD}"
     system, machine = platform.system(), platform.machine().lower()
     if system == "Linux" and machine in {"x86_64", "amd64"}:
-        server = install_linux_llama(cuda, url, folder, progress=progress)
+        server = install_linux_llama(cuda, url, folder, progress=progress, cancel=cancel)
     elif not cuda and (asset := PORTABLE_CPU_ASSETS.get((system, machine))):
         suffix, sha256, entry = asset
         name = f"{folder}-bin-{suffix}"
@@ -264,6 +360,7 @@ def install_llama(cuda: bool, progress: Callable[[str], None] | None = None) -> 
             "." if suffix.endswith(".zip") else folder,
             entry,
             progress=progress,
+            cancel=cancel,
         )
         server = target / entry
     else:
@@ -278,7 +375,12 @@ def install_llama(cuda: bool, progress: Callable[[str], None] | None = None) -> 
 
 
 def install_linux_llama(
-    cuda: bool, url: str, folder: str, progress: Callable[[str], None] | None = None
+    cuda: bool,
+    url: str,
+    folder: str,
+    progress: Callable[[str], None] | None = None,
+    *,
+    cancel: Event | None = None,
 ) -> Path:
     runtime = LOCAL / "runtime"
     downloads = LOCAL / "downloads"
@@ -293,6 +395,7 @@ def install_linux_llama(
         folder,
         "llama-server",
         progress=progress,
+        cancel=cancel,
     )
     library_paths = [target.resolve()]
     if cuda:
@@ -305,6 +408,7 @@ def install_linux_llama(
             libraries,
             "libcudart.so.12",
             progress=progress,
+            cancel=cancel,
         )
         library_paths.append((runtime / libraries).resolve())
     paths = shlex.quote(":".join(map(str, library_paths)))
@@ -319,10 +423,14 @@ def install_linux_llama(
 
 
 def install_translation(
-    backend: str, model: str, progress: Callable[[str], None] | None = None
+    backend: str,
+    model: str,
+    progress: Callable[[str], None] | None = None,
+    *,
+    cancel: Event | None = None,
 ) -> None:
     cuda = backend == "auto" and platform.system() == "Linux" and bool(available_gpus())
-    launcher = install_llama(cuda, progress=progress)
+    launcher = install_llama(cuda, progress=progress, cancel=cancel)
     config = (
         AutoSettings.model_validate(yaml_data(REFERENCE_CONFIG))
         if REFERENCE_CONFIG.is_file()
@@ -339,7 +447,9 @@ def install_translation(
             profile.sha256,
             config.model_directory / profile.filename,
             progress=progress,
+            cancel=cancel,
         )
+    check_cancelled(cancel)
     settings = config.model_copy(
         update={"server_path": launcher, "vram_limit_mib": config.vram_limit_mib if cuda else 0}
     )

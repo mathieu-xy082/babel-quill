@@ -9,7 +9,7 @@ from babel_quill.gui import worker
 config, release, fail = sys.argv[1:4]
 
 
-def prepare(progress):
+def prepare(progress, **_):
     progress("Téléchargement · modèle fictif.gguf · 50 %")
     deadline = time.monotonic() + 15
     while not Path(release).is_file():

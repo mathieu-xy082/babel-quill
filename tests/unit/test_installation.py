@@ -5,6 +5,7 @@ import sys
 import tarfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -84,12 +85,18 @@ def test_installation_writes_cpu_profile_with_selected_model(
     launcher = installation.TOOLS / "bin/llama-server-cpu"
     downloads = []
 
-    def install_llama(cuda: bool, progress: Callable[[str], None] | None = None) -> Path:
+    def install_llama(
+        cuda: bool, progress: Callable[[str], None] | None = None, **kw: object
+    ) -> Path:
         assert not cuda
         return launcher
 
     def download(
-        url: str, expected: str, target: Path, progress: Callable[[str], None] | None = None
+        url: str,
+        expected: str,
+        target: Path,
+        progress: Callable[[str], None] | None = None,
+        **kw: object,
     ) -> None:
         downloads.append((url, expected, target))
 
@@ -134,7 +141,11 @@ def test_portable_installer_keeps_server_and_libraries_together(
     calls = []
 
     def download(
-        url: str, expected: str, target: Path, progress: Callable[[str], None] | None = None
+        url: str,
+        expected: str,
+        target: Path,
+        progress: Callable[[str], None] | None = None,
+        **kw: object,
     ) -> None:
         calls.append(url)
         assert f"/{installation.RUNTIME_BUILD}/" in url
@@ -204,11 +215,13 @@ def test_desktop_ready_checks_files_without_hashing_or_starting_tools(
     config.write_text(yaml.safe_dump(settings.model_dump(mode="json")), encoding="utf-8")
     assert not installation.desktop_ready(config)
     model.parent.mkdir()
-    model.touch()
+    model.write_bytes(b"incomplete")
     if mode == "auto":
-        assert not installation.desktop_ready(config)
         server.parent.mkdir()
         server.touch()
+        monkeypatch.setattr(installation, "HY_MT3_1_8B", replace(HY_MT3_1_8B, size_bytes=16))
+        assert not installation.desktop_ready(config)
+        model.write_bytes(b"x" * 16)
     assert installation.desktop_ready(config)
     # A configured external server does not require the pinned local runtime.
     assert installation.desktop_prerequisites(config) == []
@@ -261,6 +274,7 @@ def test_desktop_prerequisites_only_reports_system_blockers(
     if not supported:
         assert "llama.cpp" in blockers[0]
     monkeypatch.setattr(installation.shutil, "which", lambda tool: None)
+    monkeypatch.setattr(installation, "epubcheck_command", lambda: None)
     blockers = installation.desktop_prerequisites(Path("missing.yaml"))
     assert any("curl" in message and "PATH" in message for message in blockers)
     assert any("java" in message and "PATH" in message for message in blockers)
@@ -271,7 +285,8 @@ def test_prepare_desktop_locks_and_installs_epubcheck_before_translation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail: bool
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(installation, "desktop_prerequisites", lambda config: [])
+    monkeypatch.setattr(installation, "desktop_prerequisites", lambda config, **kw: [])
+    monkeypatch.setattr(installation, "epubcheck_command", lambda: None)
     events: list[str] = []
     messages: list[str] = []
 
@@ -284,11 +299,13 @@ def test_prepare_desktop_locks_and_installs_epubcheck_before_translation(
         finally:
             events.append("unlock")
 
-    def epubcheck(progress: Callable[[str], None]) -> None:
+    def epubcheck(progress: Callable[[str], None], **kw: object) -> None:
         events.append("epubcheck")
         progress("EPUBCheck prêt")
 
-    def translation(backend: str, model: str, progress: Callable[[str], None]) -> None:
+    def translation(
+        backend: str, model: str, progress: Callable[[str], None], **kw: object
+    ) -> None:
         assert (backend, model) == ("auto", "1.8b")
         events.append("translation")
         if fail:
@@ -320,6 +337,35 @@ def test_prepare_desktop_rejects_missing_system_tools_before_installing(
     with pytest.raises(ValueError, match="curl"):
         installation.prepare_desktop(lambda message: None)
     assert not installation.TOOLS.exists()
+
+
+def test_prepare_desktop_adds_only_epubcheck_to_a_valid_custom_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    model = tmp_path / "custom.gguf"
+    model.write_bytes(b"mock weights")
+    config = tmp_path / "custom.yaml"
+    original = LlamaSettings(model_path=model, model_sha256="0" * 64, port=8899).model_dump_json()
+    config.write_text(original, encoding="utf-8")
+    monkeypatch.setattr(installation.platform, "machine", lambda: "unsupported")
+    monkeypatch.setattr(installation.shutil, "which", lambda tool: f"/tools/{tool}")
+    monkeypatch.setattr(installation, "epubcheck_command", lambda: None)
+    calls = []
+
+    def install_epubcheck(progress: Callable[[str], None], **kw: object) -> None:
+        calls.append("epubcheck")
+
+    def unexpected_translation(*args: object, **kwargs: object) -> None:
+        pytest.fail("A valid translation profile must not be replaced")
+
+    monkeypatch.setattr(installation, "install_epubcheck", install_epubcheck)
+    monkeypatch.setattr(installation, "install_translation", unexpected_translation)
+    result = installation.prepare_desktop(lambda _: None, config=config, prepare_translation=False)
+    assert result == config
+    assert calls == ["epubcheck"]
+    assert config.read_text(encoding="utf-8") == original
+    assert not (installation.LOCAL / "installed-auto.yaml").exists()
 
 
 @pytest.mark.parametrize("exit_code", [0, 7])
@@ -380,14 +426,20 @@ def test_desktop_translation_without_repository_reference_config(
     messages: list[str] = []
     launcher = Path("runtime/llama-server")
 
-    def install_llama(cuda: bool, progress: Callable[[str], None] | None = None) -> Path:
+    def install_llama(
+        cuda: bool, progress: Callable[[str], None] | None = None, **kw: object
+    ) -> Path:
         assert not cuda
         assert progress is not None
         progress("runtime")
         return launcher
 
     def download(
-        url: str, expected: str, target: Path, progress: Callable[[str], None] | None = None
+        url: str,
+        expected: str,
+        target: Path,
+        progress: Callable[[str], None] | None = None,
+        **kw: object,
     ) -> None:
         assert url == HY_MT3_1_8B.download_url
         assert expected == HY_MT3_1_8B.sha256
@@ -416,7 +468,9 @@ def test_download_callback_preserves_hash_verification_and_resume_retry(
     expected = hashlib.sha256(b"valid").hexdigest()
     calls: list[list[str]] = []
 
-    def transfer(command: list[str], progress: Callable[[str], None] | None) -> int:
+    def transfer(command: list[str], progress: Callable[[str], None] | None, cancel: object) -> int:
+        assert command[command.index("--speed-limit") + 1] == "1"
+        assert command[command.index("--speed-time") + 1] == "30"
         calls.append(command)
         assert progress is not None
         if len(calls) == 1:

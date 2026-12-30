@@ -397,7 +397,9 @@ class Window(QMainWindow):
         self.active_id = edition_id
         self.update_status(
             edition_id,
-            self.statuses[edition_id].model_copy(update={"phase": "running", "message": ""}),
+            self.statuses[edition_id].model_copy(
+                update={"phase": "running", "message": "", "model_integrity_failed": False}
+            ),
         )
         env = QProcessEnvironment.systemEnvironment()
         tools = Path.cwd() / ".babel-quill-work" / "tools" / "bin"
@@ -453,6 +455,8 @@ class Window(QMainWindow):
                     update={"phase": "failed", "message": error or "Résultat du processus absent."}
                 )
             self.update_status(edition_id, status)
+            if status.phase == "failed" and status.model_integrity_failed:
+                self.setup.require_repair(status.message)
             self.render_details()
         if self.closing:
             self.close()
@@ -475,8 +479,6 @@ class Window(QMainWindow):
             event.ignore()
             self.closing = True
             if self.setup.busy:
-                self.setup.message.setText(
-                    "Fermeture après l’installation en cours. Les téléchargements sont conservés."
-                )
+                self.setup.cancel()
             else:
                 self.stop()
