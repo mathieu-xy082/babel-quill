@@ -1,0 +1,18 @@
+# Build outputs, machine-local tools and credentials
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+build/
+.cxx/
+.externalNativeBuild/
+/sdk/
+/android-sdk/
+/models/
+*.apk
+*.aab
+*.apks
+*.jks
+*.keystore
+*.gguf

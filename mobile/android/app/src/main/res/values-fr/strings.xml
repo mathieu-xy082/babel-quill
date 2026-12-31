@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_ready">Version de démarrage Android. La traduction n’est pas encore disponible.</string>
+    <string name="startup_unsupported">Cette version cible les appareils ARM64 à partir de l’API Android %1$d.</string>
+</resources>

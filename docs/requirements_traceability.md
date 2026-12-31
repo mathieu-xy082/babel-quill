@@ -116,7 +116,7 @@ Les vérifications mobiles ci-dessous sont **planifiées**, sauf la revue docume
 | Exigence | Critère d’acceptation | Vérification | État |
 | --- | --- | --- | --- |
 | FR-MOB-001 | Cadrer l’architecture, le hors ligne, les versions, les risques et les limites EPUB | [ADR 003](decisions/003-android-mobile.md), revue et contrôle des liens [#7](https://github.com/mathieu-xy082/babel-quill/issues/7) | Documenté, à revoir |
-| FR-MOB-002 | Construire un APK debug ARM64 sans modifier la CI desktop | Gradle : tests JVM, lint, assemblage, smoke UI [#8](https://github.com/mathieu-xy082/babel-quill/issues/8) | P0 planifié |
+| FR-MOB-002 | Construire un APK debug compatible ARM64 sans modifier la CI desktop | Tests JVM du ciblage, lint et assemblage Gradle, contrôles et artefact en CI Android ; [recette UI Huawei P60 Pro](../mobile/android/README.md#recette-sur-le-huawei-p60-pro) [#8](https://github.com/mathieu-xy082/babel-quill/issues/8) | M02 implémenté ; recette sur appareil à exécuter |
 | FR-MOB-003 | Définir un contrat portable versionné et expliciter les écarts avec le desktop | Fixtures communes Python/JVM : NFC, ordre, empreintes, prompts, versions inconnues [#9](https://github.com/mathieu-xy082/babel-quill/issues/9) | P0 planifié |
 | FR-MOB-004 | Importer et vérifier un GGUF sans détériorer le modèle déjà disponible | Fichiers simulés : taille, empreinte, interruption, espace, URI révoquée [#10](https://github.com/mathieu-xy082/babel-quill/issues/10) | P0 planifié |
 | FR-MOB-005 | Traduire sur CPU ARM64 via JNI et exposer le backend et les mesures disponibles | Tests de cycle de vie, annulation et troncature ; smoke natif et vrai GGUF en mode avion [#11](https://github.com/mathieu-xy082/babel-quill/issues/11) | P0 planifié |

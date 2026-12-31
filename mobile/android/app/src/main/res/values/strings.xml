@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Babel Quill Mobile</string>
+    <string name="startup_ready">Android starter build. No translation features yet.</string>
+    <string name="startup_unsupported">This build targets ARM64 devices with Android API %1$d or later.</string>
+</resources>
