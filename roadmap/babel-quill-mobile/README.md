@@ -24,7 +24,7 @@ Le mainteneur approuve chaque issue `agent:ready` après fusion des prérequis, 
 | P0 · M05 | [#11](https://github.com/mathieu-xy082/babel-quill/issues/11) — CPU/JNI | #8, #9, #10 | Compilation ARM64, cycle de vie testé et chargement du GGUF en mode avion sur appareil. |
 | P0 · M06 | [#12](https://github.com/mathieu-xy082/babel-quill/issues/12) — TXT/segmentation | #9, #11 | Couverture exacte, NFC et provenance ; erreurs bornées et tests Unicode. |
 | P0 · M07 | [#13](https://github.com/mathieu-xy082/babel-quill/issues/13) — reprise | #11, #12 | Tests avec interruptions et checkpoints ; pas de doublon après relance. |
-| P0 · M08 | [#14](https://github.com/mathieu-xy082/babel-quill/issues/14) — EPUB format B | #9, #12, #13 | Deux EPUB synthétiques dont un cas RTL passent EPUBCheck hôte ; export incomplet bloqué. |
+| P0 · M08 | [#14](https://github.com/mathieu-xy082/babel-quill/issues/14) — EPUB format B | #9, #12, #13 | Deux EPUB synthétiques dont un cas RTL passent EPUBCheck hôte ; export incomplet bloqué, publication privée atomique et copie SAF sans écraser un export existant. |
 | P0 · M09 | [#15](https://github.com/mathieu-xy082/babel-quill/issues/15) — parcours UI | #10, #13, #14 | UI testée avec faux moteur ; ouverture dans un lecteur Android vérifiée séparément. |
 | P0 · M10 | [#16](https://github.com/mathieu-xy082/babel-quill/issues/16) — mesures | #11, #13, #14, #15 | Harnais reproductible ; mesures physiques séparées et sans données privées. |
 | P0 · M11 | [#17](https://github.com/mathieu-xy082/babel-quill/issues/17) — alpha | #15, #16 | APK exercé par le mainteneur sur Huawei ; EPUB produit sur téléphone contrôlé par EPUBCheck externe. |
