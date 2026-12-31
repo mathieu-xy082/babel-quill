@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from babel_quill.translation.providers.llama_cpp import (
     LlamaCppClient,
     LlamaSettings,
+    ModelIntegrityError,
     verify_weights,
 )
 from babel_quill.translation.providers.llama_hardware import GPU, detect_hardware
@@ -204,6 +205,7 @@ def managed_client(auto: AutoSettings, report: Callable[[str], None]) -> Iterato
         report(reason)
     verified = set()
     invalid = set()
+    integrity_error: ModelIntegrityError | None = None
     with ExitStack() as servers:
         for candidate in selection.candidates:
             if candidate.path in invalid:
@@ -223,6 +225,8 @@ def managed_client(auto: AutoSettings, report: Callable[[str], None]) -> Iterato
                     verify_weights(settings)
                 except (ValueError, OSError) as error:
                     invalid.add(candidate.path)
+                    if isinstance(error, ModelIntegrityError):
+                        integrity_error = error
                     report(f"{candidate.model.alias} écarté · {error}")
                     continue
                 verified.add(candidate.path)
@@ -234,4 +238,6 @@ def managed_client(auto: AutoSettings, report: Callable[[str], None]) -> Iterato
             report(f"Profil chargé · {candidate.describe()}")
             yield client
             return
+    if integrity_error is not None and not verified:
+        raise integrity_error
     raise ValueError("Aucun profil Hy‑MT3 utilisable avec les ressources et les poids locaux")

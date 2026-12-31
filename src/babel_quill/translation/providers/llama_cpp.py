@@ -58,10 +58,16 @@ class Completion(BaseModel):
     usage: Usage | None = None
 
 
+class ModelIntegrityError(ValueError):
+    pass
+
+
 def verify_weights(settings: LlamaSettings) -> None:
     with settings.model_path.expanduser().open("rb") as model:
         if hashlib.file_digest(model, "sha256").hexdigest() != settings.model_sha256:
-            raise ValueError("L’empreinte SHA‑256 des poids GGUF diffère de la configuration")
+            raise ModelIntegrityError(
+                "L’empreinte SHA‑256 des poids GGUF diffère de la configuration"
+            )
 
 
 class LlamaCppClient:

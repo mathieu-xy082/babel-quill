@@ -61,6 +61,7 @@ def main() -> int:
             [
                 "-ra",
                 "tests/end_to_end/test_desktop.py",
+                "tests/end_to_end/test_desktop_setup.py",
                 "tests/integration/test_llama_runtime.py",
                 "tests/integration/test_workspace_lock.py",
             ]

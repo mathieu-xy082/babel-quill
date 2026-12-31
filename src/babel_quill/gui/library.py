@@ -34,6 +34,7 @@ class Status(Model):
     total: int = 0
     profile: str = ""
     message: str = ""
+    model_integrity_failed: bool = False
 
 
 class Library:
