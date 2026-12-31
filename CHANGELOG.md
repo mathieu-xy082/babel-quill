@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Define the versioned portable TXT contract and shared desktop/JVM parity vectors for Russian–French, German–English, Japanese–English and Arabic–French. Share the Hy‑MT3 language and generation profile without changing desktop snapshots or legacy checkpoints.
+
 ## [0.11.0] - 2026-12-31 - Android mobile foundation
 
 ### Added

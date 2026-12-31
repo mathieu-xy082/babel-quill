@@ -7,6 +7,7 @@ import pymupdf
 import pytest
 from test_cli import cli
 
+from babel_quill.contracts.portable import project_txt_book
 from babel_quill.export.epub import EPUB, OPF, XHTML
 from babel_quill.models.document import Book, Extracted, Paragraph
 from babel_quill.native_tools import epubcheck_command
@@ -147,6 +148,8 @@ def test_native_epub_roundtrip(tmp_path: Path, epub_metadata: Path) -> None:
     cli(work, "validate")
     cli(work, "run", str(source), str(epub_metadata), "--preview")
     book = Book.model_validate_json((work / BOOK).read_bytes())
+    with pytest.raises(ValueError, match="Only desktop v1/v2 TXT"):
+        project_txt_book(book)
     first, second, auxiliary = book.chapters
     heading, text, section, _, _, _ = [p for s in first.sections for p in s.paragraphs]
     note = auxiliary.sections[0].paragraphs[0]

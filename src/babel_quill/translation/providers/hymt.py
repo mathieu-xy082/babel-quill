@@ -3,6 +3,7 @@
 import json
 
 from babel_quill.config import GlossaryEntry
+from babel_quill.contracts.profile import PROFILE
 from babel_quill.models.document import LEGACY_PAIR, LanguagePair, Model, ProviderMetadata, digest
 from babel_quill.storage.local import Workspace
 from babel_quill.translation.glossary import select_terms
@@ -10,9 +11,15 @@ from babel_quill.translation.jobs import Batch, Result, Results, match
 from babel_quill.translation.providers.hymt_languages import hymt_languages, uses_word_spaces
 from babel_quill.translation.providers.llama_cpp import LlamaCppClient
 
-PROMPT_VERSION = "hy-mt3-faithful-1"
-MULTILINGUAL_PROMPT_VERSION = "hy-mt3-faithful-2"
-SAMPLING = {"temperature": 0.7, "top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05, "seed": 42}
+GENERATION = PROFILE["generation"]
+PROMPT_VERSION = GENERATION["legacy_prompt_version"]
+MULTILINGUAL_PROMPT_VERSION = GENERATION["multilingual_prompt_version"]
+SAMPLING = GENERATION["sampling"]
+
+
+def prompt_version_for(pair: LanguagePair) -> str:
+    tags = [pair.source_language, pair.target_language]
+    return PROMPT_VERSION if tags == GENERATION["legacy_pair"] else MULTILINGUAL_PROMPT_VERSION
 
 
 class Checkpoint(Model):
@@ -30,18 +37,19 @@ def completion_payload(
 ) -> dict[str, object]:
     source, target = hymt_languages(pair)
     # Keep glossary instructions before the source, as in Tencent's terminology prompt.
-    prompt = f"Translate the following {source} text into {target}. Return only the translation."
+    prompt = GENERATION["translation"].format(source=source, target=target)
     if glossary:
         terms = "\n".join(
-            f"{term} translates to {translation}" for term, translation in glossary.items()
+            GENERATION["glossary_entry"].format(term=term, translation=translation)
+            for term, translation in glossary.items()
         )
-        prompt = f"Reference the following translations:\n{terms}\n\n{prompt}"
+        prompt = f"{GENERATION['glossary_header']}\n{terms}\n\n{prompt}"
     return {
         "model": model,
-        "messages": [{"role": "user", "content": f"{prompt}\n\n{source_text}"}],
+        "messages": [{"role": GENERATION["role"], "content": f"{prompt}\n\n{source_text}"}],
         "max_tokens": max_tokens,
         **SAMPLING,
-        "cache_prompt": False,
+        "cache_prompt": GENERATION["cache_prompt"],
     }
 
 
@@ -76,7 +84,7 @@ class HyMTProvider:
             matching_terms(batch, item.source_text),
             pair=pair,
         )
-        prompt_version = PROMPT_VERSION if pair == LEGACY_PAIR else MULTILINGUAL_PROMPT_VERSION
+        prompt_version = prompt_version_for(pair)
         configuration = self.configuration
         if pair != LEGACY_PAIR:
             configuration = {

@@ -10,7 +10,8 @@ worker_source = str(root / "ci/desktop_worker.py")
 analysis = Analysis(
     [gui_source, worker_source],
     pathex=[str(root / "src")],
-    datas=collect_data_files("babel_quill.export", includes=["templates/*"]),
+    datas=(collect_data_files("babel_quill.export", includes=["templates/*"])
+           + collect_data_files("babel_quill.contracts", includes=["data/*.json"])),
     excludes=["hypothesis", "mypy", "numpy", "pytest"],
 )
 modules = PYZ(analysis.pure)

@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - 'mobile/android/**'
+      - 'src/babel_quill/contracts/data/**'
+      - 'tests/fixtures/portable-v1/**'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'mobile/android/**'
+      - 'src/babel_quill/contracts/data/**'
+      - 'tests/fixtures/portable-v1/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
