@@ -11,5 +11,6 @@ Chaque dossier reprend le nom de sa branche sans son préfixe de type. Son `READ
 | `feat/graphical-interface` | [Interface graphique et choix techniques](graphical-interface/README.md) |
 | `chore/hermes-workflow` | [Développement planifié avec Hermes](hermes-workflow/README.md) |
 | `roadmap/international-product` | [Feuille de route internationale et positionnement produit](international-product/README.md) |
+| Babel Quill Mobile | [MVP Android hors ligne](babel-quill-mobile/README.md) |
 
 La [feuille de route générale](../docs/roadmap.md) suit l’évolution du projet au-delà de chaque branche.

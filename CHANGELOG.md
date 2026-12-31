@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Document the Android CPU-first MVP architecture (ADR 003), with a pinned Kotlin/Compose and llama.cpp ARM64 toolchain, offline GGUF import, and persistent translation checkpoints.
+- Add the Babel Quill Mobile roadmap (M01–M14) and requirements traceability. Define desktop/mobile data-contract parity, private atomic EPUB publication, and safe export through Android SAF. The Android application and APK are not yet implemented.
+
 ## [0.10.0] - 2026-12-30 - Desktop local setup
 
 ### Added
