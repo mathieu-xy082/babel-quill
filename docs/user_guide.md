@@ -2,14 +2,20 @@
 
 ## Essayer l’interface de bureau
 
-Depuis un clone avec Python 3.12 à 3.14, préparez les outils de traduction et les modèles selon votre système. Sous Ubuntu, ajoutez le dossier des lanceurs au `PATH` comme indiqué dans la procédure d’installation. Lancez ensuite ces commandes depuis la racine du dépôt. [Installer sous Ubuntu](#installer-et-préparer-un-ouvrage) · [Préparer macOS ou Windows](#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
+Depuis un clone avec Python 3.12 à 3.14, lancez ces commandes depuis la racine du dépôt. Vous pouvez préparer les outils de traduction directement dans la fenêtre. [Installer sous Ubuntu](#installer-et-préparer-un-ouvrage) · [Préparer macOS ou Windows](#préparer-le-moteur-sur-macos-apple-silicon-et-windows-x64)
 
 ```bash
 pdm sync -G gui
 pdm run babel-quill-gui
 ```
 
-Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses langues. **Traduire** lance Hy‑MT3 avec la configuration locale produite par l’installateur. **Arrêter** attend la fin de l’opération en cours. **Reprendre** réutilise le travail déjà enregistré. Une fois l’EPUB validé, ouvrez-le dans le lecteur associé depuis la fiche de l’ouvrage.
+Si des outils manquent, la fenêtre affiche **Préparer les outils** et les prérequis à corriger. Si seul EPUBCheck manque, la préparation conserve le profil de traduction actif, y compris celui fourni par `--local-config`. Sinon, la confirmation annonce la préparation du profil automatique (Hy‑MT3 1.8B Q4_K_M, environ 1,35 Go de poids, et llama.cpp) et indique qu’il deviendra le profil actif. Aucun téléchargement ni changement de profil ne commence sans confirmation.
+
+L’installation s’exécute dans un processus distinct et affiche ses étapes et la progression de curl. **Annuler l’installation** ou fermer la fenêtre demande un arrêt propre : le transfert est interrompu, les fichiers partiels sont conservés et les fichiers déjà vérifiés sont réutilisés. Un transfert qui reste sous 1 octet/s pendant 30 s est interrompu par curl ; des tentatives de reprise peuvent suivre. Les fichiers de l’installateur restent dans `.babel-quill-work/`.
+
+Pour les profils automatiques, la taille du fichier GGUF est vérifiée à l’ouverture, sans recalculer son empreinte. Si la vérification SHA‑256 échoue au lancement d’une traduction, la fenêtre propose **Réparer les outils**. Pour un profil personnalisé, vous pouvez aussi réparer les poids et la configuration en dehors de l’application avant de la relancer.
+
+Cliquez sur **+**, choisissez un EPUB, un PDF ou un TXT, puis confirmez ses langues. Vous pouvez importer avant l’installation : après réussite, **Traduire** devient disponible pour le même ouvrage, sans nouvel import. La traduction utilise le profil local produit par l’installateur. Une configuration déjà prête n’est pas remplacée. **Arrêter** attend la fin de l’opération en cours. **Reprendre** réutilise le travail déjà enregistré. Une fois l’EPUB validé, ouvrez-le dans le lecteur associé depuis la fiche de l’ouvrage.
 
 Depuis un clone, la bibliothèque se trouve par défaut dans `.babel-quill-work/desktop/`. Les ouvrages restent accessibles après fermeture. Gardez les fichiers source à leur emplacement pour pouvoir reprendre ensuite. `--library` change le dossier de bibliothèque et `--local-config` sélectionne un autre fichier de profil pour le lancement de l’application. La fiche de l’ouvrage affiche le profil retenu et ouvre l’EPUB final dans le lecteur associé.
 
@@ -21,7 +27,7 @@ Les archives Ubuntu 24.04 et Fedora 45 ont passé une traduction réelle sur CPU
 
 Après extraction, lancez `babel-quill` sous Linux, `babel-quill.exe` sous Windows ou `Babel Quill.app` sous macOS. Les paquets de validation embarquent l’interpréteur Python et Qt. La bibliothèque et les modèles sont conservés dans le répertoire de données de l’utilisateur. Vous pouvez définir `BABEL_QUILL_HOME` sur un autre répertoire parent de `.babel-quill-work`, par exemple un clone déjà configuré.
 
-Pour préparer la traduction locale, rendez d’abord `curl` et `java` accessibles dans le `PATH`. Lancez ensuite le worker du paquet avec `--setup-tools`. Il installe EPUBCheck, llama.cpp pour le CPU et Hy‑MT3 1.8B dans le répertoire de données. Le premier lancement de cette commande nécessite une connexion et télécharge environ 1,35 Go de poids. L’option `--model 7b` permet d’installer le 7B.
+Pour préparer la traduction locale, rendez d’abord `curl` et `java` accessibles dans le `PATH`, puis utilisez **Préparer les outils** dans la fenêtre. L’installateur réutilise celui des paquets et choisit CUDA sous Linux si un GPU NVIDIA est détecté, le CPU sinon. Il installe EPUBCheck, llama.cpp et Hy‑MT3 1.8B dans le répertoire de données. Le premier lancement nécessite une connexion et télécharge environ 1,35 Go de poids. L’alternative en ligne de commande ci-dessous conserve le mode CPU ; son option `--model 7b` permet d’installer le 7B.
 
 | Plateforme | Commande depuis le dossier d’extraction |
 | --- | --- |

@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Document the Android CPU-first MVP architecture (ADR 003), with a pinned Kotlin/Compose and llama.cpp ARM64 toolchain, offline GGUF import, and persistent translation checkpoints.
+- Add the Babel Quill Mobile roadmap (M01–M14) and requirements traceability. Define desktop/mobile data-contract parity, private atomic EPUB publication, and safe export through Android SAF. The Android application and APK are not yet implemented.
+
+## [0.10.0] - 2026-12-30 - Desktop local setup
+
+### Added
+
+- Prepare local translation directly from the desktop library, before or after importing a book. Announce the Hy-MT3 1.8B Q4_K_M download, the pinned llama.cpp runtime and EPUBCheck, check system prerequisites, and require explicit confirmation.
+- Show installation progress in a separate worker, support cancellation and retry, and reuse verified artifacts and partial downloads. Enable translation for the selected book after preparation without importing it again.
+
+### Fixed
+
+- Reject incomplete automatic-profile GGUF files using the expected file size and offer a repair action after an inference-time checksum failure.
+- Bound stalled curl transfers and stop downloads on user cancellation or window closure, preserving partial transfers and releasing the installation lock.
+- Preserve a usable explicit translation profile when only EPUBCheck is missing, and disclose any proposed switch to the automatic profile before installation.
+
+### Changed
+
+- Extend the desktop acceptance tests and requirements traceability to cover installation, cancellation, checksum failure, and preservation of custom profiles.
+
 ## [0.9.1] - 2026-12-25 - Merge branch 'chore/hermes-workflow' into main
 
 ### Added
