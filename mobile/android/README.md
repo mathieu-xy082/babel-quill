@@ -20,9 +20,10 @@ Depuis un clone propre, sous Linux/macOS (sous Windows, remplacer `./gradlew` pa
 
 ```sh
 sdkmanager --licenses
-sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
+sdkmanager --install 'cmdline-tools;19.0' 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
 cd mobile/android
 ./gradlew --no-daemon :core:test :app:lintDebug :app:assembleDebug
+python3 -m unittest discover -s scripts -p 'test_apk_policy.py' -v
 bash scripts/verify-debug-apk.sh
 ```
 
@@ -34,9 +35,14 @@ le [catalogue](gradle/libs.versions.toml). NDK r28c (28.2.13676358) et CMake
 sert à la recette appareil et n’entre pas dans la compilation.
 
 Sortie : `app/build/outputs/apk/debug/app-debug.apk`. `verify-debug-apk.sh`
-vérifie la signature, les métadonnées et les permissions de l’APK, l’ABI
+vérifie la signature, les métadonnées, la confidentialité et l’ABI
 `arm64-v8a` seule et l’alignement ZIP et ELF à 16 Kio. Pour la vérification ELF,
 utiliser `readelf` (GNU Binutils) ou définir `READELF` vers `llvm-readelf`.
+Le contrôle de confidentialité utilise `apkanalyzer` (Command-line Tools 19.0)
+et Python 3 (bibliothèque standard, sans PDM ni dépendance applicative) sur le
+manifeste et les règles compilés. La liste blanche autorise uniquement la
+permission de niveau `signature` `org.babelquill.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
+déclarée et demandée par AndroidX pour protéger ses receivers non exportés.
 Le script affiche la taille et écrit l’empreinte à côté de l’APK. Les commandes
 permettent de reconstruire le projet depuis ses sources et versions épinglées ;
 le résultat n’est pas promis identique octet pour octet entre machines,
@@ -44,7 +50,7 @@ notamment à cause de la clé debug locale.
 
 Validation de référence sur VPS Linux x86_64 (2 vCPU, 7,8 Gio de RAM, 42 Gio
 libres au départ) : Temurin 17, SDK 36 et Build Tools 35.0.0, cinq tests JVM
-réussis et APK local de 25 796 513 octets (≈ 24,6 Mio). Le lint n’a signalé
+réussis et APK debug d’environ 25 Mo. Le lint n’a signalé
 aucune erreur ; les avertissements concernent les mises à jour des dépendances
 et le ciblage ARM64 uniquement, voulu par l’ADR. Le build debug conserve la
 bibliothèque AndroidX précompilée sans la dépouiller de ses symboles (pas de NDK).
@@ -60,7 +66,46 @@ gh run download RUN_ID --repo mathieu-xy082/babel-quill --name babel-quill-andro
 sha256sum -c app-debug.apk.sha256
 ```
 
+## Confidentialité : sauvegarde et transfert
+
+Le manifeste garde `android:allowBackup="false"`. Comme ce réglage ne bloque pas
+à lui seul le transfert appareil à appareil sur tous les modèles, les règles
+excluent explicitement les neuf domaines locaux, à la racine de chacun, dans
+`cloud-backup` et `device-transfer`. La CI contrôle les règles présentes dans
+l’APK ; elle ne qualifie pas le comportement D2D du firmware Huawei.
+M02 ne stocke aucun ouvrage ni checkpoint. Lors de leur implémentation, garder
+ces données dans le stockage privé exclu de la sauvegarde, notamment
+`noBackupFilesDir` lorsque pertinent. Voir la
+[documentation Android sur les sauvegardes](https://developer.android.com/identity/data/autobackup).
+
 ## Recette sur le Huawei P60 Pro
+
+### Installation directement sur le téléphone, sans ADB
+
+1. Dans le navigateur, connecte-toi au compte GitHub ayant accès au dépôt.
+   Depuis **Checks** de la PR, ouvre le run **Android** réussi pour le commit
+   à tester. Dans **Artifacts**, télécharge `babel-quill-android-debug`
+   (disponible 14 jours). Dans **Fichiers → Téléchargements**, extrais le ZIP.
+2. Le ZIP contient `app-debug.apk` et `app-debug.apk.sha256`. Calcule le SHA‑256
+   de l’**APK extrait**, avec un outil de confiance installé sur le téléphone
+   qui calcule les empreintes **localement**, puis compare-le à la valeur
+   publiée pour ce run dans la PR. Le fichier `.sha256` sert aussi de référence ;
+   l’ouvrir ne vérifie pas l’APK. Si l’empreinte ne correspond pas ou si tu ne
+   peux pas la vérifier, n’installe pas le fichier et utilise la recette avec
+   ordinateur ci-dessous. N’envoie pas l’APK à un service de vérification en ligne.
+3. Dans **Fichiers**, touche l’APK pour ouvrir l’installateur. Si EMUI demande
+   une permission, autorise temporairement **Fichiers** comme source
+   d’installation (le libellé dépend du firmware ; voir l’[aide Huawei](https://consumer.huawei.com/au/support/content/en-gb00696141/)),
+   puis retire cette autorisation après l’installation. Ne désactive pas les
+   protections du téléphone. Un APK debug est réservé à la recette ; n’installe
+   que celui du run GitHub officiel vérifié. En cas de conflit de signature,
+   utilise un APK de même signature ou vérifie que tu peux perdre les données
+   avant de désinstaller l’ancien build.
+4. Lance **Babel Quill Mobile** et suis la checklist ci-dessous. Cette recette
+   sans ordinateur ne relève pas l’API ni les ABI du firmware : utilise ADB
+   pour le contrôle complet.
+
+### Contrôle complet avec ADB
 
 1. Sur un ordinateur, installer les Platform Tools. Sur le téléphone, activer
    les options développeur et le débogage USB, brancher le câble et autoriser
@@ -86,12 +131,23 @@ sha256sum -c app-debug.apk.sha256
    Les builds de machines différentes peuvent avoir des signatures debug
    différentes. En cas de conflit, reprendre un APK de même signature ou
    désinstaller l’ancien build en sachant que cela efface ses données.
-3. Vérifier que « Babel Quill Mobile » s’affiche comme titre, suivi du message
-   signalant l’absence de traduction. Refaire le démarrage en mode avion ;
-   vérifier qu’aucun compte ni service Google n’est demandé. Avec le lecteur
-   d’écran installé (par ex. TalkBack), vérifier l’annonce du titre et du texte
-   sans doublon ; agrandir la police et vérifier que le contenu reste lisible
-   et défilable. Désactiver le débogage USB après la recette si inutile.
+3. Suivre la checklist ci-dessous puis désactiver le débogage USB s’il n’est
+   plus nécessaire.
+
+### Checklist sur l’appareil
+
+- [ ] L’app démarre sans erreur, avec le titre « Babel Quill Mobile » et le
+  message signalant l’absence de traduction.
+- [ ] Après fermeture complète, elle redémarre en mode avion (Wi-Fi coupé),
+  sans compte ni demande de services Google.
+- [ ] Basculer le système entre clair et sombre, app ouverte puis relancée.
+  Dans les deux modes, le fond et le texte suivent le thème ; les icônes de
+  statut et de navigation restent lisibles. Vérifier les gestes et, si
+  disponible, la navigation à trois boutons ; les barres ne masquent pas le texte.
+- [ ] Le lecteur d’écran annonce le titre puis le message, sans doublon ;
+  avec une grande taille de police, le contenu reste lisible et défilable.
+
+En cas d’échec, noter la version EMUI, le numéro de build et le message exact.
 
 Le VPS n’a pas `/dev/kvm`. Aucun émulateur ni téléphone n’est requis par la CI ;
 il n’y a pas de test instrumenté en M02 et la recette physique reste à exécuter.

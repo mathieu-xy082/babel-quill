@@ -50,6 +50,8 @@ jobs:
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
       - name: Test, lint and assemble
         run: ./gradlew --no-daemon --console=plain :core:test :app:lintDebug :app:assembleDebug
+      - name: Test APK privacy policy
+        run: python3 -m unittest discover -s scripts -p 'test_apk_policy.py' -v
       - name: Verify the debug APK
         run: bash scripts/verify-debug-apk.sh
       - name: Upload APK for review
