@@ -2,11 +2,17 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-31 - Android mobile foundation
+
 ### Added
 
 - Document the Android CPU-first MVP architecture (ADR 003), with a pinned Kotlin/Compose and llama.cpp ARM64 toolchain, offline GGUF import, and persistent translation checkpoints.
 - Add the Babel Quill Mobile roadmap (M01–M14) and requirements traceability. Define desktop/mobile data-contract parity, private atomic EPUB publication, and safe export through Android SAF.
 - Add a minimal Android debug app with a Compose launch screen for ARM64 devices (API 31+). An independent GitHub Actions workflow runs JVM tests and Android lint and publishes a signed debug APK with its checksum. No Google Play services, translation engine or model is bundled.
+### Fixed
+
+- Exclude all nine local Android backup domains from cloud backup and device transfer, and verify the packaged APK's backup policy and strict permission allowlist in CI.
+- Follow the Android system light/dark theme for the Compose launch screen and document the on-device installation and accessibility checks. Physical device validation remains pending.
 
 ## [0.10.0] - 2026-12-30 - Desktop local setup
 
