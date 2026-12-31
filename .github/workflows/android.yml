@@ -1,0 +1,65 @@
+name: Android
+
+on:
+  push:
+    paths:
+      - 'mobile/android/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'mobile/android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    name: Debug APK / JVM tests / lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: mobile/android
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Install Android SDK packages
+        run: |
+          sdk="$RUNNER_TEMP/babel-quill-android-sdk"
+          zip="$RUNNER_TEMP/babel-quill-android-tools.zip"
+          mkdir -p "$sdk/cmdline-tools"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip \
+            --output "$zip"
+          printf '%s  %s\n' 7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee "$zip" |
+            sha256sum --check
+          unzip -q "$zip" -d "$sdk/cmdline-tools"
+          mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
+          "$sdk/cmdline-tools/19.0/bin/sdkmanager" --sdk_root="$sdk" \
+            --install 'platforms;android-36' 'build-tools;35.0.0' < <(yes)
+          test -f "$sdk/platforms/android-36/android.jar"
+          test -x "$sdk/build-tools/35.0.0/apksigner"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
+      - name: Test, lint and assemble
+        run: ./gradlew --no-daemon --console=plain :core:test :app:lintDebug :app:assembleDebug
+      - name: Test APK privacy policy
+        run: python3 -m unittest discover -s scripts -p 'test_apk_policy.py' -v
+      - name: Verify the debug APK
+        run: bash scripts/verify-debug-apk.sh
+      - name: Upload APK for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: babel-quill-android-debug
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+: "${sdk:?Set ANDROID_HOME to the Android SDK path}"
+build_tools="$sdk/build-tools/35.0.0"
+apkanalyzer="$sdk/cmdline-tools/19.0/bin/apkanalyzer"
+apk=app/build/outputs/apk/debug/app-debug.apk
+apk_path="$PWD/$apk"
+readelf=${READELF:-readelf}
+
+test -s "$apk"
+"$build_tools/apksigner" verify --verbose "$apk"
+"$build_tools/zipalign" -c -P 16 4 "$apk"
+badging=$("$build_tools/aapt" dump badging "$apk")
+grep -E "^package: name='org\.babelquill\.mobile' " <<< "$badging"
+grep -Fx "sdkVersion:'31'" <<< "$badging"
+grep -Fx "targetSdkVersion:'36'" <<< "$badging"
+grep -Fx 'application-debuggable' <<< "$badging"
+grep -E "^launchable-activity: name='org\\.babelquill\\.mobile\\.MainActivity' " <<< "$badging"
+grep -Fx "native-code: 'arm64-v8a'" <<< "$badging"
+
+# Compose brings AndroidX Graphics Path. M02 has no other native payload.
+expected_library=lib/arm64-v8a/libandroidx.graphics.path.so
+entries=$(jar tf "$apk")
+test "$(grep -E '^lib/.+\.so$' <<< "$entries")" = "$expected_library"
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+(cd "$scratch" && jar xf "$apk_path" "$expected_library")
+LC_ALL=C "$readelf" -hW "$scratch/$expected_library" | grep -E 'Machine:[[:space:]]+AArch64$'
+LC_ALL=C "$readelf" -lW "$scratch/$expected_library" | awk '
+    $1 == "LOAD" { seen++; if ($NF !~ /^0x([456789a-fA-F][0-9a-fA-F]{3}|[0-9a-fA-F]{5,})$/) bad = 1 }
+    END { exit (!seen || bad) }
+'
+# Decode the packaged manifest, not just the app source: dependencies can add permissions.
+rules_file=res/xml/data_extraction_rules.xml
+rules_resource=$(LC_ALL=C "$build_tools/aapt2" dump resources "$apk" | awk '
+    $1 == "resource" { checking = ($3 == "xml/data_extraction_rules"); if (checking) print "@ref/" $2 }
+    checking && $2 == "(file)" { print $1, $3 }
+')
+rules_ref=${rules_resource%%$'\n'*}
+if [[ ! "$rules_ref" =~ ^@ref/0x[[:xdigit:]]+$ ||
+      "$rules_resource" != "$rules_ref"$'\n'"() $rules_file" ]]; then
+    printf '%s\n' 'Expected a single, default APK backup rules resource.' >&2
+    exit 1
+fi
+"$apkanalyzer" manifest print "$apk" > "$scratch/manifest.xml"
+"$apkanalyzer" resources xml --file "/$rules_file" "$apk" > "$scratch/rules.xml"
+python3 scripts/apk_policy.py "$scratch/manifest.xml" "$scratch/rules.xml" "$rules_ref"
+
+printf 'APK size: %s bytes\n' "$(wc -c < "$apk")"
+if command -v sha256sum >/dev/null 2>&1; then
+    digest=(sha256sum)
+else
+    digest=(shasum -a 256)
+fi
+(cd "$(dirname "$apk")" && "${digest[@]}" app-debug.apk | tee app-debug.apk.sha256)
