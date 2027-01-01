@@ -22,7 +22,27 @@ printf 'Verifying APK: %s\n' "$apk"
 "$build_tools/apksigner" verify --verbose "$apk"
 "$build_tools/zipalign" -c -P 16 4 "$apk"
 badging=$("$build_tools/aapt" dump badging "$apk")
-grep -E "^package: name='org\.babelquill\.mobile' " <<< "$badging"
+# Compare version metadata against the same project release used by Gradle.
+read -r expected_version expected_code < <(python3 - "$project/../../pyproject.toml" <<'PY'
+import re
+import sys
+import tomllib
+
+with open(sys.argv[1], "rb") as source:
+    version = tomllib.load(source)["project"]["version"]
+if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version):
+    raise SystemExit("Expected a numeric MAJOR.MINOR.PATCH project version")
+major, minor, patch = map(int, version.split("."))
+if not (0 <= major <= 2099 and 0 <= minor <= 999 and 0 <= patch <= 999):
+    raise SystemExit("Project version exceeds Android versionCode bounds")
+code = major * 1_000_000 + minor * 1_000 + patch
+if code <= 0:
+    raise SystemExit("Android versionCode must be positive")
+print(version, code)
+PY
+)
+grep -E "^package: name='org\.babelquill\.mobile' " <<< "$badging" |
+    grep -F "versionCode='$expected_code' versionName='$expected_version'"
 grep -Fx "sdkVersion:'31'" <<< "$badging"
 grep -Fx "targetSdkVersion:'36'" <<< "$badging"
 grep -Fx 'application-debuggable' <<< "$badging"

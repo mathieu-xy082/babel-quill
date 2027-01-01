@@ -15,6 +15,10 @@
 - Align the JVM heading patterns with Python's Unicode line-terminator semantics and extend shared parity fixtures to cover every decoded field and invalid provenance.
 - Check the exact downloaded APK without overwriting its delivered checksum. Physical SAF and firmware validation remain pending.
 
+### Changed
+
+- Derive Android versionName and versionCode from the shared project version and verify both in Android CI on version changes.
+
 ## [0.11.0] - 2026-12-31 - Android mobile foundation
 
 ### Added

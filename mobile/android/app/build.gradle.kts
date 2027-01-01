@@ -4,6 +4,21 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Keep the app and project versions aligned without invoking Python at build time.
+val projectVersion = providers.fileContents(rootProject.layout.projectDirectory.file("../../pyproject.toml"))
+    .asText.get().lineSequence()
+    .dropWhile { it.trim() != "[project]" }.drop(1)
+    .takeWhile { !it.trim().startsWith("[") }
+    .mapNotNull { Regex("""version\s*=\s*"((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"\s*""")
+        .matchEntire(it.trim())?.groupValues?.get(1) }
+    .single()
+val (major, minor, patch) = projectVersion.split(".").map(String::toInt)
+require(major in 0..2099 && minor in 0..999 && patch in 0..999) {
+    "Project version is outside Android versionCode bounds: $projectVersion"
+}
+val projectVersionCode = major * 1_000_000 + minor * 1_000 + patch
+require(projectVersionCode > 0) { "Android versionCode must be positive" }
+
 android {
     namespace = "org.babelquill.mobile"
     compileSdk = libs.versions.compile.sdk.get().toInt()
@@ -14,8 +29,8 @@ android {
         applicationId = "org.babelquill.mobile"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        versionCode = projectVersionCode
+        versionName = projectVersion
         ndk {
             abiFilters += "arm64-v8a"
         }
