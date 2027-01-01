@@ -67,12 +67,13 @@ internal fun sourceTextProfile(tag: String): JsonObject {
     return contractProfile.obj("generic_text")
 }
 
-// Java's default \\s differs from Python re; use the desktop whitespace class explicitly.
+// Python re treats only LF as a line ending for dots and anchors, independently of \s.
 internal fun sourceTextPattern(pattern: String): Regex {
     val unicodeSpace = pattern.replace("\\s", "[\\x09-\\x0d\\x1c-\\x20\\x85\\p{Z}]")
+    val lineMode = RegexOption.UNIX_LINES
     return if (unicodeSpace.startsWith("(?i)")) {
-        Regex(unicodeSpace.removePrefix("(?i)"), RegexOption.IGNORE_CASE)
-    } else Regex(unicodeSpace)
+        Regex(unicodeSpace.removePrefix("(?i)"), setOf(lineMode, RegexOption.IGNORE_CASE))
+    } else Regex(unicodeSpace, lineMode)
 }
 
 private fun promptLanguage(tag: String): String {

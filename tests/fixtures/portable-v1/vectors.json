@@ -628,6 +628,127 @@
       ],
       "value": "  Глава Посёлок",
       "error": "Expected a TXT unit"
+    },
+    {
+      "name": "extra-envelope",
+      "path": [
+        "unexpected"
+      ],
+      "value": true,
+      "error": "extra_forbidden|Unexpected or missing fields"
+    },
+    {
+      "name": "extra-metadata",
+      "path": [
+        "metadata",
+        "unexpected"
+      ],
+      "value": true,
+      "error": "extra_forbidden|Unexpected or missing fields"
+    },
+    {
+      "name": "extra-unit",
+      "path": [
+        "units",
+        0,
+        "unexpected"
+      ],
+      "value": true,
+      "error": "extra_forbidden|Unexpected or missing fields"
+    },
+    {
+      "name": "extra-location",
+      "path": [
+        "units",
+        0,
+        "source_locations",
+        0,
+        "unexpected"
+      ],
+      "value": true,
+      "error": "extra_forbidden|Unexpected or missing fields"
+    },
+    {
+      "name": "extra-revision",
+      "path": [
+        "units",
+        1,
+        "translation_revision",
+        0,
+        "unexpected"
+      ],
+      "value": true,
+      "error": "extra_forbidden|Unexpected or missing fields"
+    },
+    {
+      "name": "page-before-first",
+      "path": [
+        "units",
+        0,
+        "source_locations",
+        0,
+        "page"
+      ],
+      "value": 0,
+      "error": "page"
+    },
+    {
+      "name": "page-after-first",
+      "path": [
+        "units",
+        0,
+        "source_locations",
+        0,
+        "page"
+      ],
+      "value": 2,
+      "error": "page"
+    },
+    {
+      "name": "zero-location-order",
+      "path": [
+        "units",
+        0,
+        "source_locations",
+        0,
+        "order"
+      ],
+      "value": 0,
+      "error": "order|Expected txt provenance"
+    },
+    {
+      "name": "negative-location-order",
+      "path": [
+        "units",
+        0,
+        "source_locations",
+        0,
+        "order"
+      ],
+      "value": -1,
+      "error": "order|Expected txt provenance"
+    },
+    {
+      "name": "location-order-overflow",
+      "path": [
+        "units",
+        0,
+        "source_locations",
+        0,
+        "order"
+      ],
+      "value": 2147483648,
+      "error": "order"
+    },
+    {
+      "name": "empty-locations",
+      "path": [
+        "units",
+        0,
+        "source_locations"
+      ],
+      "value": [],
+      "error": "source_locations|Missing txt provenance"
     }
   ],
   "opaque_prompt": {
@@ -676,5 +797,70 @@
       "dialogue": false,
       "separator": "\n"
     }
-  ]
+  ],
+  "multi_location": {
+    "path": [
+      "units",
+      0,
+      "source_locations"
+    ],
+    "value": [
+      {
+        "method": "txt",
+        "page": 1,
+        "order": 7
+      },
+      {
+        "method": "txt",
+        "page": 1,
+        "order": 2
+      },
+      {
+        "method": "txt",
+        "page": 1,
+        "order": 2147483647
+      }
+    ]
+  },
+  "heading_separators": {
+    "templates": [
+      {
+        "tag": "de",
+        "chapter": "Kapitel A",
+        "section": "Teil A"
+      },
+      {
+        "tag": "ru",
+        "chapter": "ГЛАВА А",
+        "section": "ЧАСТЬ А"
+      },
+      {
+        "tag": "ja",
+        "chapter": "第一章 A",
+        "section": "第一節 A"
+      }
+    ],
+    "separators": [
+      {
+        "name": "NEL",
+        "text": "\u0085",
+        "is_line_end": false
+      },
+      {
+        "name": "LS",
+        "text": "\u2028",
+        "is_line_end": false
+      },
+      {
+        "name": "PS",
+        "text": "\u2029",
+        "is_line_end": false
+      },
+      {
+        "name": "LF",
+        "text": "\n",
+        "is_line_end": true
+      }
+    ]
+  }
 }

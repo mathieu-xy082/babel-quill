@@ -10,7 +10,7 @@ from babel_quill.contracts.portable import PortableBook, project_txt_book, xml_t
 from babel_quill.extraction.readers import extract
 from babel_quill.language_profiles import profile_for
 from babel_quill.models.document import Bibliography, Book, LanguagePair, clean_text, digest
-from babel_quill.preprocessing.normalize import normalize
+from babel_quill.preprocessing.normalize import kind_for, normalize
 from babel_quill.segmentation.segment import segment
 from babel_quill.translation.providers.hymt import completion_payload, prompt_version_for
 from babel_quill.translation.providers.hymt_languages import uses_word_spaces
@@ -77,16 +77,25 @@ def test_desktop_projection_and_generation(case, tmp_path):
     assert digest(json.dumps(payload)) == baseline["request"]
 
 
-@pytest.mark.parametrize("case", VECTORS["invalid"], ids=lambda case: case["name"])
-def test_rejects_incompatible_portable_books(case):
+def _mutated_book(case):
     value = json.loads(json.dumps(VECTORS["cases"][0]["book"]))
     path = case["path"]
     target = value
     for part in path[:-1]:
         target = target[part]
     target[path[-1]] = case["value"]
+    return value
+
+
+@pytest.mark.parametrize("case", VECTORS["invalid"], ids=lambda case: case["name"])
+def test_rejects_incompatible_portable_books(case):
     with pytest.raises(ValidationError, match=case["error"]):
-        PortableBook.model_validate(value)
+        PortableBook.model_validate(_mutated_book(case))
+
+
+def test_preserves_multiple_locations_in_given_order():
+    book = _mutated_book(VECTORS["multi_location"])
+    assert PortableBook.model_validate(book).model_dump(mode="json") == book
 
 
 @pytest.mark.parametrize("case", VECTORS["text"], ids=lambda case: case["name"])
@@ -115,6 +124,22 @@ def test_source_profiles_match_shared_vectors(case):
     assert bool(re.fullmatch(profile.chapter_pattern, case["text"])) == case["chapter"]
     assert bool(re.match(profile.dialogue_pattern, case["text"])) == case["dialogue"]
     assert profile.word_separator == case["separator"]
+
+
+@pytest.mark.parametrize(
+    "template", VECTORS["heading_separators"]["templates"], ids=lambda item: item["tag"]
+)
+@pytest.mark.parametrize(
+    "separator", VECTORS["heading_separators"]["separators"], ids=lambda item: item["name"]
+)
+def test_desktop_heading_line_terminators(template, separator):
+    profile = profile_for(template["tag"])
+    char = separator["text"]
+    for kind in ("chapter", "section"):
+        prefix = template[kind]
+        expected = "paragraph" if separator["is_line_end"] else kind
+        assert kind_for(f"{prefix}{char}B", Rules(), profile) == expected
+    assert (re.search(r"^A$", "A" + char) is not None) == separator["is_line_end"]
 
 
 def test_source_and_glossary_are_opaque_data():
