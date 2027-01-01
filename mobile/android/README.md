@@ -9,6 +9,17 @@ propre au projet, ni moteur de traduction, ni poids GGUF, ni service Google Play
 Le seul binaire natif livré provient d’AndroidX Graphics Path, une dépendance
 transitive de Compose. Voir le [choix des versions de l’ADR](../../docs/decisions/003-android-mobile.md#versions-de-départ).
 
+## Version du projet
+
+La version Android suit automatiquement `project.version` dans `pyproject.toml`,
+source de vérité commune au desktop et au mobile. Gradle lit cette valeur sans
+exécuter Python. Pour une version numérique `MAJEUR.MINEUR.CORRECTIF`, le
+`versionCode` Android vaut `MAJEUR × 1 000 000 + MINEUR × 1 000 + CORRECTIF`
+(par exemple `0.12.0` → `12000`). Les composantes mineure et corrective sont
+limitées à 999, la majeure à 2099. Ce code croît à chaque release SemVer.
+La signature debug reste indépendante de la version ; deux APK de signatures
+différentes ne s'installent pas l'un par-dessus l'autre.
+
 ## Construire et vérifier
 
 Installer un JDK 17 et les [outils en ligne de commande du SDK Android](https://developer.android.com/tools/sdkmanager).
@@ -40,7 +51,7 @@ vérifie la signature, les métadonnées, la confidentialité et l’ABI
 `arm64-v8a` seule et l’alignement ZIP et ELF à 16 Kio. Pour la vérification ELF,
 utiliser `readelf` (GNU Binutils) ou définir `READELF` vers `llvm-readelf`.
 Le contrôle de confidentialité utilise `apkanalyzer` (Command-line Tools 19.0)
-et Python 3 (bibliothèque standard, sans PDM ni dépendance applicative) sur le
+et Python 3.11+ (bibliothèque standard, sans PDM ni dépendance applicative) sur le
 manifeste et les règles compilés. La liste blanche autorise uniquement la
 permission de niveau `signature` `org.babelquill.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
 déclarée et demandée par AndroidX pour protéger ses receivers non exportés.
@@ -56,8 +67,9 @@ aucune erreur ; les avertissements concernent les mises à jour des dépendances
 et le ciblage ARM64 uniquement, voulu par l’ADR. Le build debug conserve la
 bibliothèque AndroidX précompilée sans la dépouiller de ses symboles (pas de NDK).
 
-Le workflow **Android** se déclenche sur les changements dans `mobile/android/`
-ou dans son propre YAML, et peut être lancé manuellement. Il n’est pas un check
+Le workflow **Android** se déclenche notamment sur les changements dans `mobile/android/`,
+dans les profils et fixtures partagés, dans `pyproject.toml` ou dans son propre YAML,
+et peut être lancé manuellement. Il contrôle le nom et le code de version dans l'APK. Il n’est pas un check
 requis sur `main`. Les autres workflows ne sont pas modifiés. Le job Android
 publie l’artefact `babel-quill-android-debug` avec son fichier `.sha256` pour
 14 jours. Pour une PR, choisir le run vert correspondant à son dernier commit :
