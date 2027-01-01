@@ -1,5 +1,7 @@
 # Modèle de données
 
+Le [contrat portable TXT v1](portable_contract.md) est une projection distincte des instantanés de bureau, pas un format de reprise de workspace.
+
 Les instantanés sont des objets JSON en UTF-8 avec du texte en NFC. Les sources PDF et TXT utilisent le format v1 pour le russe–français et v2 pour les autres couples. Les sources EPUB utilisent le format v3 pour l’extraction, les unités normalisées et le livre. Les schémas sont générables à partir des modèles Pydantic dans `src/babel_quill/models/document.py`, `src/babel_quill/translation/jobs.py` et `src/babel_quill/translation/budget.py`.
 
 | Fichier | Contenu |
