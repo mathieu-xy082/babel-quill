@@ -2,10 +2,18 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-01 - Local GGUF model import
+
 ### Added
 
 - Define the versioned portable TXT contract and shared desktop/JVM parity vectors for Russian–French, German–English, Japanese–English and Arabic–French. Share the Hy‑MT3 language and generation profile without changing desktop snapshots or legacy checkpoints.
 - Import the pinned Hy‑MT3 1.8B Q4_K_M GGUF from Android's system document picker. Stream size and SHA‑256 verification into private storage, preserve the previous model on failed imports, and show progress, cancellation and removal controls. No model download or inference is included.
+
+### Fixed
+
+- Keep the private GGUF model state consistent across Android screens; permit verification retries and confirmed removal after storage errors.
+- Align the JVM heading patterns with Python's Unicode line-terminator semantics and extend shared parity fixtures to cover every decoded field and invalid provenance.
+- Check the exact downloaded APK without overwriting its delivered checksum. Physical SAF and firmware validation remain pending.
 
 ## [0.11.0] - 2026-12-31 - Android mobile foundation
 
