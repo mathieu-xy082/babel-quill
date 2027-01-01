@@ -5,6 +5,7 @@
 ### Added
 
 - Define the versioned portable TXT contract and shared desktop/JVM parity vectors for Russian–French, German–English, Japanese–English and Arabic–French. Share the Hy‑MT3 language and generation profile without changing desktop snapshots or legacy checkpoints.
+- Import the pinned Hy‑MT3 1.8B Q4_K_M GGUF from Android's system document picker. Stream size and SHA‑256 verification into private storage, preserve the previous model on failed imports, and show progress, cancellation and removal controls. No model download or inference is included.
 
 ## [0.11.0] - 2026-12-31 - Android mobile foundation
 

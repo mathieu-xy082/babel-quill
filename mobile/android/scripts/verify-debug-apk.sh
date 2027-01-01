@@ -24,6 +24,10 @@ grep -Fx "native-code: 'arm64-v8a'" <<< "$badging"
 # Compose brings AndroidX Graphics Path. M02 has no other native payload.
 expected_library=lib/arm64-v8a/libandroidx.graphics.path.so
 entries=$(jar tf "$apk")
+if grep -Eiq '\.gguf$' <<< "$entries"; then
+    printf '%s\n' 'The APK must not ship GGUF weights.' >&2
+    exit 1
+fi
 test "$(grep -E '^lib/.+\.so$' <<< "$entries")" = "$expected_library"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

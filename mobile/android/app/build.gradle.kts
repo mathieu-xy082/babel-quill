@@ -40,6 +40,7 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(libs.activity.compose)
+    implementation(libs.lifecycle.viewmodel)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
