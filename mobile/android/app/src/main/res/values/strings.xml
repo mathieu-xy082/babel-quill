@@ -12,6 +12,7 @@
     <string name="model_verified">Verified model installed in private storage.</string>
     <string name="model_unknown">Could not determine whether a model is installed.</string>
     <string name="model_checking">Checking the private model…</string>
+    <string name="model_retry_verification">Retry verification</string>
     <string name="model_removing">Removing the private copy…</string>
     <string name="model_cancelling">Cancelling import…</string>
     <string name="model_progress">Import and verification: %1$d%%</string>

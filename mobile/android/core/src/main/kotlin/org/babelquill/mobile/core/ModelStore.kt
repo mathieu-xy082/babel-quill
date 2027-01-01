@@ -62,13 +62,13 @@ class ModelStore(
     private val atomicMove: (Path, Path) -> Unit = { from, to ->
         Files.move(from, to, ATOMIC_MOVE, REPLACE_EXISTING)
     },
-) {
+) : ModelStorage {
     private val active = directory.resolve("${spec.sha256}.gguf")
     private val partial = directory.resolve("incoming.part")
 
     /** Abandoned staging data is never activated. Recheck the private file after process restart. */
     @Synchronized
-    fun recover(): ModelPresence {
+    override fun recover(): ModelPresence {
         Files.deleteIfExists(partial)
         val attributes = try {
             Files.readAttributes(active, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
@@ -86,7 +86,7 @@ class ModelStore(
     }
 
     @Synchronized
-    fun importModel(open: () -> InputStream, cancellation: ImportCancellation, progress: (Long) -> Unit = {}) {
+    override fun importModel(open: () -> InputStream, cancellation: ImportCancellation, progress: (Long) -> Unit) {
         try {
             cancellation.check()
             Files.createDirectories(directory)
@@ -131,9 +131,10 @@ class ModelStore(
     }
 
     @Synchronized
-    fun remove() {
-        Files.deleteIfExists(partial)
+    override fun remove() {
+        // A staging cleanup failure must not block an explicit removal of the active copy.
         Files.deleteIfExists(active)
+        Files.deleteIfExists(partial)
     }
 
     private fun checkSpace(needed: Long) {

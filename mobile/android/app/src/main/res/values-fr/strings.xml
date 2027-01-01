@@ -11,6 +11,7 @@
     <string name="model_verified">Modèle vérifié installé dans le stockage privé.</string>
     <string name="model_unknown">Impossible de déterminer si un modèle est installé.</string>
     <string name="model_checking">Vérification du modèle privé…</string>
+    <string name="model_retry_verification">Relancer la vérification</string>
     <string name="model_removing">Suppression de la copie privée…</string>
     <string name="model_cancelling">Annulation de l’import…</string>
     <string name="model_progress">Import et vérification : %1$d %%</string>

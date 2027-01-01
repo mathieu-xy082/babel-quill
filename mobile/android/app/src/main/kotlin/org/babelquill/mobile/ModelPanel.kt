@@ -24,16 +24,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.text.NumberFormat
 import org.babelquill.mobile.core.HY_MT3_MOBILE_MODEL
 import org.babelquill.mobile.core.ModelImportError
+import org.babelquill.mobile.core.ModelOperation
 import org.babelquill.mobile.core.ModelPresence
 
 @Composable
 internal fun ModelPanel(models: ModelImportViewModel, pickModel: () -> Unit) {
-    val state = models.state
+    val state by models.state.collectAsStateWithLifecycle()
     val model = HY_MT3_MOBILE_MODEL
-    val idle = state.activity == ModelActivity.Idle
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -46,11 +47,11 @@ internal fun ModelPanel(models: ModelImportViewModel, pickModel: () -> Unit) {
         if (state.presence == ModelPresence.VERIFIED) {
             SelectionContainer { Text(stringResource(R.string.model_hash, model.sha256)) }
         }
-        val status = when (state.activity) {
-            ModelActivity.Checking -> R.string.model_checking
-            ModelActivity.Removing -> R.string.model_removing
-            ModelActivity.Cancelling -> R.string.model_cancelling
-            is ModelActivity.Copying, ModelActivity.Idle -> when (state.presence) {
+        val status = when (state.operation) {
+            ModelOperation.Checking -> R.string.model_checking
+            ModelOperation.Removing -> R.string.model_removing
+            ModelOperation.Cancelling -> R.string.model_cancelling
+            is ModelOperation.Copying, ModelOperation.Idle -> when (state.presence) {
                 ModelPresence.VERIFIED -> R.string.model_verified
                 ModelPresence.MISSING -> R.string.model_missing
                 ModelPresence.INVALID -> R.string.model_invalid
@@ -58,21 +59,24 @@ internal fun ModelPanel(models: ModelImportViewModel, pickModel: () -> Unit) {
             }
         }
         Text(stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        val copy = state.activity as? ModelActivity.Copying
+        val copy = state.operation as? ModelOperation.Copying
         if (copy != null) {
             Text(stringResource(R.string.model_progress, copy.percent))
             LinearProgressIndicator(progress = { copy.percent / 100f }, modifier = Modifier.fillMaxWidth())
             OutlinedButton(onClick = models::cancelImport) { Text(stringResource(R.string.model_cancel)) }
         }
-        Button(onClick = pickModel, enabled = idle) {
+        Button(onClick = pickModel, enabled = state.canImport) {
             Text(stringResource(if (state.presence == ModelPresence.VERIFIED) R.string.model_replace else R.string.model_import))
         }
-        if (state.presence == ModelPresence.INVALID || state.presence == ModelPresence.VERIFIED) {
-            OutlinedButton(onClick = { confirmRemove = true }, enabled = idle) {
+        if (state.canVerify) {
+            OutlinedButton(onClick = models::verifyModel) { Text(stringResource(R.string.model_retry_verification)) }
+        }
+        if (state.canRemove) {
+            OutlinedButton(onClick = { confirmRemove = true }) {
                 Text(stringResource(R.string.model_remove))
             }
         }
-        val message = if (state.pickerFailed) R.string.model_picker_error else state.error?.let(::errorText)
+        val message = state.error?.let(::errorText)
         if (message != null) {
             Text(
                 stringResource(message),
@@ -82,8 +86,15 @@ internal fun ModelPanel(models: ModelImportViewModel, pickModel: () -> Unit) {
                 } else MaterialTheme.colorScheme.error,
             )
         }
+        if (models.pickerUnavailable) {
+            Text(
+                stringResource(R.string.model_picker_error),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
-    if (confirmRemove && idle) {
+    if (confirmRemove && state.canRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(stringResource(R.string.model_remove)) },

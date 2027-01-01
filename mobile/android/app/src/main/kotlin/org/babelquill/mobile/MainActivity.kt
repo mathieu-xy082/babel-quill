@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations && modelProvider.isInitialized()) models.cancelImport()
+        if (!isChangingConfigurations && modelProvider.isInitialized()) models.stopOwnedImport()
         super.onStop()
     }
 
@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                             ModelPanel(models) {
                                 // Providers do not agree on a GGUF MIME type; verification is byte-based.
                                 try {
+                                    models.pickerOpened()
                                     pickModel.launch(arrayOf("*/*"))
                                 } catch (_: ActivityNotFoundException) {
                                     models.pickerFailed()

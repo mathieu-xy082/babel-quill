@@ -22,32 +22,73 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.babelquill.mobile.core.HY_MT3_MOBILE_MODEL
-import org.babelquill.mobile.core.ImportCancellation
 import org.babelquill.mobile.core.ModelImportError
 import org.babelquill.mobile.core.ModelImportException
-import org.babelquill.mobile.core.ModelPresence
+import org.babelquill.mobile.core.ModelSlot
 import org.babelquill.mobile.core.ModelStore
 
-internal sealed interface ModelActivity {
-    data object Checking : ModelActivity
-    data object Idle : ModelActivity
-    data object Removing : ModelActivity
-    data object Cancelling : ModelActivity
-    data class Copying(val percent: Int) : ModelActivity
-}
-
-internal data class ModelUiState(
-    val presence: ModelPresence? = null,
-    val activity: ModelActivity = ModelActivity.Checking,
-    val error: ModelImportError? = null,
-    val pickerFailed: Boolean = false,
-)
-
 class ModelImportViewModel(application: Application) : AndroidViewModel(application) {
-    private val main = Handler(Looper.getMainLooper())
+    private val slot = sharedSlot(application)
+    private val owner = Any()
     private val resolver = application.contentResolver
-    private val store by lazy {
-        ModelStore(
+    val state = slot.state
+    internal var pickerUnavailable by mutableStateOf(false)
+        private set
+
+    @MainThread
+    fun pickerFailed() { pickerUnavailable = true }
+
+    @MainThread
+    fun pickerOpened() { pickerUnavailable = false }
+
+    @MainThread
+    fun importModel(uri: Uri) {
+        val source = DocumentImport()
+        slot.importModel(owner, {
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT) {
+                throw ModelImportException(ModelImportError.ACCESS_DENIED)
+            }
+            source.open(resolver, uri)
+        }, source::abortRead)
+    }
+
+    @MainThread
+    fun cancelImport() = slot.cancelImport()
+
+    @MainThread
+    fun verifyModel() {
+        pickerUnavailable = false
+        slot.verifyModel()
+    }
+
+    @MainThread
+    fun removeModel() {
+        pickerUnavailable = false
+        slot.removeModel()
+    }
+
+    // The ViewModel survives configuration changes, so the owner survives rotation too.
+    @MainThread
+    fun stopOwnedImport() = slot.cancelImport(owner)
+
+    override fun onCleared() = stopOwnedImport()
+
+    private companion object {
+        // All Activities in this process observe the same slot; never store the Activity or its URI here.
+        var slot: ModelSlot? = null
+
+        @MainThread
+        fun sharedSlot(application: Application): ModelSlot = slot ?: run {
+            val main = Handler(Looper.getMainLooper())
+            ModelSlot(
+                storageFactory = { privateStore(application) },
+                spec = HY_MT3_MOBILE_MODEL,
+                worker = Executors.newSingleThreadExecutor { Thread(it, "model-store") },
+                ui = { main.post(it) },
+            ).also { slot = it }
+        }
+
+        fun privateStore(application: Application) = ModelStore(
             application.noBackupFilesDir.resolve("models").toPath(),
             HY_MT3_MOBILE_MODEL,
             availableBytes = { path ->
@@ -66,113 +107,10 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
             },
         )
     }
-    private var running: DocumentImport? = null
-    private var cleared = false
-    internal var state by mutableStateOf(ModelUiState())
-        private set
-
-    init {
-        worker.execute {
-            val result = runCatching { store.recover() }
-            publish {
-                state = ModelUiState(
-                    presence = result.getOrNull(),
-                    activity = ModelActivity.Idle,
-                    error = if (result.isFailure) ModelImportError.STORAGE_IO else null,
-                )
-            }
-        }
-    }
-
-    @MainThread
-    fun pickerFailed() {
-        if (state.activity == ModelActivity.Idle) state = state.copy(error = null, pickerFailed = true)
-    }
-
-    @MainThread
-    fun importModel(uri: Uri) {
-        if (state.activity != ModelActivity.Idle) return
-        if (uri.scheme != ContentResolver.SCHEME_CONTENT) {
-            state = state.copy(error = ModelImportError.ACCESS_DENIED, pickerFailed = false)
-            return
-        }
-        val job = DocumentImport()
-        running = job
-        val previous = state.presence
-        state = state.copy(activity = ModelActivity.Copying(0), error = null, pickerFailed = false)
-        worker.execute {
-            var lastPercent = 0
-            val error = try {
-                store.importModel({ job.open(resolver, uri) }, job.token) { bytes ->
-                    val percent = (bytes * 100 / HY_MT3_MOBILE_MODEL.sizeBytes).toInt()
-                    if (percent != lastPercent) {
-                        lastPercent = percent
-                        publish {
-                            if (running === job && state.activity is ModelActivity.Copying) {
-                                state = state.copy(activity = ModelActivity.Copying(percent))
-                            }
-                        }
-                    }
-                }
-                null
-            } catch (failure: ModelImportException) {
-                failure.reason
-            } catch (_: IOException) {
-                ModelImportError.STORAGE_IO
-            } catch (_: SecurityException) {
-                ModelImportError.STORAGE_IO
-            }
-            publish {
-                running = null
-                state = ModelUiState(
-                    presence = if (error == null) ModelPresence.VERIFIED else previous,
-                    activity = ModelActivity.Idle,
-                    error = error,
-                )
-            }
-        }
-    }
-
-    @MainThread
-    fun cancelImport() {
-        if (running?.cancel() == true) state = state.copy(activity = ModelActivity.Cancelling)
-    }
-
-    @MainThread
-    fun removeModel() {
-        if (state.activity != ModelActivity.Idle || state.presence == ModelPresence.MISSING) return
-        val previous = state.presence
-        state = state.copy(activity = ModelActivity.Removing, error = null, pickerFailed = false)
-        worker.execute {
-            val removed = runCatching { store.remove() }.isSuccess
-            publish {
-                state = ModelUiState(
-                    presence = if (removed) ModelPresence.MISSING else previous,
-                    activity = ModelActivity.Idle,
-                    error = if (removed) null else ModelImportError.STORAGE_IO,
-                )
-            }
-        }
-    }
-
-    private fun publish(update: () -> Unit) {
-        main.post { if (!cleared) update() }
-    }
-
-    override fun onCleared() {
-        cleared = true
-        running?.cancel()
-    }
-
-    private companion object {
-        // A newly opened Activity must not recover staging before an old worker exits.
-        val worker = Executors.newSingleThreadExecutor { Thread(it, "model-store") }
-    }
 }
 
 /** A short-lived read grant only. Never persist the URI or use provider names, paths or sizes. */
 private class DocumentImport {
-    val token = ImportCancellation()
     private val signal = CancellationSignal()
     private val cancelled = AtomicBoolean()
     private val stream = AtomicReference<InputStream?>()
@@ -205,14 +143,12 @@ private class DocumentImport {
         }
     }
 
-    fun cancel(): Boolean {
-        if (!token.cancel()) return false
+    fun abortRead() {
         cancelled.set(true)
         // Both provider calls can block; neither belongs on the main thread.
         Thread({
             runCatching { stream.getAndSet(null)?.close() }
             runCatching { signal.cancel() }
         }, "model-import-cancel").start()
-        return true
     }
 }

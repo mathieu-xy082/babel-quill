@@ -67,6 +67,10 @@ gh run download RUN_ID --repo mathieu-xy082/babel-quill --name babel-quill-andro
 sha256sum -c app-debug.apk.sha256
 ```
 
+Pour contrôler aussi le manifeste et la signature de cet artefact, passer le
+chemin de l’APK extrait à `scripts/verify-debug-apk.sh`. Avec un chemin explicite,
+le script affiche l’empreinte sans réécrire le fichier `.sha256` téléchargé.
+
 ## Confidentialité : sauvegarde et transfert
 
 Le manifeste garde `android:allowBackup="false"`. Comme ce réglage ne bloque pas
@@ -165,15 +169,13 @@ déjà présente. Garder une marge pour le système.
    **Importer un GGUF local** et sélectionner le fichier dans le sélecteur
    Android. Aucune permission générale de stockage ne doit être demandée.
 2. Vérifier la progression, puis le statut **Modèle vérifié installé**, le nom,
-   la taille et le SHA-256 affichés. Pivoter le téléphone pendant une copie
-   pour vérifier que l’état reste visible. Quitter et relancer : l’app revérifie
-   la copie privée par taille et SHA-256 avant d’afficher le statut vérifié.
+   la taille et le SHA-256 affichés. Après un redémarrage du processus, l’app
+   revérifie la copie privée par taille et SHA-256 avant d’afficher le statut vérifié.
 3. Modèle vérifié en place, tenter un réimport avec un petit fichier fictif :
    il doit être refusé pour taille incorrecte. Retenter avec le bon fichier et
    annuler pendant la copie ; vérifier que le modèle actif reste affiché. On peut
-   aussi quitter l’app ou l’arrêter pendant un réimport, puis vérifier après
-   relance que le fichier partiel n’a pas été activé. Si la copie finit trop vite,
-   noter les scénarios non exercés au lieu de déclarer l’annulation testée.
+   aussi l’arrêter de force pendant un réimport, puis vérifier après relance
+   que le fichier partiel n’a pas été activé.
 4. Si l’espace libre est déjà inférieur à la taille du poids, tenter un
    réimport : l’app doit signaler le manque d’espace et garder le modèle actif.
    Ne pas saturer volontairement le téléphone ; ce cas est couvert en JVM.
@@ -184,6 +186,46 @@ déjà présente. Garder une marge pour le système.
    vérifier que le modèle reste installé. Recommencer puis confirmer le retrait :
    le statut doit revenir à **Aucun modèle local installé** et l’original doit
    rester dans Téléchargements.
+
+### Rotation, verrouillage et arrière-plan
+
+Partir d’un modèle vérifié et lancer un nouveau réimport pour chaque essai :
+
+1. **Rotation :** activer la rotation automatique avant l’essai. Pendant que
+   le pourcentage progresse, passer de portrait à paysage puis revenir. Le
+   même import doit continuer, sans redémarrage de la copie ni annulation.
+2. **Verrouillage :** pendant la copie, verrouiller l’écran avec le bouton
+   d’alimentation, puis déverrouiller et revenir dans l’app. Si le verrouillage
+   arrête l’Activity qui a lancé l’import (`onStop`), il doit demander
+   l’annulation ; attendre le message **Import annulé** et vérifier que le
+   modèle actif est toujours affiché. Noter tout comportement différent du firmware.
+3. **Arrière-plan :** pendant un autre réimport, appuyer sur Accueil ou ouvrir
+   une autre application plein écran, puis revenir. Attendre **Import annulé**
+   et vérifier que le modèle actif est conservé et qu’un nouvel import est possible.
+
+Relever le pourcentage avant chaque action. Si la validation est déjà entrée
+dans l’activation atomique, l’import peut réussir malgré l’action. Si le
+fournisseur bloque la lecture, **Annulation de l’import…** peut persister
+jusqu’au déblocage. Noter ces cas et retenter si possible, sans les compter
+comme annulations observées.
+
+### Deux instances de l’écran (avec ADB)
+
+Avec un modèle vérifié, lancer un deuxième écran dans une tâche distincte :
+
+```sh
+adb shell am start -n org.babelquill.mobile/.MainActivity -f 0x18000000
+adb shell dumpsys activity activities
+```
+
+Vérifier que le système affiche deux entrées `MainActivity` dans deux tâches.
+Retirer le modèle dans la seconde instance, puis revenir à la première via
+les applications récentes : elle doit afficher **Aucun modèle local installé**,
+sans l’empreinte vérifiée, même après un nouvel import rejeté pour taille
+incorrecte. Si le firmware ne crée pas de deuxième tâche, noter ce test comme
+non exercé. En cas d’état indéterminé sur un appareil, essayer **Relancer la
+vérification** ou confirmer **Retirer le modèle privé** ; ne pas provoquer de
+panne de stockage sur le téléphone pour les besoins de cette recette.
 
 La lecture SAF utilise un accès temporaire à un seul document. Le sélecteur
 demande une source locale ; le fournisseur reste responsable de sa réponse.
@@ -198,7 +240,10 @@ signal d’annulation et l’app tente de fermer la lecture en cours. Un fournis
 bloqué peut retarder le retour et le nettoyage ; une activation déjà engagée
 n’est pas annulée. Après arrêt forcé, le prochain lancement nettoie le fichier
 partiel sans le promouvoir. Aucun chemin ni URI sélectionné n’est journalisé
-ou conservé par l’app.
+ou conservé par l’app. Toutes les instances de l’écran observent le même état
+dans le processus ; un arrêt hors rotation ne demande l’annulation que pour
+l’instance qui a lancé l’import. Une erreur de vérification ne donne pas le
+statut vérifié et permet de relancer le contrôle ou de retirer la copie privée.
 
 Les tests JVM simulent notamment une empreinte erronée, une révocation d’accès
 et le manque d’espace. Aucun téléphone ni émulateur n’a été utilisé pour cette
