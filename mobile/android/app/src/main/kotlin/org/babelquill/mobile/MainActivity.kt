@@ -1,10 +1,14 @@
 package org.babelquill.mobile
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,9 +26,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import org.babelquill.mobile.core.isMobileTarget
 
 class MainActivity : ComponentActivity() {
+    private val modelProvider = lazy { ViewModelProvider(this)[ModelImportViewModel::class.java] }
+    private val models by modelProvider
+    private val pickModel = registerForActivityResult(LocalDocument()) { uri ->
+        if (uri != null) models.importModel(uri)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations && modelProvider.isInitialized()) models.stopOwnedImport()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -58,9 +74,28 @@ class MainActivity : ComponentActivity() {
                             },
                             style = MaterialTheme.typography.bodyLarge,
                         )
+                        if (supported) {
+                            ModelPanel(models) {
+                                // Providers do not agree on a GGUF MIME type; verification is byte-based.
+                                try {
+                                    models.pickerOpened()
+                                    pickModel.launch(arrayOf("*/*"))
+                                } catch (_: ActivityNotFoundException) {
+                                    models.pickerFailed()
+                                } catch (_: SecurityException) {
+                                    models.pickerFailed()
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private class LocalDocument : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>): Intent =
+        super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
 }

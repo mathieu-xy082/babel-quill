@@ -1,6 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Babel Quill Mobile</string>
-    <string name="startup_ready">Android starter build. No translation features yet.</string>
+    <string name="startup_ready">Translation is not available in this build.</string>
     <string name="startup_unsupported">This build targets ARM64 devices with Android API %1$d or later.</string>
+    <string name="model_heading">Local GGUF model</string>
+    <string name="model_expected">Compatible file: %1$s</string>
+    <string name="model_size">Expected size: %1$s bytes</string>
+    <string name="model_hash">Verified SHA-256: %1$s</string>
+    <string name="model_missing">No local model installed.</string>
+    <string name="model_invalid">The private copy is no longer valid. Reimport or remove it.</string>
+    <string name="model_verified">Verified model installed in private storage.</string>
+    <string name="model_unknown">Could not determine whether a model is installed.</string>
+    <string name="model_checking">Checking the private model…</string>
+    <string name="model_retry_verification">Retry verification</string>
+    <string name="model_removing">Removing the private copy…</string>
+    <string name="model_cancelling">Cancelling import…</string>
+    <string name="model_progress">Import and verification: %1$d%%</string>
+    <string name="model_import">Import a local GGUF</string>
+    <string name="model_replace">Reimport a local GGUF</string>
+    <string name="model_cancel">Cancel</string>
+    <string name="model_remove">Remove the private model</string>
+    <string name="model_remove_confirm">Remove</string>
+    <string name="model_remove_message">Only the private copy will be removed. The original document will not be changed.</string>
+    <string name="model_picker_error">The Android document picker could not be opened.</string>
+    <string name="model_error_size">The file has the wrong size. Select the complete supported GGUF.</string>
+    <string name="model_error_hash">The SHA-256 does not match the supported model. The import was rejected.</string>
+    <string name="model_cancelled">Import cancelled. Any previously verified model was kept.</string>
+    <string name="model_error_space">Not enough free space for a full private copy. Free space and retry.</string>
+    <string name="model_error_access">Access was denied or revoked. Select the file again.</string>
+    <string name="model_error_source">Could not read the file. Check that it is still available locally, then select it again.</string>
+    <string name="model_error_storage">Could not access private storage. Retry; no unverified model was activated.</string>
 </resources>

@@ -1,9 +1,10 @@
 # Babel Quill Mobile — Android
 
-M02 livre un écran de démarrage Compose, sans traduction, import ni export.
+Le jalon M04 ajoute l’import et le retrait d’un modèle GGUF local à l’écran Compose.
+L’application ne traduit pas encore et n’importe ni n’exporte de livres.
 Le projet Gradle est indépendant de Python et de la CI desktop. `:app` contient
 l’interface Android ; `:core` est un module Kotlin/JVM sans dépendance Android.
-Le module natif `:engine-llama` sera créé lors de M05 : M02 n’ajoute ni JNI
+Le module natif `:engine-llama` sera créé lors de M05 : M04 n’ajoute ni JNI
 propre au projet, ni moteur de traduction, ni poids GGUF, ni service Google Play.
 Le seul binaire natif livré provient d’AndroidX Graphics Path, une dépendance
 transitive de Compose. Voir le [choix des versions de l’ADR](../../docs/decisions/003-android-mobile.md#versions-de-départ).
@@ -31,7 +32,7 @@ Le wrapper Gradle 8.13 vérifie la somme SHA-256 de sa distribution. AGP 8.11.1,
 Kotlin et le plugin Compose Compiler 2.2.21, le BOM Compose 2025.10.01, les
 Build Tools 35.0.0 et les API 31 (min) / 36 (compile et cible) sont épinglés dans
 le [catalogue](gradle/libs.versions.toml). NDK r28c (28.2.13676358) et CMake
-3.22.1 sont réservés au jalon natif ; ne pas les installer pour M02. `platform-tools`
+3.22.1 sont réservés au jalon natif ; ne pas les installer pour M04. `platform-tools`
 sert à la recette appareil et n’entre pas dans la compilation.
 
 Sortie : `app/build/outputs/apk/debug/app-debug.apk`. `verify-debug-apk.sh`
@@ -66,6 +67,10 @@ gh run download RUN_ID --repo mathieu-xy082/babel-quill --name babel-quill-andro
 sha256sum -c app-debug.apk.sha256
 ```
 
+Pour contrôler aussi le manifeste et la signature de cet artefact, passer le
+chemin de l’APK extrait à `scripts/verify-debug-apk.sh`. Avec un chemin explicite,
+le script affiche l’empreinte sans réécrire le fichier `.sha256` téléchargé.
+
 ## Confidentialité : sauvegarde et transfert
 
 Le manifeste garde `android:allowBackup="false"`. Comme ce réglage ne bloque pas
@@ -73,7 +78,7 @@ Le manifeste garde `android:allowBackup="false"`. Comme ce réglage ne bloque pa
 excluent explicitement les neuf domaines locaux, à la racine de chacun, dans
 `cloud-backup` et `device-transfer`. La CI contrôle les règles présentes dans
 l’APK ; elle ne qualifie pas le comportement D2D du firmware Huawei.
-M02 ne stocke aucun ouvrage ni checkpoint. Lors de leur implémentation, garder
+M04 ne stocke aucun ouvrage ni checkpoint. Lors de leur implémentation, garder
 ces données dans le stockage privé exclu de la sauvegarde, notamment
 `noBackupFilesDir` lorsque pertinent. Voir la
 [documentation Android sur les sauvegardes](https://developer.android.com/identity/data/autobackup).
@@ -149,6 +154,98 @@ ces données dans le stockage privé exclu de la sauvegarde, notamment
 
 En cas d’échec, noter la version EMUI, le numéro de build et le message exact.
 
-Le VPS n’a pas `/dev/kvm`. Aucun émulateur ni téléphone n’est requis par la CI ;
-il n’y a pas de test instrumenté en M02 et la recette physique reste à exécuter.
-La compilation et la validation statique ne qualifient pas le firmware réel.
+## Recette M04 — import du GGUF local
+
+Le seul modèle accepté est [le fichier officiel Tencent de la révision épinglée](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf) :
+`Hy-MT3-1.8B-Q4_K_M.gguf`, **1 348 432 160 octets**, SHA-256
+`bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942`.
+Récupérer le fichier en dehors de Babel Quill et le copier dans **Téléchargements**
+sur le téléphone ; l’application ne télécharge rien. Prévoir **au moins 1,35 Go
+libre en plus** du fichier source et, en cas de réimport, de toute copie privée
+déjà présente. Garder une marge pour le système.
+
+1. Installer l’APK de la PR, relever le modèle et la version du firmware, puis
+   activer le mode avion (Wi-Fi coupé). Dans **Modèle GGUF local**, toucher
+   **Importer un GGUF local** et sélectionner le fichier dans le sélecteur
+   Android. Aucune permission générale de stockage ne doit être demandée.
+2. Vérifier la progression, puis le statut **Modèle vérifié installé**, le nom,
+   la taille et le SHA-256 affichés. Après un redémarrage du processus, l’app
+   revérifie la copie privée par taille et SHA-256 avant d’afficher le statut vérifié.
+3. Modèle vérifié en place, tenter un réimport avec un petit fichier fictif :
+   il doit être refusé pour taille incorrecte. Retenter avec le bon fichier et
+   annuler pendant la copie ; vérifier que le modèle actif reste affiché. On peut
+   aussi l’arrêter de force pendant un réimport, puis vérifier après relance
+   que le fichier partiel n’a pas été activé.
+4. Si l’espace libre est déjà inférieur à la taille du poids, tenter un
+   réimport : l’app doit signaler le manque d’espace et garder le modèle actif.
+   Ne pas saturer volontairement le téléphone ; ce cas est couvert en JVM.
+   Un refus d’accès du fournisseur doit donner un diagnostic invitant à
+   resélectionner le document. Un fournisseur qui interrompt le flux peut
+   signaler une erreur de lecture plutôt qu’un refus explicite.
+5. Toucher **Retirer le modèle privé**, annuler dans la boîte de dialogue et
+   vérifier que le modèle reste installé. Recommencer puis confirmer le retrait :
+   le statut doit revenir à **Aucun modèle local installé** et l’original doit
+   rester dans Téléchargements.
+
+### Rotation, verrouillage et arrière-plan
+
+Partir d’un modèle vérifié et lancer un nouveau réimport pour chaque essai :
+
+1. **Rotation :** activer la rotation automatique avant l’essai. Pendant que
+   le pourcentage progresse, passer de portrait à paysage puis revenir. Le
+   même import doit continuer, sans redémarrage de la copie ni annulation.
+2. **Verrouillage :** pendant la copie, verrouiller l’écran avec le bouton
+   d’alimentation, puis déverrouiller et revenir dans l’app. Si le verrouillage
+   arrête l’Activity qui a lancé l’import (`onStop`), il doit demander
+   l’annulation ; attendre le message **Import annulé** et vérifier que le
+   modèle actif est toujours affiché. Noter tout comportement différent du firmware.
+3. **Arrière-plan :** pendant un autre réimport, appuyer sur Accueil ou ouvrir
+   une autre application plein écran, puis revenir. Attendre **Import annulé**
+   et vérifier que le modèle actif est conservé et qu’un nouvel import est possible.
+
+Relever le pourcentage avant chaque action. Si la validation est déjà entrée
+dans l’activation atomique, l’import peut réussir malgré l’action. Si le
+fournisseur bloque la lecture, **Annulation de l’import…** peut persister
+jusqu’au déblocage. Noter ces cas et retenter si possible, sans les compter
+comme annulations observées.
+
+### Deux instances de l’écran (avec ADB)
+
+Avec un modèle vérifié, lancer un deuxième écran dans une tâche distincte :
+
+```sh
+adb shell am start -n org.babelquill.mobile/.MainActivity -f 0x18000000
+adb shell dumpsys activity activities
+```
+
+Vérifier que le système affiche deux entrées `MainActivity` dans deux tâches.
+Retirer le modèle dans la seconde instance, puis revenir à la première via
+les applications récentes : elle doit afficher **Aucun modèle local installé**,
+sans l’empreinte vérifiée, même après un nouvel import rejeté pour taille
+incorrecte. Si le firmware ne crée pas de deuxième tâche, noter ce test comme
+non exercé. En cas d’état indéterminé sur un appareil, essayer **Relancer la
+vérification** ou confirmer **Retirer le modèle privé** ; ne pas provoquer de
+panne de stockage sur le téléphone pour les besoins de cette recette.
+
+La lecture SAF utilise un accès temporaire à un seul document. Le sélecteur
+demande une source locale ; le fournisseur reste responsable de sa réponse.
+Le nom, le chemin, le type et la taille déclarée par la source ne sont pas
+utilisés comme preuves. Le travail hors UI copie et hache par blocs de 64 Kio
+dans `noBackupFilesDir/models/`. Le fichier partiel est dans le même dossier que
+la copie active ; après contrôle de la taille et du SHA-256, synchronisation
+du fichier et fermeture de la source, un renommage atomique le publie. Il n’y
+a ni remplacement non atomique de secours ni reprise d’un fichier partiel.
+Une annulation acceptée empêche toute activation ; l’ouverture SAF reçoit un
+signal d’annulation et l’app tente de fermer la lecture en cours. Un fournisseur
+bloqué peut retarder le retour et le nettoyage ; une activation déjà engagée
+n’est pas annulée. Après arrêt forcé, le prochain lancement nettoie le fichier
+partiel sans le promouvoir. Aucun chemin ni URI sélectionné n’est journalisé
+ou conservé par l’app. Toutes les instances de l’écran observent le même état
+dans le processus ; un arrêt hors rotation ne demande l’annulation que pour
+l’instance qui a lancé l’import. Une erreur de vérification ne donne pas le
+statut vérifié et permet de relancer le contrôle ou de retirer la copie privée.
+
+Les tests JVM simulent notamment une empreinte erronée, une révocation d’accès
+et le manque d’espace. Aucun téléphone ni émulateur n’a été utilisé pour cette
+validation ; la recette SAF du Huawei avec le vrai poids et le comportement de
+son fournisseur restent à vérifier. Aucune inférence ne fait partie de M04.

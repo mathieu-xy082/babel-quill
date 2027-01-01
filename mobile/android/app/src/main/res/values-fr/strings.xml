@@ -1,5 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="startup_ready">Version de démarrage Android. La traduction n’est pas encore disponible.</string>
+    <string name="startup_ready">La traduction n’est pas encore disponible dans cette version.</string>
     <string name="startup_unsupported">Cette version cible les appareils ARM64 à partir de l’API Android %1$d.</string>
+    <string name="model_heading">Modèle GGUF local</string>
+    <string name="model_expected">Fichier compatible : %1$s</string>
+    <string name="model_size">Taille attendue : %1$s octets</string>
+    <string name="model_hash">SHA-256 vérifié : %1$s</string>
+    <string name="model_missing">Aucun modèle local installé.</string>
+    <string name="model_invalid">La copie privée n’est plus valide. Réimporte-la ou retire-la.</string>
+    <string name="model_verified">Modèle vérifié installé dans le stockage privé.</string>
+    <string name="model_unknown">Impossible de déterminer si un modèle est installé.</string>
+    <string name="model_checking">Vérification du modèle privé…</string>
+    <string name="model_retry_verification">Relancer la vérification</string>
+    <string name="model_removing">Suppression de la copie privée…</string>
+    <string name="model_cancelling">Annulation de l’import…</string>
+    <string name="model_progress">Import et vérification : %1$d %%</string>
+    <string name="model_import">Importer un GGUF local</string>
+    <string name="model_replace">Réimporter un GGUF local</string>
+    <string name="model_cancel">Annuler</string>
+    <string name="model_remove">Retirer le modèle privé</string>
+    <string name="model_remove_confirm">Retirer</string>
+    <string name="model_remove_message">Seule la copie privée sera retirée. Le fichier d’origine restera intact.</string>
+    <string name="model_picker_error">Impossible d’ouvrir le sélecteur de documents Android.</string>
+    <string name="model_error_size">La taille est incorrecte. Sélectionne le fichier GGUF compatible complet.</string>
+    <string name="model_error_hash">Le SHA-256 ne correspond pas au modèle attendu. L’import a été refusé.</string>
+    <string name="model_cancelled">Import annulé. Le modèle précédemment vérifié, s’il existe, a été conservé.</string>
+    <string name="model_error_space">Espace insuffisant pour une copie privée complète. Libère de la place puis réessaie.</string>
+    <string name="model_error_access">Accès refusé ou révoqué. Sélectionne à nouveau le fichier.</string>
+    <string name="model_error_source">Impossible de lire le fichier. Vérifie qu’il est toujours disponible localement, puis sélectionne-le à nouveau.</string>
+    <string name="model_error_storage">Impossible d’accéder au stockage privé. Réessaie ; aucun modèle non vérifié n’a été activé.</string>
 </resources>
