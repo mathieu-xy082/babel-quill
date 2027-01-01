@@ -50,12 +50,20 @@ jobs:
           unzip -q "$zip" -d "$sdk/cmdline-tools"
           mv "$sdk/cmdline-tools/cmdline-tools" "$sdk/cmdline-tools/19.0"
           "$sdk/cmdline-tools/19.0/bin/sdkmanager" --sdk_root="$sdk" \
-            --install 'platforms;android-36' 'build-tools;35.0.0' < <(yes)
+            --install 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' < <(yes)
           test -f "$sdk/platforms/android-36/android.jar"
           test -x "$sdk/build-tools/35.0.0/apksigner"
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
       - name: Test, lint and assemble
-        run: ./gradlew --no-daemon --console=plain :core:test :app:lintDebug :app:assembleDebug
+        run: ./gradlew --no-daemon --console=plain :core:test :engine-llama:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Smoke test JNI on the host with synthetic weights
+        run: |
+          host="$RUNNER_TEMP/babel-quill-jni-host"
+          cmake="$ANDROID_HOME/cmake/3.22.1/bin/cmake"
+          "$cmake" -G Ninja -S engine-llama/src/main/cpp -B "$host" \
+            -DCMAKE_MAKE_PROGRAM="$ANDROID_HOME/cmake/3.22.1/bin/ninja" -DCMAKE_BUILD_TYPE=Release
+          "$cmake" --build "$host" --parallel 2 --target babel_quill_llama
+          bash scripts/smoke-jni-host.sh "$host/libbabel_quill_llama.so"
       - name: Test APK privacy policy
         run: python3 -m unittest discover -s scripts -p 'test_apk_policy.py' -v
       - name: Verify the debug APK

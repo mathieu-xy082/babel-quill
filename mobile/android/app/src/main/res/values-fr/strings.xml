@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="startup_ready">La traduction n’est pas encore disponible dans cette version.</string>
+    <string name="startup_ready">Traduction hors ligne d’un segment avec un modèle vérifié.</string>
     <string name="startup_unsupported">Cette version cible les appareils ARM64 à partir de l’API Android %1$d.</string>
     <string name="model_heading">Modèle GGUF local</string>
     <string name="model_expected">Fichier compatible : %1$s</string>
@@ -29,4 +29,20 @@
     <string name="model_error_access">Accès refusé ou révoqué. Sélectionne à nouveau le fichier.</string>
     <string name="model_error_source">Impossible de lire le fichier. Vérifie qu’il est toujours disponible localement, puis sélectionne-le à nouveau.</string>
     <string name="model_error_storage">Impossible d’accéder au stockage privé. Réessaie ; aucun modèle non vérifié n’a été activé.</string>
+    <string name="engine_heading">Traduction locale · russe vers français</string>
+    <string name="engine_input">Texte russe</string>
+    <string name="engine_run">Traduire sur CPU</string>
+    <string name="engine_loading">Chargement du modèle privé…</string>
+    <string name="engine_translating">Traduction en cours…</string>
+    <string name="engine_complete">Traduction terminée.</string>
+    <string name="engine_limited">Limite de sortie atteinte. Le texte est incomplet.</string>
+    <string name="engine_cancelled">Traduction annulée.</string>
+    <string name="engine_context">Le texte et le budget de sortie dépassent le contexte de 2 048 tokens. Raccourcis le texte.</string>
+    <string name="engine_load_error">Impossible de charger le modèle local vérifié.</string>
+    <string name="engine_failed">La traduction locale a échoué.</string>
+    <string name="engine_identity">%1$s · %2$s\n%3$s</string>
+    <string name="engine_load_ms">Chargement : %1$s ms</string>
+    <string name="engine_tokens">Prompt : %1$d tokens · sortie : %2$d tokens</string>
+    <string name="engine_timing">TTFT : %1$s ms · génération : %2$s tokens/s</string>
+    <string name="engine_n_a">N/D</string>
 </resources>

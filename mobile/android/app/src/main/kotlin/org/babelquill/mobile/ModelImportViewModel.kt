@@ -31,6 +31,7 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
     private val slot = sharedSlot(application)
     private val owner = Any()
     private val resolver = application.contentResolver
+    private val application = application
     val state = slot.state
     internal var pickerUnavailable by mutableStateOf(false)
         private set
@@ -71,6 +72,13 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
     @MainThread
     fun stopOwnedImport() = slot.cancelImport(owner)
 
+    @MainThread
+    internal fun useVerifiedCopy(): Pair<java.nio.file.Path, AutoCloseable>? =
+        slot.acquireVerifiedModel()?.let { lease ->
+            // Exactly the private location used by the M04 store, not a document URI.
+            privateModelDirectory(application).resolve("${HY_MT3_MOBILE_MODEL.sha256}.gguf") to lease
+        }
+
     override fun onCleared() = stopOwnedImport()
 
     private companion object {
@@ -88,8 +96,10 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
             ).also { slot = it }
         }
 
+        fun privateModelDirectory(application: Application) = application.noBackupFilesDir.resolve("models").toPath()
+
         fun privateStore(application: Application) = ModelStore(
-            application.noBackupFilesDir.resolve("models").toPath(),
+            privateModelDirectory(application),
             HY_MT3_MOBILE_MODEL,
             availableBytes = { path ->
                 try {

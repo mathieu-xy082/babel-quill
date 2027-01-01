@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                                     models.pickerFailed()
                                 }
                             }
+                            InferencePanel(models)
                         }
                     }
                 }

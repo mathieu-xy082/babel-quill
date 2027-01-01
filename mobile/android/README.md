@@ -1,24 +1,10 @@
 # Babel Quill Mobile — Android
 
-Le jalon M04 ajoute l’import et le retrait d’un modèle GGUF local à l’écran Compose.
-L’application ne traduit pas encore et n’importe ni n’exporte de livres.
-Le projet Gradle est indépendant de Python et de la CI desktop. `:app` contient
-l’interface Android ; `:core` est un module Kotlin/JVM sans dépendance Android.
-Le module natif `:engine-llama` sera créé lors de M05 : M04 n’ajoute ni JNI
-propre au projet, ni moteur de traduction, ni poids GGUF, ni service Google Play.
-Le seul binaire natif livré provient d’AndroidX Graphics Path, une dépendance
-transitive de Compose. Voir le [choix des versions de l’ADR](../../docs/decisions/003-android-mobile.md#versions-de-départ).
-
-## Version du projet
-
-La version Android suit automatiquement `project.version` dans `pyproject.toml`,
-source de vérité commune au desktop et au mobile. Gradle lit cette valeur sans
-exécuter Python. Pour une version numérique `MAJEUR.MINEUR.CORRECTIF`, le
-`versionCode` Android vaut `MAJEUR × 1 000 000 + MINEUR × 1 000 + CORRECTIF`
-(par exemple `0.12.0` → `12000`). Les composantes mineure et corrective sont
-limitées à 999, la majeure à 2099. Ce code croît à chaque release SemVer.
-La signature debug reste indépendante de la version ; deux APK de signatures
-différentes ne s'installent pas l'un par-dessus l'autre.
+M05 ajoute une traduction locale russe → français d’un segment saisi. Le module
+`:engine-llama` implémente la frontière JNI ; `:core` reste Kotlin/JVM sans
+Android ni JNI ; `:app` gère le sélecteur, l’état du modèle et l’interface.
+Pas de réseau, serveur, compte, téléchargement de poids ni import de livre.
+Voir l’[ADR 003](../../docs/decisions/003-android-mobile.md).
 
 ## Construire et vérifier
 
@@ -32,9 +18,9 @@ Depuis un clone propre, sous Linux/macOS (sous Windows, remplacer `./gradlew` pa
 
 ```sh
 sdkmanager --licenses
-sdkmanager --install 'cmdline-tools;19.0' 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
+sdkmanager --install 'cmdline-tools;19.0' 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'platform-tools'
 cd mobile/android
-./gradlew --no-daemon :core:test :app:lintDebug :app:assembleDebug
+./gradlew --no-daemon :core:test :engine-llama:testDebugUnitTest :app:lintDebug :app:assembleDebug
 python3 -m unittest discover -s scripts -p 'test_apk_policy.py' -v
 bash scripts/verify-debug-apk.sh
 ```
@@ -42,9 +28,11 @@ bash scripts/verify-debug-apk.sh
 Le wrapper Gradle 8.13 vérifie la somme SHA-256 de sa distribution. AGP 8.11.1,
 Kotlin et le plugin Compose Compiler 2.2.21, le BOM Compose 2025.10.01, les
 Build Tools 35.0.0 et les API 31 (min) / 36 (compile et cible) sont épinglés dans
-le [catalogue](gradle/libs.versions.toml). NDK r28c (28.2.13676358) et CMake
-3.22.1 sont réservés au jalon natif ; ne pas les installer pour M04. `platform-tools`
-sert à la recette appareil et n’entre pas dans la compilation.
+le [catalogue](gradle/libs.versions.toml). Le build natif utilise le NDK r28c
+(`28.2.13676358`), CMake `3.22.1` et llama.cpp `b12977` ; l’archive source est
+vérifiée par SHA-256, le commit et la somme sont dans `CMakeLists.txt`.
+La compilation cible AArch64 de base (`armv8-a`) avec liaison statique de
+llama.cpp/ggml, sans backend GPU/DSP ni RPC. `platform-tools` sert à la recette.
 
 Sortie : `app/build/outputs/apk/debug/app-debug.apk`. `verify-debug-apk.sh`
 vérifie la signature, les métadonnées, la confidentialité et l’ABI
@@ -90,7 +78,7 @@ Le manifeste garde `android:allowBackup="false"`. Comme ce réglage ne bloque pa
 excluent explicitement les neuf domaines locaux, à la racine de chacun, dans
 `cloud-backup` et `device-transfer`. La CI contrôle les règles présentes dans
 l’APK ; elle ne qualifie pas le comportement D2D du firmware Huawei.
-M04 ne stocke aucun ouvrage ni checkpoint. Lors de leur implémentation, garder
+M05 ne stocke aucun ouvrage ni checkpoint. Lors de leur implémentation, garder
 ces données dans le stockage privé exclu de la sauvegarde, notamment
 `noBackupFilesDir` lorsque pertinent. Voir la
 [documentation Android sur les sauvegardes](https://developer.android.com/identity/data/autobackup).
@@ -154,7 +142,7 @@ ces données dans le stockage privé exclu de la sauvegarde, notamment
 ### Checklist sur l’appareil
 
 - [ ] L’app démarre sans erreur, avec le titre « Babel Quill Mobile » et le
-  message signalant l’absence de traduction.
+  panneau de traduction locale.
 - [ ] Après fermeture complète, elle redémarre en mode avion (Wi-Fi coupé),
   sans compte ni demande de services Google.
 - [ ] Basculer le système entre clair et sombre, app ouverte puis relancée.
@@ -260,4 +248,44 @@ statut vérifié et permet de relancer le contrôle ou de retirer la copie priv�
 Les tests JVM simulent notamment une empreinte erronée, une révocation d’accès
 et le manque d’espace. Aucun téléphone ni émulateur n’a été utilisé pour cette
 validation ; la recette SAF du Huawei avec le vrai poids et le comportement de
-son fournisseur restent à vérifier. Aucune inférence ne fait partie de M04.
+son fournisseur restent à vérifier.
+
+
+## Recette M05 — traduction native hors ligne
+
+1. Installer l’APK ARM64 et importer le **vrai** Hy-MT3 1.8B Q4_K_M selon la
+   recette M04. Activer le mode avion et couper le Wi-Fi. Le bouton de traduction
+   doit rester indisponible tant que le modèle privé n’est pas vérifié.
+2. Saisir `В парке тихо. На скамейке лежит синяя книга.` puis toucher
+   **Traduire sur CPU**. Vérifier l’apparition du texte au fil de la génération
+   et une traduction française plausible, par exemple « Le parc est calme.
+   Un livre bleu est posé sur le banc. » Ne pas exiger une chaîne identique.
+3. Relever le modèle, la révision llama.cpp, le backend CPU, les deux comptages,
+   le temps de chargement, le TTFT (début de l’inférence native jusqu’au premier
+   token de sortie) et le débit après le premier token. En dessous de deux
+   tokens, le débit est indiqué N/D ; sans token, le TTFT est également N/D.
+   Séparer première exécution et relance ; noter la version EMUI et la durée.
+4. Annuler pendant le chargement puis pendant une génération plus longue.
+   Vérifier que l’interface reste utilisable, que la tâche se termine, puis
+   qu’une nouvelle traduction et le retrait du modèle redeviennent possibles.
+   Si la tâche finit avant l’action, noter le cas comme non exercé. Tester un
+   texte assez long pour dépasser prompt + budget dans le contexte de 2 048 ;
+   vérifier le diagnostic, sans réduire le texte en silence. Si le budget fixe
+   de 256 tokens est atteint, le résultat est affiché comme incomplet.
+
+Une seule session tient la copie vérifiée pendant le chargement et le calcul.
+L’écran ne conserve pas le texte lors d’un arrêt ou d’une rotation et annule la
+session à l’arrêt. Aucun résultat n’est enregistré comme ouvrage. Les tests
+JVM utilisent un pilote fictif ; le smoke JNI sur Linux utilise un très petit
+GGUF synthétique non entraîné. Ce smoke ne qualifie ni l’ABI Android en
+exécution ni la qualité, le débit ou le chargement du vrai modèle sur Huawei.
+
+Pour le smoke JNI sur Linux avec JDK 17, CMake et un compilateur hôte :
+
+```sh
+cmake -S engine-llama/src/main/cpp -B /chemin/hors-depot/bq-jni-host -DCMAKE_BUILD_TYPE=Release
+cmake --build /chemin/hors-depot/bq-jni-host --parallel 2 --target babel_quill_llama
+bash scripts/smoke-jni-host.sh /chemin/hors-depot/bq-jni-host/libbabel_quill_llama.so
+```
+
+La recette Huawei avec le vrai poids reste à exécuter.

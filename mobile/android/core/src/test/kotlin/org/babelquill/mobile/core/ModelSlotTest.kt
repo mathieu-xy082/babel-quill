@@ -158,6 +158,29 @@ class ModelSlotTest {
         assertArrayEquals(payload, Files.readAllBytes(active))
     }
 
+    @Test
+    fun verifiedModelLeaseBlocksRemovalAndReimportUntilReleased() {
+        val slot = newSlot(installedStore())
+        assertNull(slot.acquireVerifiedModel())
+        drain()
+        val lease = checkNotNull(slot.acquireVerifiedModel())
+        assertTrue(slot.state.value.inUse)
+        assertNull(slot.acquireVerifiedModel())
+        slot.removeModel()
+        slot.importModel(Any(), { error("Lease must prevent import") })
+        drain()
+        assertTrue(Files.exists(active))
+        lease.close()
+        val second = checkNotNull(slot.acquireVerifiedModel())
+        lease.close()
+        assertTrue(slot.state.value.inUse)
+        second.close()
+        slot.removeModel()
+        drain()
+        assertEquals(ModelPresence.MISSING, slot.state.value.presence)
+        assertNull(slot.acquireVerifiedModel())
+    }
+
     private fun assertUnknown(state: ModelSlotState) {
         assertNull(state.presence)
         assertEquals(ModelOperation.Idle, state.operation)

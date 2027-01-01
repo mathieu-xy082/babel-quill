@@ -54,6 +54,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":engine-llama"))
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.lifecycle.runtime.compose)
