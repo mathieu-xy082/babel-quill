@@ -90,7 +90,7 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
                 lease?.let {
                     try {
                         val path = privateModelDirectory(application).resolve("${HY_MT3_MOBILE_MODEL.sha256}.gguf")
-                        TranslationResources(SegmentEngine(LlamaDriver(path)), it)
+                        TranslationResources(it) { SegmentEngine(LlamaDriver(path)) }
                     } catch (failure: Throwable) {
                         it.close()
                         throw failure

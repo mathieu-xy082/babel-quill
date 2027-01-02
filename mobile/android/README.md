@@ -313,7 +313,19 @@ La recette Huawei avec le vrai poids reste à exécuter.
 ### Correctif #30 — progression et continuité (Huawei P60 Pro)
 
 Le service est démarré uniquement par un geste de traduction sur un écran
-visible, puis promu avant l’ouverture du GGUF. Le type [`specialUse`](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use)
+visible. L’acceptation prend un bail sur le modèle vérifié avant de demander
+le démarrage du service : un import déjà engagé garde la priorité, et un
+retour du sélecteur SAF ou un retrait tardif ne peut plus modifier le modèle
+réservé. Le moteur n’est créé qu’après promotion du service. Le bail est
+libéré si le démarrage échoue ou est annulé ; après démarrage, il reste détenu
+jusqu’à la fermeture effective du moteur. Si la demande de démarrage n’est pas
+livrée dans les dix secondes, l’application signale l’échec et rend le modèle
+disponible. Ce délai de récupération ne remplace pas le délai système de
+promotion. Une commande d’un ancien travail ne peut arrêter ni une relance
+ni une traduction en cours : le service utilise l’identifiant de traduction
+et [`stopSelfResult(startId)`](https://developer.android.com/reference/android/app/Service#stopSelfResult(int)).
+
+Le type [`specialUse`](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use)
 (API 34 à 36) décrit ce calcul continu demandé par l’utilisateur : le GGUF est
 une entrée en lecture seule, sans synchronisation, transfert, transformation de
 fichier ni traitement multimédia. API 31 à 33 : service de premier plan non typé.
@@ -326,8 +338,10 @@ La notification n’affiche que la phase et le nombre de tokens. Sur API 33+, le
 bouton **Autoriser les notifications de progression** demande une permission
 facultative. [Le refus ne bloque pas le service](https://developer.android.com/develop/ui/compose/notifications/notification-permission) ;
 si le volet ne montre pas la notification, revenir dans l’app pour annuler.
-Le service s’arrête après nettoyage et ne redémarre jamais seul. La tâche
-ne survit pas à un arrêt forcé, à la mort du processus ou à un redémarrage.
+Le service s’arrête après nettoyage et ne redémarre jamais seul. La tâche,
+le texte en mémoire et ses métriques ne survivent pas à un arrêt forcé, à la
+mort du processus ou à un redémarrage. Le GGUF déjà vérifié reste dans le
+stockage privé et est revérifié au prochain lancement.
 Aucun verrou CPU : écran verrouillé, Android ou EMUI peut suspendre ou arrêter
 le calcul ; la présence du service ne garantit pas la cadence ni la survie
 sous toutes les politiques batterie. Ne désactiver aucune protection.
@@ -356,7 +370,8 @@ sous toutes les politiques batterie. Ne désactiver aucune protection.
    essais comparables avant/arrière-plan. Noter les cas terminés trop vite et
    les mesures impossibles, sans en déduire une validation.
 
-**État de validation :** scénarios JVM (événements AndroidX Lifecycle et
-contrôleur avec moteur lent fictif), manifeste APK et smoke JNI hôte. Ces tests
+**État de validation :** scénarios JVM (événements AndroidX Lifecycle,
+livraison des commandes du service avec un Android simulé, réservation du
+modèle et moteur lent fictif), manifeste APK et smoke JNI hôte. Ces tests
 ne simulent pas la politique de tâches EMUI ni le tiroir de notifications ; la
 recette sur Huawei avec la nouvelle version reste à exécuter.

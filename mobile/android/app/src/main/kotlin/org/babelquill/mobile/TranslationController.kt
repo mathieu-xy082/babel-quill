@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -33,7 +34,10 @@ internal data class TranslationState(
     val error: EngineFailure? = null,
 )
 
-internal data class TranslationResources(val engine: TranslationEngine, val lease: AutoCloseable)
+internal data class TranslationResources(val lease: AutoCloseable, val createEngine: () -> TranslationEngine)
+
+// UI recovery if a successful start request is never delivered; this does not extend Android's deadline.
+private const val START_ACK_TIMEOUT_MILLIS = 10_000L
 
 /** A denied or revoked notification permission affects updates, not foreground admission. */
 internal fun postProgressNotification(isAllowed: () -> Boolean, post: () -> Unit) {
@@ -43,6 +47,7 @@ internal fun postProgressNotification(isAllowed: () -> Boolean, post: () -> Unit
 /** Process-memory state. The started service admits work; screens only observe and send commands. */
 internal class TranslationController(
     private val scope: CoroutineScope,
+    private val awaitStartDeadline: suspend () -> Unit = { delay(START_ACK_TIMEOUT_MILLIS) },
     private val acquire: () -> TranslationResources?,
 ) {
     private val current = MutableStateFlow(TranslationState())
@@ -50,36 +55,66 @@ internal class TranslationController(
     private var nextId = 0L
     private var job: Job? = null
     private var stopReason: TranslationPhase? = null
+    private var reservation: TranslationResources? = null
+    private var startDeadline: Job? = null
 
     // Commands execute on the process main thread. Worker events are synchronous and use atomic
     // updates, so the final UI publication cannot overtake the last UTF-8 fragment.
     fun reserve(source: String): Long? {
         if (state.value.phase.busy || source.isBlank() || source.length > MAX_SOURCE_LENGTH) return null
+        // ModelSlot admits reads and mutations on the same main thread: a late SAF callback
+        // cannot change the verified copy once this request has been accepted.
+        reservation = acquire() ?: return null
         stopReason = null
         val id = ++nextId
         current.value = TranslationState(id, source, TranslationPhase.STARTING)
         return id
     }
 
-    fun startFailed(id: Long) {
-        if (job == null) current.update {
-            if (it.id == id && it.phase == TranslationPhase.STARTING) it.copy(phase = TranslationPhase.START_FAILED) else it
+    fun request(source: String, dispatch: (Long) -> Boolean): Long? {
+        val id = reserve(source) ?: return null
+        val accepted = try { dispatch(id) } catch (_: IllegalStateException) {
+            false
+        } catch (_: SecurityException) {
+            false
         }
+        if (!accepted) startFailed(id)
+        else if (isWaitingForStart(id)) {
+            val deadline = scope.launch(start = CoroutineStart.LAZY) {
+                awaitStartDeadline()
+                startFailed(id)
+            }
+            startDeadline = deadline
+            deadline.start()
+        }
+        return id
     }
 
+    fun isWaitingForStart(id: Long): Boolean =
+        state.value.let { it.id == id && it.phase == TranslationPhase.STARTING } && job == null
+
+    fun startFailed(id: Long) {
+        if (!isWaitingForStart(id)) return
+        clearStartDeadline()
+        releaseReservation()
+        current.update { it.copy(phase = TranslationPhase.START_FAILED) }
+    }
+
+    // Called only after Android has accepted the foreground notification.
     fun begin(id: Long, finished: () -> Unit): Boolean {
+        if (!isWaitingForStart(id)) return false
         val pending = state.value
-        if (pending.id != id || pending.phase != TranslationPhase.STARTING || job != null) return false
-        current.update { it.copy(phase = TranslationPhase.LOADING) }
+        val reserved = checkNotNull(reservation)
+        clearStartDeadline()
         var terminal = TranslationPhase.ERROR
         var error: EngineFailure? = null
         val next = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val resources = acquire() ?: throw EngineException(EngineFailure.NOT_LOADED)
+                val engine = reserved.createEngine()
                 try {
-                    val loaded = resources.engine.load()
+                    val loaded = engine.load()
                     current.update { it.copy(loaded = loaded, phase = TranslationPhase.PREPARING) }
-                    val result = resources.engine.translate(
+                    val result = engine.translate(
                         SegmentRequest(pending.source, "ru", "fr", OUTPUT_BUDGET),
                         onPrepared = { count -> workerEvent(id, TranslationPhase.PREPARING) {
                             it.copy(phase = TranslationPhase.GENERATING, promptTokens = count)
@@ -104,9 +139,7 @@ internal class TranslationController(
                     current.update {
                         if (it.phase != TranslationPhase.CANCELLING) it.copy(phase = TranslationPhase.CLEANING) else it
                     }
-                    withContext(NonCancellable) {
-                        try { resources.engine.close() } finally { resources.lease.close() }
-                    }
+                    withContext(NonCancellable) { engine.close() }
                 }
             } catch (failure: CancellationException) {
                 throw failure
@@ -127,11 +160,13 @@ internal class TranslationController(
                 if (job === next) {
                     val end = stopReason ?: if (cause is CancellationException) TranslationPhase.CANCELLED else terminal
                     job = null
-                    // Android must retire the foreground notification before another request can be admitted.
+                    // Completion runs even if the body was never dispatched, and only after native close.
+                    releaseReservation()
                     try { finished() } finally { current.update { it.copy(phase = end, error = error) } }
                 }
             }
         }
+        current.update { it.copy(phase = TranslationPhase.LOADING) }
         next.start()
         return true
     }
@@ -147,8 +182,25 @@ internal class TranslationController(
         }
         stopReason = end
         val active = job
-        current.update { it.copy(phase = if (active == null) end else TranslationPhase.CANCELLING) }
-        active?.cancel()
+        if (active == null) {
+            clearStartDeadline()
+            releaseReservation()
+            current.update { it.copy(phase = end) }
+        } else {
+            current.update { it.copy(phase = TranslationPhase.CANCELLING) }
+            active.cancel()
+        }
+    }
+
+    private fun clearStartDeadline() {
+        startDeadline?.cancel()
+        startDeadline = null
+    }
+
+    private fun releaseReservation() {
+        val owned = reservation
+        reservation = null
+        owned?.lease?.close()
     }
 
     private inline fun workerEvent(id: Long, phase: TranslationPhase, transform: (TranslationState) -> TranslationState) {

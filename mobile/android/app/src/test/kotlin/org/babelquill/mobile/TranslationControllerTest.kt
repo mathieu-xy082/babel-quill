@@ -69,7 +69,7 @@ class TranslationControllerTest {
         second.event(Lifecycle.Event.ON_DESTROY)
     }
 
-    @Test fun cancellationBeforeDispatchFinishesWithoutAcquiringModelAndStaleActionsAreIgnored() = exercise {
+    @Test fun cancellationBeforeDispatchReleasesReservationWithoutOpeningModel() = exercise {
         val old = start()
         assertTrue(controller.begin(old) { finished++ })
         controller.cancel(old)
@@ -77,7 +77,7 @@ class TranslationControllerTest {
         drain()
         assertEquals(TranslationPhase.CANCELLED, controller.state.value.phase)
         assertEquals(0, opened)
-        assertEquals(0, released)
+        assertEquals(1, released)
         assertEquals(1, finished)
         val next = start()
         controller.cancel(old)
@@ -88,7 +88,7 @@ class TranslationControllerTest {
         driver.closed.complete(Unit)
         controller.cancel(next)
         drain()
-        assertEquals(1, released)
+        assertEquals(2, released)
     }
 
     @Test fun timeoutCancelsActiveWorkRetainsPartialAndOnlyReleasesAfterClose() = exercise {
@@ -134,7 +134,7 @@ class TranslationControllerTest {
         }
     }
 
-    @Test fun rejectedForegroundStartDoesNotRunOrLockTheModel() = exercise {
+    @Test fun rejectedForegroundStartReleasesReservationWithoutOpeningModel() = exercise {
         val id = start()
         controller.startFailed(id)
         assertEquals(TranslationPhase.START_FAILED, controller.state.value.phase)
@@ -142,6 +142,7 @@ class TranslationControllerTest {
         drain()
         assertEquals(0, opened)
         assertEquals(0, finished)
+        assertEquals(1, released)
         assertNotNull(controller.reserve("retry"))
     }
 
@@ -180,8 +181,7 @@ class TranslationControllerTest {
         var released = 0
         var finished = 0
         val controller = TranslationController(scope) {
-            opened++
-            TranslationResources(driver, AutoCloseable { released++ })
+            TranslationResources(AutoCloseable { released++ }) { opened++; driver }
         }
         fun start() = checkNotNull(controller.reserve("Source"))
         fun drain() = dispatcher.drain()
