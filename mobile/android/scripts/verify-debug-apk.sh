@@ -49,21 +49,28 @@ grep -Fx 'application-debuggable' <<< "$badging"
 grep -E "^launchable-activity: name='org\\.babelquill\\.mobile\\.MainActivity' " <<< "$badging"
 grep -Fx "native-code: 'arm64-v8a'" <<< "$badging"
 
-# Compose brings AndroidX Graphics Path. M02 has no other native payload.
-expected_library=lib/arm64-v8a/libandroidx.graphics.path.so
+# Require exactly the JNI library and Compose's AndroidX Graphics Path, both ARM64.
+expected_libraries=(lib/arm64-v8a/libandroidx.graphics.path.so lib/arm64-v8a/libbabel_quill_llama.so)
 entries=$(jar tf "$apk")
 if grep -Eiq '\.gguf$' <<< "$entries"; then
     printf '%s\n' 'The APK must not ship GGUF weights.' >&2
     exit 1
 fi
-test "$(grep -E '^lib/.+\.so$' <<< "$entries")" = "$expected_library"
+test "$(grep -E '^lib/.+\.so$' <<< "$entries" | LC_ALL=C sort)" = "$(printf '%s\n' "${expected_libraries[@]}")"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-(cd "$scratch" && jar xf "$apk" "$expected_library")
-LC_ALL=C "$readelf" -hW "$scratch/$expected_library" | grep -E 'Machine:[[:space:]]+AArch64$'
-LC_ALL=C "$readelf" -lW "$scratch/$expected_library" | awk '
-    $1 == "LOAD" { seen++; if ($NF !~ /^0x([456789a-fA-F][0-9a-fA-F]{3}|[0-9a-fA-F]{5,})$/) bad = 1 }
-    END { exit (!seen || bad) }
+(cd "$scratch" && jar xf "$apk" "${expected_libraries[@]}")
+for library in "${expected_libraries[@]}"; do
+    LC_ALL=C "$readelf" -hW "$scratch/$library" | grep -E 'Machine:[[:space:]]+AArch64$'
+    LC_ALL=C "$readelf" -lW "$scratch/$library" | awk '
+        $1 == "LOAD" { seen++; if ($NF !~ /^0x([456789a-fA-F][0-9a-fA-F]{3}|[0-9a-fA-F]{5,})$/) bad = 1 }
+        END { exit (!seen || bad) }
+    '
+done
+# Fail on unexpected dynamic dependencies, including alternate compute backends.
+LC_ALL=C "$readelf" -dW "$scratch/${expected_libraries[1]}" | awk '
+    /\(NEEDED\)/ && $NF !~ /^\[lib(c|m|dl|log|android)\.so\]$/ { print; bad = 1 }
+    END { exit bad }
 '
 # Decode the packaged manifest, not just the app source: dependencies can add permissions.
 rules_file=res/xml/data_extraction_rules.xml

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Babel Quill Mobile</string>
-    <string name="startup_ready">Translation is not available in this build.</string>
+    <string name="startup_ready">Translate one segment offline with a verified model.</string>
     <string name="startup_unsupported">This build targets ARM64 devices with Android API %1$d or later.</string>
     <string name="model_heading">Local GGUF model</string>
     <string name="model_expected">Compatible file: %1$s</string>
@@ -30,4 +30,20 @@
     <string name="model_error_access">Access was denied or revoked. Select the file again.</string>
     <string name="model_error_source">Could not read the file. Check that it is still available locally, then select it again.</string>
     <string name="model_error_storage">Could not access private storage. Retry; no unverified model was activated.</string>
+    <string name="engine_heading">Local translation · Russian to French</string>
+    <string name="engine_input">Russian text</string>
+    <string name="engine_run">Translate on CPU</string>
+    <string name="engine_loading">Loading the private model…</string>
+    <string name="engine_translating">Translating…</string>
+    <string name="engine_complete">Translation complete.</string>
+    <string name="engine_limited">Output limit reached. The text is incomplete.</string>
+    <string name="engine_cancelled">Translation cancelled.</string>
+    <string name="engine_context">The text and output budget exceed the 2048-token context. Shorten the text.</string>
+    <string name="engine_load_error">Could not load the verified local model.</string>
+    <string name="engine_failed">Local translation failed.</string>
+    <string name="engine_identity">%1$s · %2$s\n%3$s</string>
+    <string name="engine_load_ms">Load: %1$s ms</string>
+    <string name="engine_tokens">Prompt: %1$d tokens · output: %2$d tokens</string>
+    <string name="engine_timing">TTFT: %1$s ms · generation: %2$s tokens/s</string>
+    <string name="engine_n_a">N/A</string>
 </resources>

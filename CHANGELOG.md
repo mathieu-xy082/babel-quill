@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Translate a Russian segment into French offline on Android with the verified Hy‑MT3 model and an ARM64 CPU-only llama.cpp JNI engine. Show load time, first-token latency, token counts and generation speed, and distinguish cancellation and truncated output from completion.
+
 ## [0.12.0] - 2027-01-01 - Local GGUF model import
 
 ### Added

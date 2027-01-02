@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "BabelQuillAndroid"
-include(":app", ":core")
+include(":app", ":core", ":engine-llama")

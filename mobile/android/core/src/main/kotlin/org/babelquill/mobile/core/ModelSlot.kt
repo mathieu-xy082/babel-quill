@@ -24,8 +24,9 @@ data class ModelSlotState(
     val presence: ModelPresence? = null,
     val operation: ModelOperation = ModelOperation.Checking,
     val error: ModelImportError? = null,
+    val inUse: Boolean = false,
 ) {
-    val canImport get() = operation == ModelOperation.Idle
+    val canImport get() = operation == ModelOperation.Idle && !inUse
     val canVerify get() = canImport && presence == null
     val canRemove get() = canImport && presence != ModelPresence.MISSING
 }
@@ -47,6 +48,20 @@ class ModelSlot(
 
     init {
         checkModel()
+    }
+
+    /** Hold on the UI thread until the native session is closed; MMAP must not race mutations. */
+    fun acquireVerifiedModel(): AutoCloseable? {
+        val snapshot = state.value
+        if (snapshot.presence != ModelPresence.VERIFIED || !snapshot.canImport) return null
+        current.value = snapshot.copy(inUse = true)
+        var released = false
+        return AutoCloseable {
+            if (!released) {
+                released = true
+                current.value = state.value.copy(inUse = false)
+            }
+        }
     }
 
     fun verifyModel() {

@@ -1,0 +1,3 @@
+-keep class org.babelquill.mobile.engine.NativeBridge { *; }
+-keep class org.babelquill.mobile.engine.NativePieces { *; }
+-keepclassmembers class org.babelquill.mobile.core.StopSignal { boolean getStopped(); }
