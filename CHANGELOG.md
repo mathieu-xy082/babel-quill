@@ -2,9 +2,19 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-02 - Offline Android translation
+
 ### Added
 
 - Translate a Russian segment into French offline on Android with the verified Hy‑MT3 model and an ARM64 CPU-only llama.cpp JNI engine. Show load time, first-token latency, token counts and generation speed, and distinguish cancellation and truncated output from completion.
+
+### Fixed
+
+- Keep the translation UI responsive and release the verified model lease when cancellation occurs before or during a job. Reject empty or whitespace-only completed translations and test cancellation, retry and native session reuse.
+
+### Validation
+
+- Build and verify the ARM64 CPU-only APK and run a Linux JNI smoke test with synthetic weights. On-device inference with the real GGUF, including cancellation during native decoding, remains to be validated on the Huawei P60 Pro.
 
 ## [0.12.0] - 2027-01-01 - Local GGUF model import
 
