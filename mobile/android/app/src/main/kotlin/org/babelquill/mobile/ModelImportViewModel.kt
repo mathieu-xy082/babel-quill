@@ -21,17 +21,21 @@ import java.io.InputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.babelquill.mobile.core.HY_MT3_MOBILE_MODEL
 import org.babelquill.mobile.core.ModelImportError
 import org.babelquill.mobile.core.ModelImportException
 import org.babelquill.mobile.core.ModelSlot
 import org.babelquill.mobile.core.ModelStore
+import org.babelquill.mobile.core.SegmentEngine
+import org.babelquill.mobile.engine.LlamaDriver
 
 class ModelImportViewModel(application: Application) : AndroidViewModel(application) {
     private val slot = sharedSlot(application)
     private val owner = Any()
     private val resolver = application.contentResolver
-    private val application = application
     val state = slot.state
     internal var pickerUnavailable by mutableStateOf(false)
         private set
@@ -72,21 +76,31 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
     @MainThread
     fun stopOwnedImport() = slot.cancelImport(owner)
 
-    @MainThread
-    internal fun useVerifiedCopy(): Pair<java.nio.file.Path, AutoCloseable>? =
-        slot.acquireVerifiedModel()?.let { lease ->
-            // Exactly the private location used by the M04 store, not a document URI.
-            privateModelDirectory(application).resolve("${HY_MT3_MOBILE_MODEL.sha256}.gguf") to lease
-        }
-
     override fun onCleared() = stopOwnedImport()
 
-    private companion object {
+    internal companion object {
         // All Activities in this process observe the same slot; never store the Activity or its URI here.
-        var slot: ModelSlot? = null
+        private var slot: ModelSlot? = null
+        private var translationController: TranslationController? = null
 
         @MainThread
-        fun sharedSlot(application: Application): ModelSlot = slot ?: run {
+        fun translations(application: Application): TranslationController = translationController ?: run {
+            TranslationController(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
+                val lease = sharedSlot(application).acquireVerifiedModel()
+                lease?.let {
+                    try {
+                        val path = privateModelDirectory(application).resolve("${HY_MT3_MOBILE_MODEL.sha256}.gguf")
+                        TranslationResources(SegmentEngine(LlamaDriver(path)), it)
+                    } catch (failure: Throwable) {
+                        it.close()
+                        throw failure
+                    }
+                }
+            }.also { translationController = it }
+        }
+
+        @MainThread
+        private fun sharedSlot(application: Application): ModelSlot = slot ?: run {
             val main = Handler(Looper.getMainLooper())
             ModelSlot(
                 storageFactory = { privateStore(application) },
@@ -96,9 +110,9 @@ class ModelImportViewModel(application: Application) : AndroidViewModel(applicat
             ).also { slot = it }
         }
 
-        fun privateModelDirectory(application: Application) = application.noBackupFilesDir.resolve("models").toPath()
+        private fun privateModelDirectory(application: Application) = application.noBackupFilesDir.resolve("models").toPath()
 
-        fun privateStore(application: Application) = ModelStore(
+        private fun privateStore(application: Application) = ModelStore(
             privateModelDirectory(application),
             HY_MT3_MOBILE_MODEL,
             availableBytes = { path ->

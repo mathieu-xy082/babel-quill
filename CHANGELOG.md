@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep Android segment translation running while switching apps, using a floating window, or recreating the screen. Show the current phase and output token budget, preserve partial text and metrics in memory, and allow explicit cancellation from the app or a private progress notification.
+
 ## [0.13.0] - 2027-01-02 - Offline Android translation
 
 ### Added

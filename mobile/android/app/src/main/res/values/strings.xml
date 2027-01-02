@@ -46,4 +46,15 @@
     <string name="engine_tokens">Prompt: %1$d tokens · output: %2$d tokens</string>
     <string name="engine_timing">TTFT: %1$s ms · generation: %2$s tokens/s</string>
     <string name="engine_n_a">N/A</string>
+    <string name="engine_starting">Starting local translation…</string>
+    <string name="engine_preparing">Preparing the input tokens…</string>
+    <string name="engine_cleaning">Releasing the model…</string>
+    <string name="engine_cancelling">Cancelling translation…</string>
+    <string name="engine_budget">Output token budget: %1$d / %2$d used</string>
+    <string name="engine_notification_channel">Local translation progress</string>
+    <string name="engine_notification_title">Babel Quill · local translation</string>
+    <string name="engine_notifications_disabled">Notifications are off. Translation can still run; return here to cancel it.</string>
+    <string name="engine_notifications_enable">Allow progress notifications</string>
+    <string name="engine_start_failed">Android did not start background translation. Reopen this screen and try again.</string>
+    <string name="engine_interrupted">Android interrupted the service. Any partial text is kept while the app process remains alive.</string>
 </resources>
