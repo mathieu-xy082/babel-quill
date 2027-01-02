@@ -6,6 +6,17 @@ Android ni JNI ; `:app` gère le sélecteur, l’état du modèle et l’interfa
 Pas de réseau, serveur, compte, téléchargement de poids ni import de livre.
 Voir l’[ADR 003](../../docs/decisions/003-android-mobile.md).
 
+## Version du projet
+
+La version Android suit automatiquement `project.version` dans `pyproject.toml`,
+source de vérité commune au desktop et au mobile. Gradle lit cette valeur sans
+exécuter Python. Pour une version numérique `MAJEUR.MINEUR.CORRECTIF`, le
+`versionCode` Android vaut `MAJEUR × 1 000 000 + MINEUR × 1 000 + CORRECTIF`
+(par exemple `0.12.0` → `12000`). Les composantes mineure et corrective sont
+limitées à 999, la majeure à 2099. Ce code croît à chaque release SemVer.
+La signature debug reste indépendante de la version ; deux APK de signatures
+différentes ne s'installent pas l'un par-dessus l'autre.
+
 ## Construire et vérifier
 
 Installer un JDK 17 et les [outils en ligne de commande du SDK Android](https://developer.android.com/tools/sdkmanager).
@@ -20,7 +31,7 @@ Depuis un clone propre, sous Linux/macOS (sous Windows, remplacer `./gradlew` pa
 sdkmanager --licenses
 sdkmanager --install 'cmdline-tools;19.0' 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1' 'platform-tools'
 cd mobile/android
-./gradlew --no-daemon :core:test :engine-llama:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew --no-daemon :core:test :engine-llama:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 python3 -m unittest discover -s scripts -p 'test_apk_policy.py' -v
 bash scripts/verify-debug-apk.sh
 ```
@@ -273,12 +284,17 @@ son fournisseur restent à vérifier.
    vérifier le diagnostic, sans réduire le texte en silence. Si le budget fixe
    de 256 tokens est atteint, le résultat est affiché comme incomplet.
 
-Une seule session tient la copie vérifiée pendant le chargement et le calcul.
-L’écran ne conserve pas le texte lors d’un arrêt ou d’une rotation et annule la
-session à l’arrêt. Aucun résultat n’est enregistré comme ouvrage. Les tests
-JVM utilisent un pilote fictif ; le smoke JNI sur Linux utilise un très petit
-GGUF synthétique non entraîné. Ce smoke ne qualifie ni l’ABI Android en
-exécution ni la qualité, le débit ou le chargement du vrai modèle sur Huawei.
+Une seule session tient la copie vérifiée jusqu’à la fermeture du moteur.
+L’écran demande l’annulation de la tâche à `ON_STOP`. Le texte saisi et le
+résultat ne sont pas sauvegardés et sont perdus à la rotation ; ils peuvent
+rester en mémoire si l’activité est simplement masquée sans être recréée.
+Une fin normale sans texte autre que des espaces est signalée comme un échec.
+Les tests JVM utilisent un pilote fictif ; le smoke JNI sur Linux utilise un
+très petit GGUF synthétique non entraîné. Il vérifie l’annulation après le
+premier fragment, entre deux appels à `llama_decode`, et la réutilisation de la
+session, pas l’interruption d’un décodage déjà en cours. Ce smoke ne qualifie ni
+l’ABI Android en exécution ni la qualité, le débit ou le chargement du vrai
+modèle sur Huawei.
 
 Pour le smoke JNI sur Linux avec JDK 17, CMake et un compilateur hôte :
 

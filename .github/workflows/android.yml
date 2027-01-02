@@ -55,7 +55,7 @@ jobs:
           test -x "$sdk/build-tools/35.0.0/apksigner"
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" >> "$GITHUB_ENV"
       - name: Test, lint and assemble
-        run: ./gradlew --no-daemon --console=plain :core:test :engine-llama:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: ./gradlew --no-daemon --console=plain :core:test :engine-llama:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Smoke test JNI on the host with synthetic weights
         run: |
           host="$RUNNER_TEMP/babel-quill-jni-host"

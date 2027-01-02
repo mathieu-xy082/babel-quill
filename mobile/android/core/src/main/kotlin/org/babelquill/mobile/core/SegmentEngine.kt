@@ -81,9 +81,18 @@ class SegmentEngine(private val driver: SegmentDriver, private val worker: Corou
             val prompt = prompt(request)
             val count = model.tokenize(prompt)
             if (count < 1 || request.maxTokens > ENGINE_CONTEXT - count) throw EngineException(EngineFailure.CONTEXT)
+            var hasText = false
             val result = if (stop.stopped) DriverResult(GenerationEnd.CANCELLED, 0, null, null)
-                else model.generate(prompt, request.maxTokens, stop) { if (!stop.stopped) emit(it) }
-            SegmentResult(if (stop.stopped) GenerationEnd.CANCELLED else result.end, count, result.outputTokens,
+                else model.generate(prompt, request.maxTokens, stop) { chunk ->
+                    if (!stop.stopped) {
+                        hasText = hasText || chunk.isNotBlank()
+                        emit(chunk)
+                    }
+                }
+            val end = if (stop.stopped) GenerationEnd.CANCELLED else result.end
+            // End-of-generation alone doesn't imply a usable translation (e.g. immediate EOG).
+            if (end == GenerationEnd.COMPLETE && !hasText) throw EngineException(EngineFailure.INFERENCE)
+            SegmentResult(end, count, result.outputTokens,
                 result.ttftNanos, result.tokensPerSecond, checkNotNull(info))
         }
 

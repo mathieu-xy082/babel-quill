@@ -20,8 +20,16 @@ public final class NativeBridge {
     }
 
     public static final class Pieces {
+        final Runnable onPiece;
         int bytes;
-        public void emit(byte[] piece) { bytes += piece.length; }
+        int chunks;
+        Pieces() { this(() -> {}); }
+        Pieces(Runnable onPiece) { this.onPiece = onPiece; }
+        public void emit(byte[] piece) {
+            bytes += piece.length;
+            chunks++;
+            onPiece.run();
+        }
     }
 
     private static byte[] utf8(String value) { return value.getBytes(StandardCharsets.UTF_8); }
@@ -54,7 +62,18 @@ public final class NativeBridge {
                     "one-token output limit, stream and TTFT");
             stop.stopped.set(true);
             result = bridge.generate(handle, prompt, 1, 0.7f, 0.6f, 20, 1.05f, 42, stop, new Pieces());
-            require(result[0] == 2 && result[1] == 0, "cancelled decode");
+            require(result[0] == 2 && result[1] == 0, "cancel before generation");
+
+            var during = new Stop();
+            var first = new Pieces(() -> during.stopped.set(true));
+            result = bridge.generate(handle, prompt, 4, 0.7f, 0.6f, 20, 1.05f, 42, during, first);
+            require(result[0] == 2 && result[1] == 1 && first.chunks == 1 && first.bytes > 0,
+                    "cancel after first chunk, before the next decode");
+
+            var reused = new Pieces();
+            result = bridge.generate(handle, prompt, 1, 0.7f, 0.6f, 20, 1.05f, 42, new Stop(), reused);
+            require(result[0] == 1 && result[1] == 1 && reused.chunks == 1,
+                    "generate again with the same session after cancellation");
         } finally {
             bridge.close(handle);
             bridge.close(handle);
@@ -63,6 +82,6 @@ public final class NativeBridge {
             bridge.count(handle, utf8("stale handle"));
             throw new AssertionError("closed handle accepted");
         } catch (IOException expected) { /* Closed handles remain invalid. */ }
-        System.out.println("Host JNI smoke passed: load, tokenize, stream, limit, cancel, close");
+        System.out.println("Host JNI smoke passed: load, tokenize, stream, limit, cancel before generation and after first chunk, reuse, close");
     }
 }

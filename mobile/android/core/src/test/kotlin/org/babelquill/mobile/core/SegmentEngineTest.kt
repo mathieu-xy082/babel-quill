@@ -63,6 +63,40 @@ class SegmentEngineTest {
         } finally { driver.release.countDown() }
     }
 
+    @Test fun immediateEogAndWhitespaceAreNotSuccessfulTranslations() = exercise { engine, driver ->
+        engine.load()
+        driver.end = GenerationEnd.COMPLETE
+        for (pieces in listOf(emptyList(), listOf(" \n", "\t\u00a0"))) {
+            driver.pieces = pieces
+            val failure = runCatching { engine.translate(request) {} }.exceptionOrNull() as EngineException
+            assertEquals(EngineFailure.INFERENCE, failure.reason)
+        }
+        driver.pieces = listOf(" ", "Bon", "jour !")
+        val streamed = mutableListOf<String>()
+        assertEquals(GenerationEnd.COMPLETE, engine.translate(request) { streamed += it }.end)
+        assertEquals(driver.pieces, streamed)
+    }
+
+    @Test fun cancellingRunningJobSignalsWorkerAndKeepsEngineBusyUntilWorkerExits() = exercise { engine, driver ->
+        engine.load()
+        driver.block = true
+        val task = launch { engine.translate(request) {} }
+        try {
+            kotlinx.coroutines.yield()
+            assertTrue(driver.started.await(5, TimeUnit.SECONDS))
+            task.cancel()
+            assertTrue(checkNotNull(driver.generationStop).stopped)
+            assertFalse(task.isCompleted)
+            val failure = runCatching { engine.tokenize(request) }.exceptionOrNull() as EngineException
+            assertEquals(EngineFailure.BUSY, failure.reason)
+        } finally { driver.release.countDown() }
+        task.join()
+        assertTrue(task.isCancelled)
+        assertEquals(12, engine.tokenize(request))
+        engine.close()
+        assertEquals(1, driver.closed)
+    }
+
     private fun exercise(block: suspend kotlinx.coroutines.CoroutineScope.(SegmentEngine, FakeDriver) -> Unit) {
         Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { worker ->
             runBlocking {
@@ -80,7 +114,9 @@ class SegmentEngineTest {
         var generations = 0
         var lastPrompt: EnginePrompt? = null
         var end = GenerationEnd.OUTPUT_LIMIT
+        var pieces = listOf("Bonjour")
         var block = false
+        var generationStop: StopSignal? = null
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         override fun open(cancel: StopSignal): SegmentSession {
@@ -93,10 +129,11 @@ class SegmentEngineTest {
         override fun tokenize(prompt: EnginePrompt): Int { lastPrompt = prompt; return count }
         override fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal, emit: (String) -> Unit): DriverResult {
             generations++
+            generationStop = cancel
             if (block) { started.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
             if (cancel.stopped) return DriverResult(GenerationEnd.CANCELLED, 0, null, null)
-            emit("Bonjour")
-            return DriverResult(end, 1, 1000, null)
+            pieces.forEach(emit)
+            return DriverResult(end, pieces.size, 1000L.takeIf { pieces.isNotEmpty() }, null)
         }
         override fun close() { closed++ }
     }
