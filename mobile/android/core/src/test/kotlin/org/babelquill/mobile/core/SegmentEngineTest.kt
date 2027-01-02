@@ -93,6 +93,17 @@ class SegmentEngineTest {
         task.join()
         assertTrue(task.isCancelled)
         assertEquals(12, engine.tokenize(request))
+        assertEquals(0, driver.closed)
+
+        driver.block = false
+        driver.end = GenerationEnd.COMPLETE
+        val streamed = mutableListOf<String>()
+        val retried = engine.translate(request) { streamed += it }
+        assertEquals(GenerationEnd.COMPLETE, retried.end)
+        assertEquals(listOf("Bonjour"), streamed)
+        assertEquals(2, driver.generations)
+
+        engine.close()
         engine.close()
         assertEquals(1, driver.closed)
     }
