@@ -22,6 +22,7 @@ data class LoadedEngine(val backend: String, val version: String, val model: Str
 enum class GenerationEnd { COMPLETE, OUTPUT_LIMIT, CANCELLED }
 enum class EngineFailure { BUSY, CLOSED, NOT_LOADED, LOAD, CONTEXT, INFERENCE, REQUEST }
 class EngineException(val reason: EngineFailure, cause: Throwable? = null) : Exception(reason.name, cause)
+data class GenerationProgress(val tokens: Int, val ttftNanos: Long?, val tokensPerSecond: Double?)
 data class DriverResult(val end: GenerationEnd, val outputTokens: Int, val ttftNanos: Long?, val tokensPerSecond: Double?)
 data class SegmentResult(
     val end: GenerationEnd, val promptTokens: Int, val outputTokens: Int,
@@ -41,11 +42,19 @@ interface SegmentSession : AutoCloseable {
     val model: String
     fun tokenize(prompt: EnginePrompt): Int
     /** The chunk callback runs on the worker; it must not block or touch the UI directly. */
-    fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal, emit: (String) -> Unit): DriverResult
+    fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal,
+        onProgress: (GenerationProgress) -> Unit, emit: (String) -> Unit): DriverResult
 }
 
 /** A single asynchronous session. Concurrent commands fail fast; close cancels and waits off the UI. */
-class SegmentEngine(private val driver: SegmentDriver, private val worker: CoroutineDispatcher = Dispatchers.IO) {
+interface TranslationEngine {
+    suspend fun load(): LoadedEngine
+    suspend fun translate(request: SegmentRequest, onPrepared: (Int) -> Unit = {},
+        onProgress: (GenerationProgress) -> Unit = {}, emit: (String) -> Unit): SegmentResult
+    suspend fun close()
+}
+
+class SegmentEngine(private val driver: SegmentDriver, private val worker: CoroutineDispatcher = Dispatchers.IO) : TranslationEngine {
     private val serial = Mutex()
     private val gate = Any()
     private var closed = false
@@ -54,7 +63,7 @@ class SegmentEngine(private val driver: SegmentDriver, private val worker: Corou
     private var session: SegmentSession? = null
     private var info: LoadedEngine? = null
 
-    suspend fun load(): LoadedEngine = operation(EngineFailure.LOAD) { stop ->
+    override suspend fun load(): LoadedEngine = operation(EngineFailure.LOAD) { stop ->
         info ?: run {
             val start = System.nanoTime()
             val opened = driver.open(stop)
@@ -75,15 +84,17 @@ class SegmentEngine(private val driver: SegmentDriver, private val worker: Corou
         requireSession().tokenize(prompt(request))
     }
 
-    suspend fun translate(request: SegmentRequest, emit: (String) -> Unit): SegmentResult =
+    override suspend fun translate(request: SegmentRequest, onPrepared: (Int) -> Unit,
+        onProgress: (GenerationProgress) -> Unit, emit: (String) -> Unit): SegmentResult =
         operation(EngineFailure.INFERENCE) { stop ->
             val model = requireSession()
             val prompt = prompt(request)
             val count = model.tokenize(prompt)
             if (count < 1 || request.maxTokens > ENGINE_CONTEXT - count) throw EngineException(EngineFailure.CONTEXT)
+            if (!stop.stopped) onPrepared(count)
             var hasText = false
             val result = if (stop.stopped) DriverResult(GenerationEnd.CANCELLED, 0, null, null)
-                else model.generate(prompt, request.maxTokens, stop) { chunk ->
+                else model.generate(prompt, request.maxTokens, stop, { if (!stop.stopped) onProgress(it) }) { chunk ->
                     if (!stop.stopped) {
                         hasText = hasText || chunk.isNotBlank()
                         emit(chunk)
@@ -98,7 +109,7 @@ class SegmentEngine(private val driver: SegmentDriver, private val worker: Corou
 
     fun cancel() { synchronized(gate) { active?.stop() } }
 
-    suspend fun close() {
+    override suspend fun close() {
         synchronized(gate) { closed = true; active?.stop() }
         withContext(NonCancellable + worker) {
             serial.withLock {

@@ -138,7 +138,8 @@ class SegmentEngineTest {
         override val version = "fixture"
         override val model = "fixture.gguf"
         override fun tokenize(prompt: EnginePrompt): Int { lastPrompt = prompt; return count }
-        override fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal, emit: (String) -> Unit): DriverResult {
+        override fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal,
+            onProgress: (GenerationProgress) -> Unit, emit: (String) -> Unit): DriverResult {
             generations++
             generationStop = cancel
             if (block) { started.countDown(); check(release.await(5, TimeUnit.SECONDS)) }

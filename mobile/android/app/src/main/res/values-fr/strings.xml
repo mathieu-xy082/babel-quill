@@ -45,4 +45,15 @@
     <string name="engine_tokens">Prompt : %1$d tokens · sortie : %2$d tokens</string>
     <string name="engine_timing">TTFT : %1$s ms · génération : %2$s tokens/s</string>
     <string name="engine_n_a">N/D</string>
+    <string name="engine_starting">Démarrage de la traduction locale…</string>
+    <string name="engine_preparing">Préparation des tokens du texte…</string>
+    <string name="engine_cleaning">Libération du modèle…</string>
+    <string name="engine_cancelling">Annulation de la traduction…</string>
+    <string name="engine_budget">Budget de sortie : %1$d / %2$d tokens utilisés</string>
+    <string name="engine_notification_channel">Progression de la traduction locale</string>
+    <string name="engine_notification_title">Babel Quill · traduction locale</string>
+    <string name="engine_notifications_disabled">Les notifications sont désactivées. La traduction peut continuer ; reviens ici pour l’annuler.</string>
+    <string name="engine_notifications_enable">Autoriser les notifications de progression</string>
+    <string name="engine_start_failed">Android n’a pas démarré la traduction en arrière-plan. Rouvre cet écran et réessaie.</string>
+    <string name="engine_interrupted">Android a interrompu le service. Le texte partiel reste disponible tant que le processus de l’application est actif.</string>
 </resources>

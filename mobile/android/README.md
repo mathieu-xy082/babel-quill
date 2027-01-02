@@ -51,9 +51,10 @@ vérifie la signature, les métadonnées, la confidentialité et l’ABI
 utiliser `readelf` (GNU Binutils) ou définir `READELF` vers `llvm-readelf`.
 Le contrôle de confidentialité utilise `apkanalyzer` (Command-line Tools 19.0)
 et Python 3.11+ (bibliothèque standard, sans PDM ni dépendance applicative) sur le
-manifeste et les règles compilés. La liste blanche autorise uniquement la
-permission de niveau `signature` `org.babelquill.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`,
-déclarée et demandée par AndroidX pour protéger ses receivers non exportés.
+manifeste et les règles compilés. La liste blanche autorise la permission AndroidX de niveau `signature`,
+`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` et `POST_NOTIFICATIONS`.
+La configuration du service de traduction non exporté est vérifiée dans l’APK.
+Aucun accès réseau, stockage global ou verrou CPU n’est demandé.
 Le script affiche la taille et écrit l’empreinte à côté de l’APK. Les commandes
 permettent de reconstruire le projet depuis ses sources et versions épinglées ;
 le résultat n’est pas promis identique octet pour octet entre machines,
@@ -285,10 +286,12 @@ son fournisseur restent à vérifier.
    de 256 tokens est atteint, le résultat est affiché comme incomplet.
 
 Une seule session tient la copie vérifiée jusqu’à la fermeture du moteur.
-L’écran demande l’annulation de la tâche à `ON_STOP`. Le texte saisi et le
-résultat ne sont pas sauvegardés et sont perdus à la rotation ; ils peuvent
-rester en mémoire si l’activité est simplement masquée sans être recréée.
-Une fin normale sans texte autre que des espaces est signalée comme un échec.
+Le service de premier plan exécute la traduction ; l’écran se contente
+d’observer l’état de la tâche. Un `ON_STOP`, une fenêtre flottante ou une
+rotation ne demandent plus l’annulation de la traduction (sans changement
+pour l’import SAF). Le texte **soumis**, les fragments, le résultat et les
+mesures restent en mémoire tant que le processus vit. Le brouillon non soumis
+n’est pas sauvegardé. Une fin normale sans texte non blanc reste un échec.
 Les tests JVM utilisent un pilote fictif ; le smoke JNI sur Linux utilise un
 très petit GGUF synthétique non entraîné. Il vérifie l’annulation après le
 premier fragment, entre deux appels à `llama_decode`, et la réutilisation de la
@@ -305,3 +308,70 @@ bash scripts/smoke-jni-host.sh /chemin/hors-depot/bq-jni-host/libbabel_quill_lla
 ```
 
 La recette Huawei avec le vrai poids reste à exécuter.
+
+
+### Correctif #30 — progression et continuité (Huawei P60 Pro)
+
+Le service est démarré uniquement par un geste de traduction sur un écran
+visible. L’acceptation prend un bail sur le modèle vérifié avant de demander
+le démarrage du service : un import déjà engagé garde la priorité, et un
+retour du sélecteur SAF ou un retrait tardif ne peut plus modifier le modèle
+réservé. Le moteur n’est créé qu’après promotion du service. Le bail est
+libéré si le démarrage échoue ou est annulé ; après démarrage, il reste détenu
+jusqu’à la fermeture effective du moteur. Si la demande de démarrage n’est pas
+livrée dans les dix secondes, l’application signale l’échec et rend le modèle
+disponible. Ce délai de récupération ne remplace pas le délai système de
+promotion. Une commande d’un ancien travail ne peut arrêter ni une relance
+ni une traduction en cours : le service utilise l’identifiant de traduction
+et [`stopSelfResult(startId)`](https://developer.android.com/reference/android/app/Service#stopSelfResult(int)).
+
+Le type [`specialUse`](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use)
+(API 34 à 36) décrit ce calcul continu demandé par l’utilisateur : le GGUF est
+une entrée en lecture seule, sans synchronisation, transfert, transformation de
+fichier ni traitement multimédia. API 31 à 33 : service de premier plan non typé.
+Le [quota API 35+ de `dataSync`/`mediaProcessing`](https://developer.android.com/develop/background-work/services/fgs/timeout)
+ne s’applique pas à ce type ; un arrêt transmis par Android est pris en charge.
+En cas de distribution Google Play, déclarer et justifier ce type dans la Play
+Console ; cela ne vaut pas approbation par Google Play.
+
+La notification n’affiche que la phase et le nombre de tokens. Sur API 33+, le
+bouton **Autoriser les notifications de progression** demande une permission
+facultative. [Le refus ne bloque pas le service](https://developer.android.com/develop/ui/compose/notifications/notification-permission) ;
+si le volet ne montre pas la notification, revenir dans l’app pour annuler.
+Le service s’arrête après nettoyage et ne redémarre jamais seul. La tâche,
+le texte en mémoire et ses métriques ne survivent pas à un arrêt forcé, à la
+mort du processus ou à un redémarrage. Le GGUF déjà vérifié reste dans le
+stockage privé et est revérifié au prochain lancement.
+Aucun verrou CPU : écran verrouillé, Android ou EMUI peut suspendre ou arrêter
+le calcul ; la présence du service ne garantit pas la cadence ni la survie
+sous toutes les politiques batterie. Ne désactiver aucune protection.
+
+1. Installer l’APK de la PR, vérifier le vrai GGUF et activer le mode avion.
+   Saisir un passage fictif russe suffisamment long, dans la limite de contexte
+   et avec un budget de sortie de 256 tokens. Noter la phase et le compteur.
+   Vérifier la barre dès le démarrage : indéterminée sans mesure réelle, puis
+   déterminée pour le **budget consommé**, pas pour le travail restant. Une
+   traduction peut finir normalement avant 256 ; le statut reste distinct
+   de la limite, de l’annulation et de l’erreur.
+2. Pendant le calcul, ouvrir une autre app pendant **au moins 15 s**, revenir,
+   puis essayer la fenêtre flottante/minimisée EMUI et la rotation (répéter la
+   traduction au besoin). Vérifier que le texte partiel puis final et les
+   métriques sont retrouvés sans repasser par le chargement ni recommencer.
+   Essayer écran verrouillé puis déverrouillé ; noter suspension ou arrêt,
+   le modèle de téléphone, l’API/EMUI et les timings observés.
+3. Faire deux autres essais : annuler une fois dans l’app, puis depuis la
+   notification (l’autoriser pour cet essai). Les fragments reçus restent en
+   mémoire ; une nouvelle traduction et le retrait du modèle redeviennent
+   possibles après fermeture effective. Essayer aussi sans autoriser la
+   notification ; la traduction et l’annulation depuis l’écran doivent rester
+   disponibles. Vérifier la disparition de la notification après la tâche.
+4. Comparer temps de chargement, TTFT, débit et activité CPU/batterie (outil
+   système ou `adb shell dumpsys batterystats org.babelquill.mobile`) sur des
+   essais comparables avant/arrière-plan. Noter les cas terminés trop vite et
+   les mesures impossibles, sans en déduire une validation.
+
+**État de validation :** scénarios JVM (événements AndroidX Lifecycle,
+livraison des commandes du service avec un Android simulé, réservation du
+modèle et moteur lent fictif), manifeste APK et smoke JNI hôte. Ces tests
+ne simulent pas la politique de tâches EMUI ni le tiroir de notifications ; la
+recette sur Huawei avec la nouvelle version reste à exécuter.

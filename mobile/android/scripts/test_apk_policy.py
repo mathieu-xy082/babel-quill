@@ -3,7 +3,7 @@
 import unittest
 from xml.etree import ElementTree as ET
 
-from apk_policy import verify_backup, verify_permissions
+from apk_policy import verify_backup, verify_permissions, verify_services
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 RECEIVER = "org.babelquill.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
@@ -25,10 +25,18 @@ def manifest(extra="", protection="0x2", allow_backup="false", requested=RECEIVE
         <manifest xmlns:android="{ANDROID_NS}" package="org.babelquill.mobile">
             <permission android:name="{RECEIVER}" android:protectionLevel="{protection}" />
             <uses-permission android:name="{requested}" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
             {extra}
             <application android:allowBackup="{allow_backup}"
                          android:dataExtractionRules="@ref/0x7f0b0000">
                 <receiver android:permission="android.permission.DUMP" />
+                <service android:name="org.babelquill.mobile.TranslationService"
+                         android:exported="false" android:foregroundServiceType="0x40000000">
+                    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                              android:value="user_initiated_offline_text_translation" />
+                </service>
             </application>
         </manifest>
     """)
@@ -47,11 +55,11 @@ def rules(cloud=DOMAINS, transfer=DOMAINS):
 
 
 class PermissionsTest(unittest.TestCase):
-    def test_accepts_only_androidx_signature_permission(self):
+    def test_accepts_only_the_required_permissions(self):
         verify_permissions(manifest())
 
     def test_rejects_unexpected_requested_permissions(self):
-        for name in ("INTERNET", "READ_MEDIA_IMAGES", "POST_NOTIFICATIONS"):
+        for name in ("INTERNET", "READ_MEDIA_IMAGES", "WAKE_LOCK", "FOREGROUND_SERVICE_DATA_SYNC"):
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
                 verify_permissions(
                     manifest(extra=f'<uses-permission android:name="android.permission.{name}" />')
@@ -81,6 +89,52 @@ class PermissionsTest(unittest.TestCase):
             verify_permissions(
                 manifest(requested="org.other.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
             )
+
+
+class ServiceTest(unittest.TestCase):
+    def test_accepts_private_service(self):
+        verify_services(manifest())
+
+    def test_rejects_exported_wrong_type_or_separate_process(self):
+        for attr, value in (
+            ("exported", "true"),
+            ("foregroundServiceType", "dataSync"),
+            ("foregroundServiceType", "0x40000001"),
+            ("process", ":other"),
+        ):
+            node = manifest()
+            service = node.find("application/service")
+            assert service is not None
+            service.set(f"{{{ANDROID_NS}}}{attr}", value)
+            with (
+                self.subTest(attr=attr, value=value),
+                self.assertRaisesRegex(ValueError, "internal"),
+            ):
+                verify_services(node)
+
+    def test_rejects_missing_subtype_or_secondary_service(self):
+        node = manifest()
+        service = node.find("application/service")
+        assert service is not None
+        service[0].set(f"{{{ANDROID_NS}}}value", "other")
+        with self.assertRaisesRegex(ValueError, "subtype"):
+            verify_services(node)
+        app = node.find("application")
+        assert app is not None
+        ET.SubElement(app, "service")
+        with self.assertRaisesRegex(ValueError, "exactly one"):
+            verify_services(node)
+
+    def test_rejects_missing_or_duplicate_notification_permission(self):
+        name = f"{{{ANDROID_NS}}}name"
+        node = manifest()
+        permission = next(p for p in node if p.get(name) == "android.permission.POST_NOTIFICATIONS")
+        node.remove(permission)
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            verify_permissions(node)
+        node.extend([permission, permission])
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            verify_permissions(node)
 
 
 class BackupTest(unittest.TestCase):

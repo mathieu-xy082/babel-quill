@@ -137,7 +137,8 @@ struct Batch {
     }
 };
 
-void send_piece(JNIEnv * env, jobject callback, jmethodID emit, const llama_vocab * vocab, llama_token token) {
+void send_piece(JNIEnv * env, jobject callback, jmethodID emit, const llama_vocab * vocab, llama_token token,
+        jint count, jlong ttft, jlong elapsed) {
     std::vector<char> piece(128);
     int size = llama_token_to_piece(vocab, token, piece.data(), piece.size(), 0, false);
     if (size < 0) {
@@ -146,11 +147,10 @@ void send_piece(JNIEnv * env, jobject callback, jmethodID emit, const llama_voca
         size = llama_token_to_piece(vocab, token, piece.data(), piece.size(), 0, false);
     }
     if (size < 0) throw std::runtime_error("Token decode failed");
-    if (size == 0) return;
     auto data = env->NewByteArray(size);
     if (!data) throw std::runtime_error("Token allocation failed");
     env->SetByteArrayRegion(data, 0, size, reinterpret_cast<const jbyte *>(piece.data()));
-    if (!env->ExceptionCheck()) env->CallVoidMethod(callback, emit, data);
+    if (!env->ExceptionCheck()) env->CallVoidMethod(callback, emit, data, count, ttft, elapsed);
     env->DeleteLocalRef(data);
     if (env->ExceptionCheck()) throw std::runtime_error("Token callback failed");
 }
@@ -233,7 +233,7 @@ Java_org_babelquill_mobile_engine_NativeBridge_generate(JNIEnv * env, jobject, j
         struct Reference { JNIEnv * env; jobject ref; ~Reference() { env->DeleteGlobalRef(ref); } } ref{env, global};
         token.signal = global;
         const auto cb_class = env->GetObjectClass(callback);
-        auto emit = cb_class ? env->GetMethodID(cb_class, "emit", "([B)V") : nullptr;
+        auto emit = cb_class ? env->GetMethodID(cb_class, "emit", "([BIJJ)V") : nullptr;
         if (cb_class) env->DeleteLocalRef(cb_class);
         if (!emit) throw std::invalid_argument("Invalid callback");
         jlong count = 0, ttft = -1;
@@ -270,7 +270,9 @@ Java_org_babelquill_mobile_engine_NativeBridge_generate(JNIEnv * env, jobject, j
             last = Clock::now();
             if (count == 0) { first = last; ttft = std::chrono::duration_cast<std::chrono::nanoseconds>(first - begin).count(); }
             ++count;
-            send_piece(env, callback, emit, vocab, next);
+            const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(last - first).count();
+            // Exactly once per generated token, including empty pieces and incomplete UTF-8.
+            send_piece(env, callback, emit, vocab, next, static_cast<jint>(count), ttft, elapsed);
             if (token.stopped()) return done(2);
             if (count == max_tokens) break;
             batch.value.n_tokens = 0;

@@ -86,7 +86,12 @@ class MainActivity : ComponentActivity() {
                                     models.pickerFailed()
                                 }
                             }
-                            InferencePanel(models)
+                            InferencePanel(models, application) { source ->
+                                // Reserve/start only from a foreground user gesture, never on reattachment.
+                                if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                                    TranslationService.start(application, source)
+                                }
+                            }
                         }
                     }
                 }

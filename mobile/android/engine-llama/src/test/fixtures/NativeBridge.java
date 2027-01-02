@@ -25,7 +25,8 @@ public final class NativeBridge {
         int chunks;
         Pieces() { this(() -> {}); }
         Pieces(Runnable onPiece) { this.onPiece = onPiece; }
-        public void emit(byte[] piece) {
+        public void emit(byte[] piece, int tokens, long ttftNanos, long decodeNanos) {
+            require(tokens == chunks + 1 && ttftNanos >= 0 && decodeNanos >= 0, "native token progress");
             bytes += piece.length;
             chunks++;
             onPiece.run();

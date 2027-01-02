@@ -31,10 +31,11 @@ private class LlamaSession(private val id: Long, revision: String) : SegmentSess
         return NativeBridge.count(id, prompt.content.encodeToByteArray())
     }
 
-    override fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal, emit: (String) -> Unit): DriverResult {
+    override fun generate(prompt: EnginePrompt, maxTokens: Int, cancel: StopSignal,
+        onProgress: (GenerationProgress) -> Unit, emit: (String) -> Unit): DriverResult {
         check(!closed && prompt.role == "user")
         val s = prompt.sampling
-        val pieces = NativePieces(emit)
+        val pieces = NativePieces(onProgress, emit)
         val result = NativeBridge.generate(id, prompt.content.encodeToByteArray(), maxTokens,
             s.temperature, s.topP, s.topK, s.repeatPenalty, s.seed, cancel, pieces)
         if (result.size != 4) throw IOException("Invalid native result")
@@ -69,12 +70,19 @@ internal object NativeBridge {
 }
 
 /** Pieces can split a UTF-8 scalar across tokens. Decode complete text incrementally. */
-internal class NativePieces(private val emitText: (String) -> Unit) {
+internal class NativePieces(
+    private val onProgress: (GenerationProgress) -> Unit = {},
+    private val emitText: (String) -> Unit,
+) {
     private val decoder = Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE)
     private var pending = ByteArray(0)
 
-    fun emit(piece: ByteArray) = decode(piece, false)
+    fun emit(piece: ByteArray, tokens: Int, ttft: Long, elapsed: Long) {
+        val rate = elapsed.takeIf { tokens > 1 && it > 0 }?.let { (tokens - 1) * 1e9 / it }
+        onProgress(GenerationProgress(tokens, ttft.takeIf { it >= 0 }, rate))
+        decode(piece, false)
+    }
     fun finish() = decode(ByteArray(0), true)
 
     private fun decode(piece: ByteArray, end: Boolean) {
